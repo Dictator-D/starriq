@@ -1,0 +1,277 @@
+package com.hosseinhamidi.starriq
+
+import android.app.Activity
+import android.content.Context
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.ImageDecoder
+import android.net.Uri
+import android.os.Build
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
+import android.provider.MediaStore
+import android.util.Base64
+import android.view.HapticFeedbackConstants
+import android.view.WindowManager
+import io.flutter.plugin.common.MethodCall
+import io.flutter.plugin.common.MethodChannel
+import io.flutter.plugin.common.PluginRegistry
+import java.io.ByteArrayOutputStream
+import java.util.concurrent.Executors
+import kotlin.math.max
+import kotlin.math.roundToInt
+
+/**
+ * Native Android bridge providing:
+ * 1. Precision haptics (`triggerHaptic`)
+ * 2. High refresh-rate display preference lock (`enableHighRefreshRate`)
+ * 3. Fast screenshot picker + max-1280px WebP/JPEG compression (`pickAndOptimizeScreenshot`)
+ * 4. Device telemetry for diagnostics (`getDeviceInfo`)
+ *
+ * Strictly scoped inside the main application — no overlay or System Alert Window permissions.
+ */
+class StarrNativePlugin(
+    private val activity: Activity,
+    private val channel: MethodChannel
+) : MethodChannel.MethodCallHandler, PluginRegistry.ActivityResultListener {
+
+    private var pendingImageResult: MethodChannel.Result? = null
+    private val workerExecutor = Executors.newSingleThreadExecutor()
+
+    companion object {
+        const val CHANNEL_NAME = "com.hosseinhamidi.starriq/native"
+        private const val REQUEST_PICK_IMAGE = 9042
+        private const val MAX_EDGE_PX = 1280
+        private const val COMPRESS_QUALITY = 82
+    }
+
+    override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
+        when (call.method) {
+            "triggerHaptic" -> {
+                val style = call.argument<String>("style") ?: "light"
+                triggerHaptic(style)
+                result.success(true)
+            }
+            "enableHighRefreshRate" -> {
+                val appliedHz = enableHighRefreshRate()
+                result.success(appliedHz)
+            }
+            "pickAndOptimizeScreenshot" -> {
+                launchPhotoPicker(result)
+            }
+            "getDeviceInfo" -> {
+                result.success(collectDeviceInfo())
+            }
+            else -> result.notImplemented()
+        }
+    }
+
+    private fun resolveVibrator(): Vibrator? {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val manager = activity.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager
+            manager?.defaultVibrator
+        } else {
+            @Suppress("DEPRECATION")
+            activity.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+        }
+    }
+
+    private fun triggerHaptic(style: String) {
+        val decor = activity.window?.decorView
+        val vibrator = resolveVibrator()
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && vibrator?.hasVibrator() == true) {
+            val effectId = when (style) {
+                "medium" -> VibrationEffect.EFFECT_CLICK
+                "heavy" -> VibrationEffect.EFFECT_HEAVY_CLICK
+                "success" -> VibrationEffect.EFFECT_DOUBLE_CLICK
+                "error" -> VibrationEffect.EFFECT_HEAVY_CLICK
+                else -> VibrationEffect.EFFECT_TICK
+            }
+            try {
+                vibrator.vibrate(VibrationEffect.createPredefined(effectId))
+                return
+            } catch (_: Throwable) {
+                // Fall back to view-based haptic constant below
+            }
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && vibrator?.hasVibrator() == true) {
+            val (durationMs, amplitude) = when (style) {
+                "medium" -> 18L to 120
+                "heavy" -> 32L to 200
+                "success" -> 24L to 160
+                "error" -> 45L to 220
+                else -> 10L to 65
+            }
+            vibrator.vibrate(VibrationEffect.createOneShot(durationMs, amplitude))
+            return
+        }
+
+        val constant = when (style) {
+            "medium", "heavy", "error" -> HapticFeedbackConstants.LONG_PRESS
+            else -> HapticFeedbackConstants.KEYBOARD_TAP
+        }
+        decor?.performHapticFeedback(constant, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING)
+    }
+
+    private fun enableHighRefreshRate(): Double {
+        return try {
+            val display = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                activity.display
+            } else {
+                @Suppress("DEPRECATION")
+                activity.windowManager.defaultDisplay
+            } ?: return 60.0
+
+            val bestMode = display.supportedModes.maxByOrNull { it.refreshRate } ?: return display.refreshRate.toDouble()
+            activity.runOnUiThread {
+                val attrs: WindowManager.LayoutParams = activity.window.attributes
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                    attrs.preferredDisplayModeId = bestMode.modeId
+                }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    attrs.preferredRefreshRate = bestMode.refreshRate
+                }
+                activity.window.attributes = attrs
+            }
+            bestMode.refreshRate.toDouble()
+        } catch (_: Throwable) {
+            60.0
+        }
+    }
+
+    private fun launchPhotoPicker(result: MethodChannel.Result) {
+        if (pendingImageResult != null) {
+            result.error("PICKER_BUSY", "A screenshot picker session is already active.", null)
+            return
+        }
+        pendingImageResult = result
+
+        val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            Intent(MediaStore.ACTION_PICK_IMAGES).apply {
+                type = "image/*"
+                putExtra(MediaStore.EXTRA_PICK_IMAGES_MAX, 1)
+            }
+        } else {
+            Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = "image/*"
+            }
+        }
+
+        try {
+            activity.startActivityForResult(intent, REQUEST_PICK_IMAGE)
+        } catch (err: Exception) {
+            pendingImageResult = null
+            result.error("PICKER_LAUNCH_FAILED", err.localizedMessage, null)
+        }
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?): Boolean {
+        if (requestCode != REQUEST_PICK_IMAGE) return false
+
+        val callback = pendingImageResult
+        pendingImageResult = null
+        if (callback == null) return true
+
+        if (resultCode != Activity.RESULT_OK || data?.data == null) {
+            callback.success(null)
+            return true
+        }
+
+        val uri: Uri = data.data!!
+        workerExecutor.execute {
+            try {
+                val optimized = optimizeImageFromUri(uri)
+                activity.runOnUiThread { callback.success(optimized) }
+            } catch (err: Exception) {
+                activity.runOnUiThread {
+                    callback.error("IMAGE_OPTIMIZE_FAILED", err.localizedMessage, null)
+                }
+            }
+        }
+        return true
+    }
+
+    private fun optimizeImageFromUri(uri: Uri): Map<String, Any> {
+        val decoded: Bitmap = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            val source = ImageDecoder.createSource(activity.contentResolver, uri)
+            ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
+                decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+                val longest = max(info.size.width, info.size.height)
+                if (longest > MAX_EDGE_PX) {
+                    val scale = MAX_EDGE_PX.toFloat() / longest.toFloat()
+                    decoder.setTargetSize(
+                        (info.size.width * scale).roundToInt().coerceAtLeast(1),
+                        (info.size.height * scale).roundToInt().coerceAtLeast(1)
+                    )
+                }
+            }
+        } else {
+            activity.contentResolver.openInputStream(uri).use { stream ->
+                BitmapFactory.decodeStream(stream)
+                    ?: throw IllegalStateException("Could not decode image stream.")
+            }
+        }
+
+        val longest = max(decoded.width, decoded.height)
+        val scaled = if (longest > MAX_EDGE_PX) {
+            val scale = MAX_EDGE_PX.toFloat() / longest.toFloat()
+            val targetW = (decoded.width * scale).roundToInt().coerceAtLeast(1)
+            val targetH = (decoded.height * scale).roundToInt().coerceAtLeast(1)
+            Bitmap.createScaledBitmap(decoded, targetW, targetH, true)
+        } else {
+            decoded
+        }
+
+        val out = ByteArrayOutputStream()
+        val (compressFormat, mimeType) = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            Bitmap.CompressFormat.WEBP_LOSSY to "image/webp"
+        } else {
+            Bitmap.CompressFormat.JPEG to "image/jpeg"
+        }
+        scaled.compress(compressFormat, COMPRESS_QUALITY, out)
+        val bytes = out.toByteArray()
+
+        if (scaled !== decoded) {
+            scaled.recycle()
+        }
+        decoded.recycle()
+
+        val encoded = Base64.encodeToString(bytes, Base64.NO_WRAP)
+        return mapOf(
+            "base64" to encoded,
+            "mimeType" to mimeType,
+            "byteSize" to bytes.size,
+            "maxEdge" to MAX_EDGE_PX
+        )
+    }
+
+    private fun collectDeviceInfo(): Map<String, Any> {
+        val display = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            activity.display
+        } else {
+            @Suppress("DEPRECATION")
+            activity.windowManager.defaultDisplay
+        }
+        val refreshRate = display?.refreshRate?.toDouble() ?: 60.0
+        val maxSupportedRate = display?.supportedModes?.maxOfOrNull { it.refreshRate.toDouble() } ?: refreshRate
+
+        return mapOf(
+            "sdkInt" to Build.VERSION.SDK_INT,
+            "androidRelease" to Build.VERSION.RELEASE,
+            "manufacturer" to Build.MANUFACTURER,
+            "model" to Build.MODEL,
+            "currentRefreshRate" to refreshRate,
+            "maxRefreshRate" to maxSupportedRate
+        )
+    }
+
+    fun dispose() {
+        channel.setMethodCallHandler(null)
+        workerExecutor.shutdown()
+    }
+}

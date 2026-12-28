@@ -1,0 +1,447 @@
+export type AppLocale = "fa" | "en";
+
+export interface BrawlerCatalogItem {
+  id: number;
+  avatarId: number;
+  name: string;
+  hash: string;
+  released: boolean;
+  classId: number;
+  className: string;
+  rarityId: number;
+  rarityName: string;
+  rarityColor: string;
+  description: string;
+  portraitUrl: string; // borderless
+  borderedUrl: string;
+  pinUrl: string;
+  modelUrl: string;
+  landscapeUrl: string;
+  starPowers: Array<{
+    id: number;
+    name: string;
+    description: string;
+    imageUrl: string;
+    released: boolean;
+  }>;
+  gadgets: Array<{
+    id: number;
+    name: string;
+    description: string;
+    imageUrl: string;
+    released: boolean;
+  }>;
+  metaWinRate: number;
+  metaScore: number;
+}
+
+export interface PlayerBrawlerEnriched {
+  id: number;
+  name: string;
+  power: number;
+  rank: number;
+  trophies: number;
+  highestTrophies: number;
+  hasHypercharge: boolean;
+  className: string;
+  rarityName: string;
+  rarityColor: string;
+  portraitUrl: string;
+  borderedUrl: string;
+  pinUrl: string;
+  starPowers: Array<{
+    id: number;
+    name: string;
+    imageUrl: string;
+    owned: boolean;
+  }>;
+  gadgets: Array<{
+    id: number;
+    name: string;
+    imageUrl: string;
+    owned: boolean;
+  }>;
+  gears: Array<{
+    id: number;
+    name: string;
+    level: number;
+    imageUrl: string;
+  }>;
+  metaWinRate: number;
+}
+
+export interface EnrichedPlayerProfile {
+  tag: string;
+  name: string;
+  nameColor: string;
+  iconId: number;
+  iconUrl: string;
+  trophies: number;
+  highestTrophies: number;
+  expLevel: number;
+  expPoints: number;
+  isQualifiedFromChampionshipChallenge: boolean;
+  threeVsThreeVictories: number;
+  soloVictories: number;
+  duoVictories: number;
+  club: {
+    tag: string;
+    name: string;
+    badgeId: number;
+    badgeUrl: string;
+  } | null;
+  ranked: {
+    currentTier: string;
+    currentElo: number;
+    highestTier: string;
+    highestElo: number;
+    currentEmblemUrl: string;
+    highestEmblemUrl: string;
+  };
+  fame: {
+    tier: string;
+    emblemUrl: string;
+  };
+  prestige: {
+    count: number;
+    emblemUrl: string;
+  };
+  battleCard: {
+    favoriteBrawlerId: number;
+    favoriteBrawlerName: string;
+    favoriteBrawlerUrl: string;
+    iconSlot1Url: string;
+    iconSlot2Url: string;
+    pinUrl: string;
+    title: string;
+  };
+  totalBrawlersInGame: number;
+  ownedBrawlersCount: number;
+  power11Count: number;
+  hyperchargeCount: number;
+  brawlers: PlayerBrawlerEnriched[];
+  fetchedAt: string;
+  source: "live_api" | "edge_cache" | "kv_cache";
+}
+
+export interface ActiveEventItem {
+  slotId: number;
+  eventId: number;
+  modeId: number;
+  modeName: string;
+  modeColor: string;
+  modeIconUrl: string;
+  mapId: number;
+  mapName: string;
+  mapImageUrl: string;
+  startTime: string;
+  endTime: string;
+  modifiers: string[];
+  topMetaBrawlers: Array<{
+    id: number;
+    name: string;
+    portraitUrl: string;
+    winRate: number;
+  }>;
+  source: "official_api" | "catalog_rotation";
+}
+
+export interface SeasonRewardHighlight {
+  id: string;
+  titleFa: string;
+  titleEn: string;
+  amount: string;
+  iconUrl: string;
+  accentHex: string;
+}
+
+export interface SeasonBrawlerShowcase {
+  id: number;
+  name: string;
+  rarityName: string;
+  rarityColor: string;
+  className: string;
+  status: "new" | "upcoming";
+  releaseLabelFa: string;
+  releaseLabelEn: string;
+  summaryFa: string;
+  summaryEn: string;
+  portraitUrl: string;
+  modelUrl: string;
+}
+
+export interface SeasonPayload {
+  seasonNumber: number;
+  themeNameEn: string;
+  themeNameFa: string;
+  bannerUrl: string;
+  startsAtUtc: string;
+  endsAtUtc: string;
+  autoCollectNoteFa: string;
+  autoCollectNoteEn: string;
+  highlightsFa: string[];
+  highlightsEn: string[];
+  rewards: SeasonRewardHighlight[];
+  brawlersShowcase: SeasonBrawlerShowcase[];
+  updatedAt: string;
+  source: "kv_override" | "default_season_57";
+}
+
+export interface TrackedResources {
+  gems: number;
+  coins: number;
+  powerPoints: number;
+  bling: number;
+  updatedAt?: string;
+}
+
+export interface PowerIndexSnapshot {
+  overallScore: number;
+  maxedDepth: number;
+  trophyEfficiency: number;
+  competitiveMastery: number;
+  collectionCompleteness: number;
+  grade: string;
+}
+
+export interface UpgradeCandidateSnapshot {
+  id: number;
+  name: string;
+  power: number;
+  trophies: number;
+  priorityScore: number;
+  coinsNeeded: number;
+  ppNeeded: number;
+  reasonCode: string;
+}
+
+export interface AccountContextSnapshot {
+  tag: string;
+  name: string;
+  trophies: number;
+  highestTrophies: number;
+  threeVsThreeVictories: number;
+  soloVictories: number;
+  duoVictories: number;
+  rankedCurrent: string;
+  rankedElo: number;
+  rankedHighest: string;
+  fameTier: string;
+  prestigeCount: number;
+  ownedBrawlers: number;
+  totalBrawlers: number;
+  power11Count: number;
+  hyperchargeCount: number;
+  resources: TrackedResources;
+  powerIndex?: PowerIndexSnapshot;
+  topUpgradeCandidates?: UpgradeCandidateSnapshot[];
+  easyPushBrawlers?: Array<{ id: number; name: string; power: number; trophies: number; gainPotential: number }>;
+  seasonEndsAtUtc?: string;
+  focusedBrawler?: {
+    id: number;
+    name: string;
+    power: number;
+    trophies: number;
+    highestTrophies: number;
+    rarityName: string;
+    className: string;
+    hasHypercharge: boolean;
+    ownedStarPowers: string[];
+    missingStarPowers: string[];
+    ownedGadgets: string[];
+    missingGadgets: string[];
+  };
+  brawlerRosterCompact?: Array<{
+    id: number;
+    name: string;
+    power: number;
+    trophies: number;
+    hc: boolean;
+  }>;
+}
+
+export interface ChatHistoryItem {
+  role: "user" | "assistant";
+  content: string;
+}
+
+export interface AiChatRequest {
+  message: string;
+  locale: AppLocale;
+  accountContext: AccountContextSnapshot;
+  history?: ChatHistoryItem[];
+  imageBase64?: string;
+  imageMimeType?: "image/jpeg" | "image/png" | "image/webp";
+}
+
+export interface ToolEventRecord {
+  tool: string;
+  status: "completed" | "skipped" | "error";
+  labelFa: string;
+  labelEn: string;
+  summary: string;
+}
+
+export interface ClientAction {
+  type: "sync_resources" | "navigate" | "refresh_player";
+  payload: Record<string, string | number | boolean | null>;
+}
+
+export interface BrawlerInlineRef {
+  id: number;
+  name: string;
+  power: number;
+  portraitUrl: string;
+}
+
+export interface AiChatResponse {
+  reply: string;
+  model: string;
+  mode: "qa_analysis" | "agentic_tools";
+  toolEvents: ToolEventRecord[];
+  clientActions: ClientAction[];
+  brawlerRefs: BrawlerInlineRef[];
+  interactionId?: string;
+}
+
+export interface VisionSyncRequest {
+  imageBase64: string;
+  imageMimeType: "image/jpeg" | "image/png" | "image/webp";
+  locale: AppLocale;
+}
+
+export interface VisionSyncResult {
+  gems: number | null;
+  coins: number | null;
+  powerPoints: number | null;
+  bling: number | null;
+  rankedTier: string | null;
+  fameTier: string | null;
+  prestigeCount: number | null;
+  battleCardTitle: string | null;
+  confidence: number;
+  notes: string;
+  model: string;
+}
+
+export interface BattlePlayerEntry {
+  tag: string;
+  name: string;
+  brawlerId: number;
+  brawlerName: string;
+  brawlerPower: number;
+  brawlerTrophies: number;
+}
+
+export interface BattleLogEntry {
+  battleTime: string;
+  mode: string;
+  mapName: string;
+  battleType: string;
+  result: "victory" | "defeat" | "draw";
+  rank?: number | null;
+  trophyChange: number;
+  durationSeconds: number;
+  starPlayerTag?: string | null;
+  userBrawlerId: number;
+  userBrawlerName: string;
+  enemyBrawlers: BattlePlayerEntry[];
+  teammateBrawlers: BattlePlayerEntry[];
+}
+
+export interface MetaMlSnapshot {
+  generatedAt: string;
+  totalBrawlers: number;
+  tiers: Record<string, string[]>;
+  brawlers?: Array<{
+    brawlerId: number;
+    name: string;
+    bayesianWinRate: number;
+    tier: string;
+    score: number;
+  }>;
+}
+
+export interface DeepAccountIntelligence {
+  engineSource: "python_live" | "python_kv_pipeline" | "worker_fallback";
+  playerTag: string;
+  battlePsychology: {
+    matchesAnalyzed: number;
+    recentWinRate: number;
+    currentStreak: number;
+    tiltRiskScore: number;
+    tiltStatus: "LOCKED_IN" | "STABLE" | "TILT_WARNING" | "HIGH_TILT";
+    starPlayerRate: number;
+    clutchWinRate: number;
+    netTrophiesRecent: number;
+  };
+  modeMastery: Array<{
+    mode: string;
+    matches: number;
+    wins: number;
+    winRate: number;
+    ciLow: number;
+    ciHigh: number;
+    strongestBrawler: string;
+    masteryScore: number;
+  }>;
+  nemesisReport: Array<{
+    brawlerId: number;
+    name: string;
+    lossesAgainst: number;
+    encounters: number;
+    lossRate: number;
+    portraitUrl: string;
+    recommendedCounters: Array<{
+      id: number;
+      name: string;
+      power: number;
+      trophies: number;
+      counterScore: number;
+      portraitUrl: string;
+    }>;
+  }>;
+  economyRoi: Array<{
+    actionId: string;
+    category: "upgrade" | "hypercharge_offer" | "brawl_pass" | "gem_trap";
+    title: string;
+    costLabel: string;
+    valuePerCoin: number;
+    valuePerGem: number;
+    roiScore: number;
+    recommendation: string;
+  }>;
+  pushForecast: {
+    currentTrophies: number;
+    targetTrophies: number;
+    trophiesRemaining: number;
+    iterations: number;
+    p25Matches: number;
+    p50Matches: number;
+    p75Matches: number;
+    estimatedHoursP50: number;
+    effectiveWinRate: number;
+    runtimeMs: number;
+    topVelocityBrawlers: Array<{
+      id: number;
+      name: string;
+      power: number;
+      trophies: number;
+      expectedGainPerMatch: number;
+      velocityScore: number;
+      portraitUrl: string;
+    }>;
+  } | null;
+  generatedAt: string;
+}
+
+export interface WaitUntilContext {
+  waitUntil(promise: Promise<unknown>): void;
+}
+
+export type WorkerBindings = Env & {
+  GEMINI_API_KEY?: string;
+  BRAWL_STARS_API_TOKEN?: string;
+  STARRIQ_APP_SECRET?: string;
+  PYTHON_ENGINE_SECRET?: string;
+};

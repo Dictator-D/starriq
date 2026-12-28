@@ -1,0 +1,27 @@
+[package]
+name = "starriq_core"
+version = "1.0.0"
+edition = "2021"
+authors = ["Hossein Hamidi"]
+description = "High-performance Brawl Stars account analytics, upgrade optimization, and milestone projection engine for StarrIQ."
+license = "MIT"
+
+[lib]
+name = "starriq_core"
+crate-type = ["cdylib", "staticlib", "rlib"]
+
+[features]
+default = []
+wasm = ["dep:wasm-bindgen"]
+
+[dependencies]
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+wasm-bindgen = { version = "0.2", optional = true }
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

@@ -1,0 +1,49 @@
+[project]
+name = "starriq-py"
+version = "2.0.0"
+description = "Heavy Python AI, ML & Data Intelligence Engine for the StarrIQ Brawl Stars ecosystem."
+readme = "README.md"
+requires-python = ">=3.12"
+authors = [{ name = "Hossein Hamidi" }]
+license = { text = "MIT" }
+
+dependencies = [
+    "fastapi>=0.115.0,<1.0.0",
+    "uvicorn[standard]>=0.32.0,<1.0.0",
+    "pydantic>=2.10.0,<3.0.0",
+    "pydantic-settings>=2.6.0,<3.0.0",
+    "httpx>=0.28.0,<1.0.0",
+    "numpy>=2.1.0,<3.0.0",
+    "scipy>=1.14.0,<2.0.0",
+    "scikit-learn>=1.6.0,<2.0.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.3.0,<9.0.0",
+    "ruff>=0.8.0,<1.0.0",
+]
+
+[project.scripts]
+starriq-meta-sync = "starriq_py.pipeline.meta_sync:main"
+
+[build-system]
+requires = ["hatchling>=1.25.0"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/starriq_py"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+ignore = ["B008"]

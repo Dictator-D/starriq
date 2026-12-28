@@ -1,0 +1,141 @@
+name: Build StarrIQ Android APK
+
+on:
+  push:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-release-apk:
+    name: Test Rust, Analyze Flutter & Build Release APKs
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Java 17 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup Rust toolchain & Android targets
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
+
+      - name: Resolve Android NDK path
+        id: ndk
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          if [ -d "${SDK_ROOT}/ndk" ]; then
+            NDK_DIR=$(ls -1d "${SDK_ROOT}/ndk"/* | sort -V | tail -n 1)
+            echo "ANDROID_NDK_HOME=${NDK_DIR}" >> "$GITHUB_ENV"
+            echo "Resolved NDK: ${NDK_DIR}"
+          else
+            echo "::warning::No preinstalled NDK directory found under ${SDK_ROOT}/ndk"
+          fi
+
+      - name: Install cargo-ndk
+        run: cargo install cargo-ndk --locked
+
+      - name: Test Rust analytics engine
+        working-directory: engine
+        run: cargo test --release
+
+      - name: Compile Rust engine (.so) for Android ABIs
+        working-directory: engine
+        run: |
+          if [ -n "${ANDROID_NDK_HOME:-}" ]; then
+            cargo ndk -t arm64-v8a -t armeabi-v7a -t x86_64 \
+              -o ../app/android/app/src/main/jniLibs \
+              build --release
+          else
+            echo "::warning::Skipping cargo-ndk build; Dart fallback engine remains active."
+          fi
+
+      - name: Setup Node.js 22 & Typecheck Worker
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Typecheck Cloudflare Worker
+        working-directory: worker
+        run: |
+          npm ci --no-audit --no-fund
+          npx wrangler types
+          npm run typecheck
+
+      - name: Setup Flutter (stable)
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Install Flutter dependencies & generate localizations
+        working-directory: app
+        run: |
+          flutter pub get
+          flutter gen-l10n
+
+      - name: Run Flutter static analysis & unit tests
+        working-directory: app
+        run: |
+          flutter analyze --no-fatal-infos
+          flutter test
+
+      - name: Build Split-Per-ABI Release APKs
+        working-directory: app
+        env:
+          WORKER_URL: ${{ secrets.STARRIQ_WORKER_URL }}
+        run: |
+          flutter build apk --release --split-per-abi \
+            --dart-define=API_BASE_URL="${WORKER_URL}"
+
+      - name: Build Universal Release APK
+        working-directory: app
+        env:
+          WORKER_URL: ${{ secrets.STARRIQ_WORKER_URL }}
+        run: |
+          flutter build apk --release \
+            --dart-define=API_BASE_URL="${WORKER_URL}"
+
+      - name: Upload Split APKs Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: starriq-release-apks-split
+          path: app/build/app/outputs/flutter-apk/app-*-release.apk
+          retention-days: 30
+
+      - name: Upload Universal APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: starriq-release-apk-universal
+          path: app/build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 30
+
+      - name: Publish GitHub Release with Direct APK Downloads
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.0
+          name: "StarrIQ v1.0.0 — Android Release"
+          body: |
+            ## StarrIQ v1.0.0 (5-Language Brawl Stars AI Ecosystem)
+
+            دانلود مستقیم فایل‌های نصب اندروید (APK):
+            - **`app-arm64-v8a-release.apk`** (پیشنهادی برای اکثر گوشی‌های مدرن اندروید)
+            - **`app-armeabi-v7a-release.apk`** (برای دستگاه‌های قدیمی‌تر ۳۲ بیتی)
+            - **`app-release.apk`** (نسخه Universal سازگار با تمام معماری‌ها)
+
+            ساخته‌شده توسط **حسین حمیدی (Hossein Hamidi)**.
+          files: |
+            app/build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
+            app/build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk
+            app/build/app/outputs/flutter-apk/app-x86_64-release.apk
+            app/build/app/outputs/flutter-apk/app-release.apk
+          make_latest: "true"

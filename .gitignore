@@ -1,0 +1,41 @@
+# StarrIQ Root Configuration
+.DS_Store
+*.log
+*.env
+.env*
+!.env.example
+
+# Rust
+/engine/target/
+**/*.rs.bk
+
+# Cloudflare Worker
+/worker/node_modules/
+/worker/.wrangler/
+/worker/dist/
+/worker/.dev.vars
+
+# Python AI Engine
+/ai_engine/.venv/
+/ai_engine/out/
+**/__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+
+# Flutter / Android
+/app/.dart_tool/
+/app/.packages
+/app/build/
+/app/.flutter-plugins
+/app/.flutter-plugins-dependencies
+/app/android/.gradle/
+/app/android/captures/
+/app/android/local.properties
+/app/android/app/debug/
+/app/android/app/profile/
+/app/android/app/release/
+/app/android/key.properties
+*.jks
+*.keystore

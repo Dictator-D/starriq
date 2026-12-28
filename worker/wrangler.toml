@@ -1,0 +1,41 @@
+name = "starriq-api"
+main = "src/index.ts"
+compatibility_date = "2026-12-28"
+compatibility_flags = ["nodejs_compat"]
+
+[observability]
+enabled = true
+
+[observability.logs]
+enabled = true
+head_sampling_rate = 1
+
+[observability.traces]
+enabled = true
+head_sampling_rate = 0.05
+
+[vars]
+# Update this single variable to switch the Gemini model without rebuilding the APK.
+GEMINI_MODEL = "gemini-3.1-flash-lite"
+BRAWL_API_BASE = "https://api.brawlstars.com/v1"
+# Optional override to point at a static-IP proxy or hosted Python `/py/v1/proxy` URL.
+BRAWL_API_BASE_URL = "https://api.brawlstars.com/v1"
+# Optional hosted FastAPI Python ML Engine base URL (leave empty for KV + Worker fallback).
+PYTHON_ENGINE_URL = ""
+BRAWLAPI_BASE = "https://api.brawlapi.com/v1"
+BRAWLIFY_CDN_BASE = "https://cdn.brawlify.com"
+ALLOWED_ORIGINS = "*"
+RATE_LIMIT_PER_MIN = "45"
+ENVIRONMENT = "production"
+
+# Create with: npx wrangler kv namespace create STARRIQ_KV
+# Replace the placeholder id below with your real Cloudflare KV namespace ID before deploying.
+[[kv_namespaces]]
+binding = "STARRIQ_KV"
+id = "00000000000000000000000000000000"
+preview_id = "00000000000000000000000000000000"
+
+# Secrets (NEVER put in this file; set via `npx wrangler secret put <NAME>`):
+#   - GEMINI_API_KEY
+#   - BRAWL_STARS_API_TOKEN
+#   - STARRIQ_APP_SECRET (optional shared HMAC/API token for client verification)

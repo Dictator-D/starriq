@@ -1,0 +1,68 @@
+name: StarrIQ Python ML Engine & KV Meta Pipeline
+
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - "ai_engine/**"
+      - ".github/workflows/python-engine.yml"
+  schedule:
+    # Runs every 12 hours to refresh Cloudflare KV (`STARRIQ_KV`) for free
+    - cron: "0 */12 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test-and-sync:
+    name: Test Python 3.13 Engine & Sync Meta Matrix to Cloudflare KV
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Setup Python 3.13 & install dependencies
+        working-directory: ai_engine
+        run: |
+          uv python install 3.13
+          uv venv --python 3.13
+          uv pip install -e ".[dev]"
+
+      - name: Run Ruff lint & format check
+        working-directory: ai_engine
+        run: |
+          uv run ruff check --ignore E501 src tests
+
+      - name: Run Pytest suite
+        working-directory: ai_engine
+        run: uv run pytest -v
+
+      - name: Run Bayesian Meta & Synergy Sync Pipeline
+        working-directory: ai_engine
+        env:
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CF_KV_NAMESPACE_ID: ${{ secrets.CF_KV_NAMESPACE_ID }}
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+        run: |
+          if [ -n "${CF_ACCOUNT_ID}" ] && [ -n "${CF_KV_NAMESPACE_ID}" ] && [ -n "${CF_API_TOKEN}" ]; then
+            uv run python -m starriq_py.pipeline.meta_sync
+          else
+            echo "Cloudflare KV secrets not configured — running dry-run artifact generation."
+            uv run python -m starriq_py.pipeline.meta_sync --dry-run
+          fi
+
+      - name: Upload ML Meta Snapshot Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: starriq-ml-meta-snapshot
+          path: ai_engine/out/*.json
+          if-no-files-found: ignore
+          retention-days: 14
