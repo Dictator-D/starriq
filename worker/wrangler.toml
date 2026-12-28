@@ -28,12 +28,10 @@ ALLOWED_ORIGINS = "*"
 RATE_LIMIT_PER_MIN = "45"
 ENVIRONMENT = "production"
 
-# Create with: npx wrangler kv namespace create STARRIQ_KV
-# Replace the placeholder id below with your real Cloudflare KV namespace ID before deploying.
 [[kv_namespaces]]
 binding = "STARRIQ_KV"
-id = "00000000000000000000000000000000"
-preview_id = "00000000000000000000000000000000"
+id = "29476d719e03432ea24bf4543200824d"
+preview_id = "7d33a86d91344ab799eedc183ff2c6fd"
 
 # Secrets (NEVER put in this file; set via `npx wrangler secret put <NAME>`):
 #   - GEMINI_API_KEY
