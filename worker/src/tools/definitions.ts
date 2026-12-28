@@ -236,10 +236,11 @@ export async function executeStarriqTool(
           name: profile.name,
           trophies: profile.trophies,
           highestTrophies: profile.highestTrophies,
+          clubName: profile.club?.name ?? null,
           power11Count: profile.power11Count,
           hyperchargeCount: profile.hyperchargeCount,
           ownedBrawlers: profile.ownedBrawlersCount,
-          ranked: profile.ranked.currentTier,
+          ranked: profile.ranked?.currentTier ?? null,
           fetchedAt: profile.fetchedAt,
         },
         event: {
@@ -386,7 +387,7 @@ export async function executeStarriqTool(
 
     if (toolName === "run_python_deep_audit") {
       const parsed = FetchPlayerSchema.parse(rawArgs);
-      const cleanTag = sanitizePlayerTag(parsed.player_tag) ?? sanitizePlayerTag(context.account.tag) ?? "2PP8Q9L";
+      const cleanTag = sanitizePlayerTag(parsed.player_tag) ?? sanitizePlayerTag(context.account.tag) ?? "QVCY99CCJ";
       const battleLog = await fetchPlayerBattleLog(cleanTag, context.env, context.ctx).catch(() => []);
       const deep = await runDeepAnalyticsWithFallback(
         {
@@ -398,7 +399,7 @@ export async function executeStarriqTool(
             threeVsThreeVictories: context.account.threeVsThreeVictories,
             soloVictories: context.account.soloVictories,
             duoVictories: context.account.duoVictories,
-            rankedElo: context.account.rankedElo,
+            rankedElo: context.account.rankedElo ?? 0,
             totalBrawlersInGame: context.account.totalBrawlers,
             brawlers: (context.account.brawlerRosterCompact ?? []).map((b) => ({
               id: b.id,
@@ -409,25 +410,23 @@ export async function executeStarriqTool(
             })),
           },
           battleLog,
-          resources: context.account.resources,
+          resources: context.account.resources ?? { gems: 0, coins: 0, powerPoints: 0, bling: 0 },
         },
         context.env,
         context.ctx
       );
       return {
         result: {
-          engineSource: deep.engineSource,
           battlePsychology: deep.battlePsychology,
           modeMastery: deep.modeMastery.slice(0, 4),
           nemesisReport: deep.nemesisReport.slice(0, 3),
-          economyRoi: deep.economyRoi.slice(0, 3),
         },
         event: {
           tool: toolName,
           status: "completed",
-          labelFa: "تحلیل عمیق بتل‌لاگ و تیلت (Python ML)",
-          labelEn: "Ran Python Battle Log & Tilt Audit",
-          summary: `${deep.battlePsychology.tiltStatus} • ${deep.battlePsychology.recentWinRate}% WR (${deep.engineSource})`,
+          labelFa: "تحلیل بتل‌لاگ واقعی اخیر",
+          labelEn: "Analyzed recent battle log",
+          summary: `${deep.battlePsychology.tiltStatus} • ${deep.battlePsychology.recentWinRate}% WR`,
         },
       };
     }
@@ -445,7 +444,7 @@ export async function executeStarriqTool(
             threeVsThreeVictories: context.account.threeVsThreeVictories,
             soloVictories: context.account.soloVictories,
             duoVictories: context.account.duoVictories,
-            rankedElo: context.account.rankedElo,
+            rankedElo: context.account.rankedElo ?? 0,
             totalBrawlersInGame: context.account.totalBrawlers,
             brawlers: (context.account.brawlerRosterCompact ?? []).map((b) => ({
               id: b.id,
@@ -464,8 +463,8 @@ export async function executeStarriqTool(
         event: {
           tool: toolName,
           status: "completed",
-          labelFa: `شبیه‌سازی Monte Carlo تا ${parsed.target_trophies.toLocaleString()} کاپ`,
-          labelEn: `Monte Carlo push forecast to ${parsed.target_trophies.toLocaleString()}`,
+          labelFa: `پیش‌بینی مسیر تا ${parsed.target_trophies.toLocaleString()} کاپ`,
+          labelEn: `Projected path to ${parsed.target_trophies.toLocaleString()}`,
           summary: `Target ${parsed.target_trophies.toLocaleString()} trophies`,
         },
       };

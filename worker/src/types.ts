@@ -68,6 +68,9 @@ export interface PlayerBrawlerEnriched {
     imageUrl: string;
   }>;
   metaWinRate: number;
+  prestigeLevel?: number;
+  currentWinStreak?: number;
+  maxWinStreak?: number;
 }
 
 export interface EnrichedPlayerProfile {
@@ -97,15 +100,16 @@ export interface EnrichedPlayerProfile {
     highestElo: number;
     currentEmblemUrl: string;
     highestEmblemUrl: string;
-  };
+  } | null;
   fame: {
     tier: string;
+    points: number;
     emblemUrl: string;
-  };
+  } | null;
   prestige: {
     count: number;
     emblemUrl: string;
-  };
+  } | null;
   battleCard: {
     favoriteBrawlerId: number;
     favoriteBrawlerName: string;
@@ -215,6 +219,18 @@ export interface UpgradeCandidateSnapshot {
   reasonCode: string;
 }
 
+export interface BattleLogSummaryContext {
+  matchesAnalyzed: number;
+  recentResults: Array<"W" | "L" | "D">;
+  winRate: number;
+  currentStreak: number;
+  tiltStatus: "LOCKED_IN" | "STABLE" | "TILT_WARNING" | "HIGH_TILT";
+  netTrophyDelta: number;
+  nemesisName?: string | null;
+  nemesisBrawlerId?: number | null;
+  nemesisLosses?: number | null;
+}
+
 export interface AccountContextSnapshot {
   tag: string;
   name: string;
@@ -223,20 +239,22 @@ export interface AccountContextSnapshot {
   threeVsThreeVictories: number;
   soloVictories: number;
   duoVictories: number;
-  rankedCurrent: string;
-  rankedElo: number;
-  rankedHighest: string;
-  fameTier: string;
-  prestigeCount: number;
+  clubName?: string | null;
+  rankedCurrent?: string | null;
+  rankedElo?: number | null;
+  rankedHighest?: string | null;
+  fameTier?: string | null;
+  prestigeCount?: number | null;
   ownedBrawlers: number;
   totalBrawlers: number;
   power11Count: number;
   hyperchargeCount: number;
-  resources: TrackedResources;
+  resources?: TrackedResources | null;
   powerIndex?: PowerIndexSnapshot;
   topUpgradeCandidates?: UpgradeCandidateSnapshot[];
   easyPushBrawlers?: Array<{ id: number; name: string; power: number; trophies: number; gainPotential: number }>;
   seasonEndsAtUtc?: string;
+  battleLogSummary?: BattleLogSummaryContext | null;
   focusedBrawler?: {
     id: number;
     name: string;
@@ -294,8 +312,79 @@ export interface BrawlerInlineRef {
   portraitUrl: string;
 }
 
+export interface BrawlerCardWidgetPayload {
+  type: "brawler_card";
+  brawlerId: number;
+  name: string;
+  portraitUrl: string;
+  power: number;
+  trophies: number;
+  highestTrophies: number;
+  priorityBadge: string;
+  recommendedBuild: {
+    starPower: string;
+    gadget: string;
+    gears: string[];
+  };
+  reason: string;
+}
+
+export interface BrawlerCompareSide {
+  brawlerId: number;
+  name: string;
+  portraitUrl: string;
+  power: number;
+  trophies: number;
+  metaTier: string;
+}
+
+export interface BrawlerCompareWidgetPayload {
+  type: "brawler_compare";
+  left: BrawlerCompareSide;
+  right: BrawlerCompareSide;
+  winnerName: string;
+  recommendation: string;
+}
+
+export interface MapDraftBrawlerItem {
+  brawlerId: number;
+  name: string;
+  portraitUrl: string;
+  ownedP11: boolean;
+  userPower: number;
+}
+
+export interface MapDraftWidgetPayload {
+  type: "map_draft_card";
+  mapName: string;
+  mapImageUrl: string;
+  modeName: string;
+  modeIconUrl: string;
+  recommendedTeam: MapDraftBrawlerItem[];
+  tacticalCallout: string;
+}
+
+export interface BattleStatsWidgetPayload {
+  type: "battle_stats_card";
+  matchesAnalyzed: number;
+  recentResults: Array<"W" | "L" | "D">;
+  winRate: number;
+  currentStreak: number;
+  tiltStatus: "LOCKED_IN" | "STABLE" | "TILT_WARNING" | "HIGH_TILT";
+  netTrophyDelta: number;
+  nemesisName?: string | null;
+  nemesisPortraitUrl?: string | null;
+}
+
+export type ChatWidgetPayload =
+  | BrawlerCardWidgetPayload
+  | BrawlerCompareWidgetPayload
+  | MapDraftWidgetPayload
+  | BattleStatsWidgetPayload;
+
 export interface AiChatResponse {
   reply: string;
+  widgets: ChatWidgetPayload[];
   model: string;
   mode: "qa_analysis" | "agentic_tools";
   toolEvents: ToolEventRecord[];

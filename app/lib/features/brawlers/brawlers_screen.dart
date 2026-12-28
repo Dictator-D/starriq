@@ -59,7 +59,6 @@ class _BrawlersScreenState extends State<BrawlersScreen> {
 
     var list = List<BrawlerModel>.from(player.brawlers);
 
-    // Search supporting both Persian aliases and English names
     if (_query.isNotEmpty) {
       final aliased = DemoFixtures.persianAliases[_query] ?? _query;
       list = list.where((b) {
@@ -124,8 +123,8 @@ class _BrawlersScreenState extends State<BrawlersScreen> {
           widget.appState.openAiCoachWithPrompt(
             brawler: brawler,
             prompt: widget.appState.isRtl
-                ? 'درباره ${brawler.name} (پاور ${brawler.power} با ${brawler.trophies} کاپ) بهترین بیلد استار پاور/گجت و برنامه پوش کاپ رو بهم بگو.'
-                : 'Give me the best Star Power/Gadget build and push plan for ${brawler.name} (Power ${brawler.power}, ${brawler.trophies} trophies).',
+                ? 'درباره ${brawler.name} (پاور ${brawler.power} با ${brawler.trophies} کاپ) بهترین بیلد استار پاور، گجت و برنامه پوش کاپ رو بهم بگو.'
+                : 'Give me the best Star Power, Gadget, Gears build and trophy push plan for ${brawler.name} (Power ${brawler.power}, ${brawler.trophies} trophies).',
           );
         },
       ),
@@ -155,20 +154,17 @@ class _BrawlersScreenState extends State<BrawlersScreen> {
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
             child: Column(
               children: [
-                // Glass Search Input (height 48, radius 14)
                 Container(
-                  height: 48,
-                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  height: 44,
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
                   decoration: BoxDecoration(
-                    color: ObsidianColors.inputGlassFill,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(
-                      color: Colors.white.withValues(alpha: 0.14),
-                    ),
+                    color: ObsidianColors.surfaceLevel2,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: ObsidianColors.borderSubtle),
                   ),
                   child: Row(
                     children: [
-                      const Icon(Icons.search_rounded, size: 20, color: ObsidianColors.textMuted),
+                      const Icon(Icons.search_rounded, size: 19, color: ObsidianColors.textMuted),
                       const SizedBox(width: 8),
                       Expanded(
                         child: TextField(
@@ -189,51 +185,50 @@ class _BrawlersScreenState extends State<BrawlersScreen> {
                         StarrPressable(
                           borderRadius: 99,
                           onTap: () => _searchCtrl.clear(),
-                          child: const Icon(Icons.close_rounded, size: 18, color: ObsidianColors.textSecondary),
+                          child: const Icon(Icons.close_rounded,
+                              size: 17, color: ObsidianColors.textSecondary),
                         ),
                     ],
                   ),
                 ),
                 const SizedBox(height: 10),
-                // Horizontal filter chips (height 36, radius 12)
                 SizedBox(
-                  height: 36,
+                  height: 34,
                   child: ListView.separated(
                     scrollDirection: Axis.horizontal,
                     physics: const BouncingScrollPhysics(),
                     itemCount: filterSpecs.length,
-                    separatorBuilder: (_, __) => const SizedBox(width: 8),
+                    separatorBuilder: (_, _) => const SizedBox(width: 8),
                     itemBuilder: (_, idx) {
                       final spec = filterSpecs[idx];
                       final active = _filter == spec.$1;
                       return StarrPressable(
-                        borderRadius: 12,
+                        borderRadius: 10,
                         hapticStyle: 'light',
                         onTap: () => setState(() => _filter = spec.$1),
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 180),
-                          height: 36,
-                          padding: const EdgeInsets.symmetric(horizontal: 14),
+                        child: Container(
+                          height: 34,
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
                           decoration: BoxDecoration(
                             color: active
-                                ? ObsidianColors.starrCyan.withValues(alpha: 0.2)
+                                ? ObsidianColors.matteGold.withValues(alpha: 0.14)
                                 : ObsidianColors.surfaceLevel1,
-                            borderRadius: BorderRadius.circular(12),
+                            borderRadius: BorderRadius.circular(10),
                             border: Border.all(
                               color: active
-                                  ? ObsidianColors.starrCyan
-                                  : Colors.white.withValues(alpha: 0.1),
+                                  ? ObsidianColors.matteGold
+                                  : ObsidianColors.borderSubtle,
                             ),
                           ),
                           alignment: Alignment.center,
                           child: Text(
                             spec.$2,
-                            style: ObsidianTypography.labelSmall(
+                            style: ObsidianTypography.microBadge(
                               locale,
                               color: active
-                                  ? ObsidianColors.starrCyan
+                                  ? ObsidianColors.matteGold
                                   : ObsidianColors.textSecondary,
-                            ),
+                            ).copyWith(fontSize: 11.5),
                           ),
                         ),
                       );
@@ -246,12 +241,12 @@ class _BrawlersScreenState extends State<BrawlersScreen> {
           Expanded(
             child: GridView.builder(
               physics: const BouncingScrollPhysics(),
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 114),
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 118),
               gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                 crossAxisCount: 3,
-                crossAxisSpacing: 10,
-                mainAxisSpacing: 12,
-                childAspectRatio: 0.76,
+                crossAxisSpacing: 9,
+                mainAxisSpacing: 10,
+                childAspectRatio: 0.77,
               ),
               itemCount: items.length,
               itemBuilder: (_, index) {
@@ -286,167 +281,151 @@ class _BrawlerTile extends StatelessWidget {
 
     return StarrPressable(
       borderRadius: ObsidianRadii.card,
-      glowColor: rarityColor,
-      showBorderBoost: true,
       onTap: onTap,
-      child: GlassCard(
-        borderRadius: ObsidianRadii.card,
-        padding: EdgeInsets.zero,
-        child: Column(
-          children: [
-            Container(
-              height: 3,
-              width: double.infinity,
-              color: rarityColor,
-            ),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(6, 6, 6, 8),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Expanded(
-                      child: Stack(
-                        alignment: Alignment.center,
-                        children: [
-                          Hero(
-                            tag: 'brawler_${brawler.id}',
-                            child: StarrNetworkImage(
-                              url: brawler.portraitUrl,
-                              width: 72,
-                              height: 72,
-                            ),
-                          ),
-                          PositionedDirectional(
-                            top: 0,
-                            end: 0,
-                            child: Container(
-                              width: 24,
-                              height: 24,
-                              decoration: BoxDecoration(
-                                color: ObsidianColors.surfaceLevel1,
-                                borderRadius: BorderRadius.circular(8),
-                                border: Border.all(
-                                  color: isMax
-                                      ? ObsidianColors.hyperPurple
-                                      : Colors.white.withValues(alpha: 0.25),
-                                  width: isMax ? 1.5 : 1,
-                                ),
-                                boxShadow: isMax
-                                    ? [
-                                        BoxShadow(
-                                          color: ObsidianColors.hyperPurple
-                                              .withValues(alpha: 0.55),
-                                          blurRadius: 8,
-                                        ),
-                                      ]
-                                    : null,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(ObsidianRadii.card),
+        child: Container(
+          decoration: BoxDecoration(
+            color: ObsidianColors.surfaceLevel1,
+            borderRadius: BorderRadius.circular(ObsidianRadii.card),
+            border: Border.all(color: ObsidianColors.borderSubtle, width: 1.0),
+          ),
+          child: Column(
+            children: [
+              // Clean thin top accent strip matching true in-game Rarity color
+              Container(
+                height: 3,
+                width: double.infinity,
+                color: rarityColor,
+              ),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(6, 6, 6, 7),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Expanded(
+                        child: Stack(
+                          alignment: Alignment.center,
+                          children: [
+                            Hero(
+                              tag: 'brawler_${brawler.id}',
+                              child: StarrNetworkImage(
+                                url: brawler.portraitUrl,
+                                width: 66,
+                                height: 66,
                               ),
-                              alignment: Alignment.center,
-                              child: Text(
-                                '${brawler.power}',
-                                textDirection: TextDirection.ltr,
-                                style: ObsidianTypography.mono(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w800,
-                                  color: isMax
-                                      ? ObsidianColors.hyperPink
-                                      : ObsidianColors.textPrimary,
+                            ),
+                            PositionedDirectional(
+                              top: 0,
+                              end: 0,
+                              child: Container(
+                                width: 22,
+                                height: 22,
+                                decoration: BoxDecoration(
+                                  color: ObsidianColors.canvasPrimary,
+                                  borderRadius: BorderRadius.circular(6),
+                                  border: Border.all(
+                                    color: isMax
+                                        ? ObsidianColors.matteGold
+                                        : ObsidianColors.borderSubtle,
+                                  ),
+                                ),
+                                alignment: Alignment.center,
+                                child: LtrText(
+                                  '${brawler.power}',
+                                  style: ObsidianTypography.mono(
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w800,
+                                    color: isMax
+                                        ? ObsidianColors.matteGold
+                                        : ObsidianColors.textPrimary,
+                                  ),
                                 ),
                               ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      brawler.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      textDirection: TextDirection.ltr,
-                      style: ObsidianTypography.labelSmall(
-                        locale,
-                        color: ObsidianColors.textPrimary,
+                      const SizedBox(height: 2),
+                      LtrText(
+                        brawler.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: ObsidianTypography.microBadge(
+                          locale,
+                          color: ObsidianColors.textPrimary,
+                        ).copyWith(fontSize: 11.5),
                       ),
-                    ),
-                    const SizedBox(height: 3),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: ObsidianColors.solarGold.withValues(alpha: 0.14),
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: Row(
+                      const SizedBox(height: 2),
+                      Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          SvgPicture.asset('assets/icons/trophy.svg', width: 11, height: 11),
+                          SvgPicture.asset('assets/icons/trophy.svg', width: 10, height: 10),
                           const SizedBox(width: 3),
-                          Text(
+                          LtrText(
                             '${brawler.trophies}',
-                            textDirection: TextDirection.ltr,
                             style: ObsidianTypography.mono(
                               fontSize: 10,
-                              color: ObsidianColors.solarGold,
+                              color: ObsidianColors.matteGold,
                             ),
                           ),
                         ],
                       ),
-                    ),
-                    const SizedBox(height: 4),
-                    // Bottom equipment micro-bar (14x14 real icons, 25% opacity if locked)
-                    SizedBox(
-                      height: 18,
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          if (brawler.starPowers.isNotEmpty)
+                      const SizedBox(height: 4),
+                      SizedBox(
+                        height: 15,
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            if (brawler.starPowers.isNotEmpty)
+                              Opacity(
+                                opacity: brawler.ownedStarPowersCount > 0 ? 1.0 : 0.22,
+                                child: StarrNetworkImage(
+                                  url: brawler.starPowers.first.imageUrl,
+                                  width: 13,
+                                  height: 13,
+                                ),
+                              ),
+                            const SizedBox(width: 4),
+                            if (brawler.gadgets.isNotEmpty)
+                              Opacity(
+                                opacity: brawler.ownedGadgetsCount > 0 ? 1.0 : 0.22,
+                                child: StarrNetworkImage(
+                                  url: brawler.gadgets.first.imageUrl,
+                                  width: 13,
+                                  height: 13,
+                                ),
+                              ),
+                            const SizedBox(width: 4),
                             Opacity(
-                              opacity: brawler.ownedStarPowersCount > 0 ? 1.0 : 0.25,
+                              opacity: brawler.gears.isNotEmpty ? 1.0 : 0.22,
                               child: StarrNetworkImage(
-                                url: brawler.starPowers.first.imageUrl,
-                                width: 14,
-                                height: 14,
+                                url: brawler.gears.isNotEmpty
+                                    ? brawler.gears.first.imageUrl
+                                    : 'https://cdn.brawlify.com/gears/regular/62000000.png',
+                                width: 13,
+                                height: 13,
                               ),
                             ),
-                          const SizedBox(width: 4),
-                          if (brawler.gadgets.isNotEmpty)
+                            const SizedBox(width: 4),
                             Opacity(
-                              opacity: brawler.ownedGadgetsCount > 0 ? 1.0 : 0.25,
-                              child: StarrNetworkImage(
-                                url: brawler.gadgets.first.imageUrl,
-                                width: 14,
-                                height: 14,
+                              opacity: brawler.hasHypercharge ? 1.0 : 0.22,
+                              child: SvgPicture.asset(
+                                'assets/icons/hypercharge.svg',
+                                width: 13,
+                                height: 13,
                               ),
                             ),
-                          const SizedBox(width: 4),
-                          Opacity(
-                            opacity: brawler.gears.isNotEmpty ? 1.0 : 0.25,
-                            child: StarrNetworkImage(
-                              url: brawler.gears.isNotEmpty
-                                  ? brawler.gears.first.imageUrl
-                                  : 'https://cdn.brawlify.com/gears/regular/62000000.png',
-                              width: 14,
-                              height: 14,
-                            ),
-                          ),
-                          const SizedBox(width: 4),
-                          Opacity(
-                            opacity: brawler.hasHypercharge ? 1.0 : 0.25,
-                            child: SvgPicture.asset(
-                              'assets/icons/hypercharge.svg',
-                              width: 15,
-                              height: 15,
-                            ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -471,200 +450,174 @@ class _BrawlerInspectorSheet extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final locale = Localizations.localeOf(context);
     final rarityColor = ObsidianColors.rarityColor(brawler.rarityName);
-    final maxH = MediaQuery.of(context).size.height * 0.88;
+    final maxH = MediaQuery.of(context).size.height * 0.86;
 
     return Container(
       constraints: BoxConstraints(maxHeight: maxH),
       decoration: const BoxDecoration(
         color: ObsidianColors.surfaceLevel1,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-        border: Border(
-          top: BorderSide(color: ObsidianColors.borderHighlightTopLeft, width: 1.2),
-        ),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        border: Border(top: BorderSide(color: ObsidianColors.borderSubtle)),
       ),
       child: SingleChildScrollView(
         physics: const BouncingScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
+        padding: const EdgeInsets.fromLTRB(18, 12, 18, 28),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Center(
               child: Container(
-                width: 44,
+                width: 40,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.22),
+                  color: ObsidianColors.borderHighlight,
                   borderRadius: BorderRadius.circular(99),
                 ),
               ),
             ),
             const SizedBox(height: 16),
-            // Header
             Row(
               children: [
                 Hero(
                   tag: 'brawler_${brawler.id}',
                   child: Container(
-                    width: 118,
-                    height: 118,
+                    width: 86,
+                    height: 86,
                     padding: const EdgeInsets.all(6),
                     decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(22),
-                      color: rarityColor.withValues(alpha: 0.12),
-                      border: Border.all(color: rarityColor.withValues(alpha: 0.5)),
+                      color: ObsidianColors.surfaceLevel2,
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(color: rarityColor.withValues(alpha: 0.65)),
                     ),
                     child: StarrNetworkImage(
                       url: brawler.portraitUrl,
-                      width: 106,
-                      height: 106,
+                      width: 74,
+                      height: 74,
                     ),
                   ),
                 ),
-                const SizedBox(width: 16),
+                const SizedBox(width: 14),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
+                      LtrText(
                         brawler.name,
-                        textDirection: TextDirection.ltr,
-                        style: ObsidianTypography.titleLarge(locale).copyWith(fontSize: 26),
-                      ),
-                      const SizedBox(height: 6),
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
-                        children: [
-                          _BadgeChip(text: brawler.rarityName, color: rarityColor),
-                          _BadgeChip(text: brawler.className, color: ObsidianColors.starrCyan),
-                          _BadgeChip(
-                            text: 'Power ${brawler.power}',
-                            color: brawler.power >= 11
-                                ? ObsidianColors.hyperPink
-                                : ObsidianColors.textSecondary,
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 10),
-                      Row(
-                        children: [
-                          SvgPicture.asset('assets/icons/trophy.svg', width: 18, height: 18),
-                          const SizedBox(width: 6),
-                          Text(
-                            '${brawler.trophies} / ${brawler.highestTrophies}',
-                            textDirection: TextDirection.ltr,
-                            style: ObsidianTypography.mono(
-                              fontSize: 14,
-                              color: ObsidianColors.solarGold,
-                            ),
-                          ),
-                        ],
+                        style: ObsidianTypography.titleLarge(locale),
                       ),
                       const SizedBox(height: 4),
-                      Text(
-                        'Meta Win Rate: ${brawler.metaWinRate}%',
-                        textDirection: TextDirection.ltr,
-                        style: ObsidianTypography.mono(
-                          fontSize: 11,
-                          color: ObsidianColors.gemGreen,
-                        ),
+                      LtrText(
+                        '${brawler.rarityName} • ${brawler.className}',
+                        style: ObsidianTypography.microBadge(locale, color: rarityColor),
+                      ),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 6,
+                        children: [
+                          _BadgeChip(
+                            text: 'P${brawler.power}',
+                            color: brawler.power >= 11
+                                ? ObsidianColors.matteGold
+                                : ObsidianColors.textSecondary,
+                          ),
+                          _BadgeChip(
+                            text: '${brawler.trophies} / ${brawler.highestTrophies} 🏆',
+                            color: ObsidianColors.matteGold,
+                          ),
+                        ],
                       ),
                     ],
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 20),
-            // Rust Upgrade Score Card
-            GlassCard(
-              borderRadius: 18,
-              fillColor: ObsidianColors.surfaceLevel2,
-              padding: const EdgeInsets.all(14),
-              child: Row(
-                children: [
-                  PowerRingGauge(
-                    score: upgradeInfo?.priorityScore ??
-                        (brawler.power >= 11 ? 95.0 : 58.0),
-                    size: 52,
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          l10n.rustUpgradeScore,
-                          style: ObsidianTypography.labelSmall(
-                            locale,
-                            color: ObsidianColors.starrCyan,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        if (upgradeInfo != null)
-                          Text(
-                            '${l10n.costToPower11}: ${StarrAnimatedCounter.formatComma(upgradeInfo!.coinsNeeded)} Coins • ${StarrAnimatedCounter.formatComma(upgradeInfo!.ppNeeded)} PP',
-                            style: ObsidianTypography.mono(fontSize: 11),
-                          )
-                        else
-                          Text(
-                            l10n.filterPower11,
-                            style: ObsidianTypography.labelSmall(
-                              locale,
-                              color: ObsidianColors.gemGreen,
-                            ),
-                          ),
-                        if (pushInfo != null)
-                          Text(
-                            '${l10n.pushPotential}: +${pushInfo!.gainPotential} (${pushInfo!.difficultyLabel})',
-                            style: ObsidianTypography.microBadge(
-                              locale,
-                              color: ObsidianColors.solarGold,
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
             const SizedBox(height: 16),
-            _EquipmentSection(title: l10n.starPowersLabel, items: brawler.starPowers),
-            const SizedBox(height: 12),
-            _EquipmentSection(title: l10n.gadgetsLabel, items: brawler.gadgets),
-            if (brawler.gears.isNotEmpty) ...[
-              const SizedBox(height: 12),
-              _EquipmentSection(title: l10n.gearsLabel, items: brawler.gears),
-            ],
-            const SizedBox(height: 12),
-            GlassCard(
-              borderRadius: 14,
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              child: Row(
-                children: [
-                  SvgPicture.asset('assets/icons/hypercharge.svg', width: 28, height: 28),
-                  const SizedBox(width: 10),
-                  Text(
-                    l10n.hyperchargeLabel,
-                    style: ObsidianTypography.bodyMedium(locale),
-                  ),
-                  const Spacer(),
-                  Icon(
-                    brawler.hasHypercharge
-                        ? Icons.check_circle_rounded
-                        : Icons.lock_outline_rounded,
-                    color: brawler.hasHypercharge
-                        ? ObsidianColors.gemGreen
-                        : ObsidianColors.textMuted,
-                    size: 20,
-                  ),
-                ],
+            if (brawler.starPowers.isNotEmpty) ...[
+              Text(l10n.starPowersLabel, style: ObsidianTypography.labelSmall(locale)),
+              const SizedBox(height: 6),
+              ...brawler.starPowers.map(
+                (sp) => _EquipmentRow(item: sp, ownedLabel: l10n.ownedLabel, missingLabel: l10n.missingLabel),
               ),
-            ),
-            const SizedBox(height: 20),
+              const SizedBox(height: 12),
+            ],
+            if (brawler.gadgets.isNotEmpty) ...[
+              Text(l10n.gadgetsLabel, style: ObsidianTypography.labelSmall(locale)),
+              const SizedBox(height: 6),
+              ...brawler.gadgets.map(
+                (gd) => _EquipmentRow(item: gd, ownedLabel: l10n.ownedLabel, missingLabel: l10n.missingLabel),
+              ),
+              const SizedBox(height: 12),
+            ],
+            if (brawler.gears.isNotEmpty) ...[
+              Text(l10n.gearsLabel, style: ObsidianTypography.labelSmall(locale)),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                children: brawler.gears
+                    .map(
+                      (g) => Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: ObsidianColors.surfaceLevel2,
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: ObsidianColors.borderSubtle),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            StarrNetworkImage(url: g.imageUrl, width: 18, height: 18),
+                            const SizedBox(width: 6),
+                            LtrText(
+                              g.name,
+                              style: ObsidianTypography.microBadge(
+                                locale,
+                                color: ObsidianColors.textPrimary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    )
+                    .toList(),
+              ),
+              const SizedBox(height: 12),
+            ],
+            if (upgradeInfo != null) ...[
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: ObsidianColors.surfaceLevel2,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: ObsidianColors.borderSubtle),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      l10n.costToPower11,
+                      style: ObsidianTypography.microBadge(
+                        locale,
+                        color: ObsidianColors.textSecondary,
+                      ),
+                    ),
+                    LtrText(
+                      '${upgradeInfo!.coinsNeeded} Coins • ${upgradeInfo!.ppNeeded} PP',
+                      style: ObsidianTypography.mono(
+                        fontSize: 11,
+                        color: ObsidianColors.matteGold,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 14),
+            ],
             PrimaryGradientButton(
-              height: 50,
+              height: 48,
               label: l10n.askAiAboutBrawler,
               icon: Icons.auto_awesome_rounded,
+              backgroundColor: ObsidianColors.matteCyan,
               onTap: onAskAi,
             ),
           ],
@@ -674,74 +627,8 @@ class _BrawlerInspectorSheet extends StatelessWidget {
   }
 }
 
-class _EquipmentSection extends StatelessWidget {
-  const _EquipmentSection({required this.title, required this.items});
-
-  final String title;
-  final List<EquipmentItem> items;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final locale = Localizations.localeOf(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          title,
-          style: ObsidianTypography.labelSmall(locale, color: ObsidianColors.textSecondary),
-        ),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: items.map((item) {
-            return Opacity(
-              opacity: item.owned ? 1.0 : 0.45,
-              child: GlassCard(
-                borderRadius: 14,
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    StarrNetworkImage(url: item.imageUrl, width: 34, height: 34),
-                    const SizedBox(width: 8),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          item.name,
-                          textDirection: TextDirection.ltr,
-                          style: ObsidianTypography.labelSmall(
-                            locale,
-                            color: ObsidianColors.textPrimary,
-                          ),
-                        ),
-                        Text(
-                          item.owned ? l10n.ownedLabel : l10n.missingLabel,
-                          style: ObsidianTypography.microBadge(
-                            locale,
-                            color: item.owned
-                                ? ObsidianColors.gemGreen
-                                : ObsidianColors.textMuted,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            );
-          }).toList(),
-        ),
-      ],
-    );
-  }
-}
-
 class _BadgeChip extends StatelessWidget {
   const _BadgeChip({required this.text, required this.color});
-
   final String text;
   final Color color;
 
@@ -750,17 +637,68 @@ class _BadgeChip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.16),
+        color: ObsidianColors.surfaceLevel2,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: color.withValues(alpha: 0.4)),
+        border: Border.all(color: ObsidianColors.borderSubtle),
       ),
-      child: Text(
+      child: LtrText(
         text,
-        textDirection: TextDirection.ltr,
-        style: ObsidianTypography.microBadge(
-          Localizations.localeOf(context),
-          color: color,
-        ),
+        style: ObsidianTypography.mono(fontSize: 11, color: color),
+      ),
+    );
+  }
+}
+
+class _EquipmentRow extends StatelessWidget {
+  const _EquipmentRow({
+    required this.item,
+    required this.ownedLabel,
+    required this.missingLabel,
+  });
+
+  final EquipmentItem item;
+  final String ownedLabel;
+  final String missingLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final locale = Localizations.localeOf(context);
+    return Container(
+      margin: const EdgeInsets.only(bottom: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      decoration: BoxDecoration(
+        color: ObsidianColors.surfaceLevel2,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: ObsidianColors.borderSubtle),
+      ),
+      child: Row(
+        children: [
+          Opacity(
+            opacity: item.owned ? 1.0 : 0.3,
+            child: StarrNetworkImage(url: item.imageUrl, width: 28, height: 28),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: LtrText(
+              item.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: ObsidianTypography.labelSmall(
+                locale,
+                color: item.owned
+                    ? ObsidianColors.textPrimary
+                    : ObsidianColors.textMuted,
+              ),
+            ),
+          ),
+          Text(
+            item.owned ? ownedLabel : missingLabel,
+            style: ObsidianTypography.microBadge(
+              locale,
+              color: item.owned ? ObsidianColors.matteGreen : ObsidianColors.textMuted,
+            ),
+          ),
+        ],
       ),
     );
   }

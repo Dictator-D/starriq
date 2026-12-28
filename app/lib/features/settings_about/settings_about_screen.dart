@@ -17,38 +17,19 @@ class SettingsAboutScreen extends StatelessWidget {
     final locale = Localizations.localeOf(context);
     final state = appState;
 
-    const stackItems = [
-      (
-        'Flutter / Dart',
-        'UI/UX, Obsidian Solar & 120fps Motion',
-        ObsidianColors.starrCyan,
-        Icons.flutter_dash_rounded,
-      ),
-      (
-        'Kotlin',
-        'Native Haptics, 120Hz & Image Pipeline',
-        ObsidianColors.hyperPurple,
-        Icons.android_rounded,
-      ),
-      (
-        'Rust',
-        'Zero-Panic Analytics & Math Engine',
-        ObsidianColors.solarGold,
-        Icons.memory_rounded,
-      ),
-      (
-        'TypeScript',
-        'Cloudflare Edge & Gemini 3.1 Flash-Lite',
-        ObsidianColors.gemGreen,
-        Icons.cloud_done_rounded,
-      ),
+    const stackChips = [
+      'Flutter',
+      'Kotlin',
+      'Rust',
+      'TypeScript',
+      'Python 3.13',
     ];
 
     return SafeArea(
       bottom: false,
       child: SingleChildScrollView(
         physics: const BouncingScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 114),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 118),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -56,30 +37,31 @@ class SettingsAboutScreen extends StatelessWidget {
               l10n.settingsTitle,
               style: ObsidianTypography.titleLarge(locale),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 14),
 
-            // Preferences Group (radius 20)
+            // Compact Preferences Card
             GlassCard(
-              borderRadius: 20,
-              padding: const EdgeInsets.all(16),
+              borderRadius: ObsidianRadii.card,
+              padding: const EdgeInsets.all(14),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
                     l10n.preferencesGroup,
-                    style: ObsidianTypography.labelSmall(
+                    style: ObsidianTypography.microBadge(
                       locale,
-                      color: ObsidianColors.starrCyan,
+                      color: ObsidianColors.matteGold,
                     ),
                   ),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 10),
                   Text(
                     l10n.languageLabel,
-                    style: ObsidianTypography.bodyMedium(locale).copyWith(
-                      fontWeight: FontWeight.w700,
+                    style: ObsidianTypography.labelSmall(
+                      locale,
+                      color: ObsidianColors.textPrimary,
                     ),
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 7),
                   Row(
                     children: [
                       Expanded(
@@ -89,7 +71,7 @@ class SettingsAboutScreen extends StatelessWidget {
                           onTap: () => state.setLocale(const Locale('fa')),
                         ),
                       ),
-                      const SizedBox(width: 10),
+                      const SizedBox(width: 8),
                       Expanded(
                         child: _LangOption(
                           label: l10n.englishLabel,
@@ -99,7 +81,7 @@ class SettingsAboutScreen extends StatelessWidget {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 12),
                   Row(
                     children: [
                       Expanded(
@@ -108,13 +90,14 @@ class SettingsAboutScreen extends StatelessWidget {
                           children: [
                             Text(
                               l10n.hapticsAndRefreshLabel,
-                              style: ObsidianTypography.bodyMedium(locale).copyWith(
-                                fontWeight: FontWeight.w700,
+                              style: ObsidianTypography.labelSmall(
+                                locale,
+                                color: ObsidianColors.textPrimary,
                               ),
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              '${l10n.hapticsAndRefreshSub} (${state.displayRefreshRate.round()}Hz)',
+                              l10n.hapticsAndRefreshSub,
                               style: ObsidianTypography.microBadge(
                                 locale,
                                 color: ObsidianColors.textSecondary,
@@ -125,44 +108,42 @@ class SettingsAboutScreen extends StatelessWidget {
                       ),
                       Switch.adaptive(
                         value: state.hapticsEnabled,
-                        activeThumbColor: ObsidianColors.starrCyan,
+                        activeThumbColor: ObsidianColors.matteGold,
                         onChanged: (v) => state.setHapticsEnabled(v),
                       ),
                     ],
                   ),
-                  const Divider(height: 24, color: Colors.white12),
+                  const Divider(height: 20, color: ObsidianColors.borderSubtle),
                   Row(
                     children: [
                       Expanded(
                         child: StarrPressable(
-                          borderRadius: 12,
+                          borderRadius: 10,
                           onTap: () => state.disconnectToOnboarding(),
                           child: Container(
-                            height: 44,
+                            height: 38,
                             decoration: BoxDecoration(
                               color: ObsidianColors.surfaceLevel2,
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(
-                                color: Colors.white.withValues(alpha: 0.1),
-                              ),
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(color: ObsidianColors.borderSubtle),
                             ),
                             alignment: Alignment.center,
                             child: Text(
                               l10n.switchTagAction,
-                              style: ObsidianTypography.labelSmall(
+                              style: ObsidianTypography.microBadge(
                                 locale,
                                 color: ObsidianColors.textPrimary,
-                              ),
+                              ).copyWith(fontSize: 11.5),
                             ),
                           ),
                         ),
                       ),
-                      const SizedBox(width: 10),
+                      const SizedBox(width: 8),
                       Expanded(
                         child: StarrPressable(
-                          borderRadius: 12,
+                          borderRadius: 10,
                           onTap: () async {
-                            await state.repository.clearCache();
+                            await state.clearAllCache();
                             if (context.mounted) {
                               ScaffoldMessenger.of(context).showSnackBar(
                                 SnackBar(
@@ -173,12 +154,12 @@ class SettingsAboutScreen extends StatelessWidget {
                             }
                           },
                           child: Container(
-                            height: 44,
+                            height: 38,
                             decoration: BoxDecoration(
-                              color: ObsidianColors.dangerRed.withValues(alpha: 0.14),
-                              borderRadius: BorderRadius.circular(12),
+                              color: ObsidianColors.softRed.withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(10),
                               border: Border.all(
-                                color: ObsidianColors.dangerRed.withValues(alpha: 0.35),
+                                color: ObsidianColors.softRed.withValues(alpha: 0.35),
                               ),
                             ),
                             alignment: Alignment.center,
@@ -186,7 +167,7 @@ class SettingsAboutScreen extends StatelessWidget {
                               l10n.clearCacheAction,
                               style: ObsidianTypography.microBadge(
                                 locale,
-                                color: ObsidianColors.dangerRed,
+                                color: ObsidianColors.softRed,
                               ),
                             ),
                           ),
@@ -198,102 +179,90 @@ class SettingsAboutScreen extends StatelessWidget {
               ),
             ),
 
-            const SizedBox(height: 20),
+            const SizedBox(height: 14),
 
-            // Dedicated "About Developer" Hero Card (radius 24, dual-tone Cyan/Gold border)
+            // Refined Developer Card (matte, clean BiDi name, v1.1.0 badge, compact minimal chips)
             GlassCard(
-              borderRadius: 24,
-              padding: const EdgeInsets.all(20),
-              borderGradient: const LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                  ObsidianColors.starrCyan,
-                  ObsidianColors.solarGold,
-                ],
-              ),
+              borderRadius: ObsidianRadii.majorCard,
+              padding: const EdgeInsets.all(16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
                       Container(
-                        width: 64,
-                        height: 64,
+                        width: 50,
+                        height: 50,
                         decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          gradient: ObsidianColors.solarGoldGradient,
-                          border: Border.all(color: Colors.white, width: 2),
-                          boxShadow: [
-                            BoxShadow(
-                              color: ObsidianColors.solarGold.withValues(alpha: 0.35),
-                              blurRadius: 18,
-                            ),
-                          ],
+                          color: ObsidianColors.matteGold,
+                          borderRadius: BorderRadius.circular(14),
                         ),
                         alignment: Alignment.center,
-                        child: Text(
+                        child: LtrText(
                           'HH',
-                          textDirection: TextDirection.ltr,
                           style: ObsidianTypography.mono(
-                            fontSize: 22,
+                            fontSize: 18,
                             fontWeight: FontWeight.w800,
                             color: ObsidianColors.canvasPrimary,
                           ),
                         ),
                       ),
-                      const SizedBox(width: 14),
+                      const SizedBox(width: 12),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
-                              l10n.developerName,
-                              style: ObsidianTypography.titleMedium(locale),
+                            // Clean BiDi-safe name so "Hossein Hamidi" never wraps awkwardly
+                            Wrap(
+                              spacing: 6,
+                              runSpacing: 2,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                Text(
+                                  l10n.developerName,
+                                  style: ObsidianTypography.titleMedium(locale)
+                                      .copyWith(fontSize: 15.5),
+                                ),
+                                if (state.isRtl)
+                                  LtrText(
+                                    '(Hossein Hamidi)',
+                                    style: ObsidianTypography.microBadge(
+                                      locale,
+                                      color: ObsidianColors.textSecondary,
+                                    ),
+                                  ),
+                              ],
                             ),
                             const SizedBox(height: 4),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 3,
-                              ),
-                              decoration: BoxDecoration(
-                                color: ObsidianColors.starrCyan.withValues(alpha: 0.16),
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: Text(
-                                l10n.developerRole,
-                                textDirection: TextDirection.ltr,
-                                style: ObsidianTypography.microBadge(
-                                  locale,
-                                  color: ObsidianColors.starrCyan,
-                                ),
+                            LtrText(
+                              l10n.developerRole,
+                              style: ObsidianTypography.microBadge(
+                                locale,
+                                color: ObsidianColors.matteGold,
                               ),
                             ),
                           ],
                         ),
                       ),
                       Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 4,
-                        ),
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                         decoration: BoxDecoration(
                           color: ObsidianColors.surfaceLevel2,
                           borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: ObsidianColors.borderSubtle),
                         ),
-                        child: Text(
-                          'v1.0.0',
-                          textDirection: TextDirection.ltr,
+                        child: LtrText(
+                          'v1.1.0',
                           style: ObsidianTypography.mono(
                             fontSize: 11,
-                            color: ObsidianColors.solarGold,
+                            color: ObsidianColors.matteGold,
                           ),
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 12),
                   Text(
                     l10n.developerBio,
                     style: ObsidianTypography.bodyMedium(
@@ -301,134 +270,42 @@ class SettingsAboutScreen extends StatelessWidget {
                       color: ObsidianColors.textSecondary,
                     ),
                   ),
-                  const SizedBox(height: 18),
-                  Text(
-                    l10n.techStackTitle5,
-                    style: ObsidianTypography.labelSmall(
-                      locale,
-                      color: ObsidianColors.textPrimary,
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  // 2x2 Visual Tech Stack Grid + Featured 5th Python Card
-                  GridView.builder(
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: 2,
-                      crossAxisSpacing: 10,
-                      mainAxisSpacing: 10,
-                      mainAxisExtent: 82,
-                    ),
-                    itemCount: stackItems.length,
-                    itemBuilder: (_, idx) {
-                      final item = stackItems[idx];
-                      return GlassCard(
-                        borderRadius: 16,
-                        fillColor: ObsidianColors.surfaceLevel2,
-                        padding: const EdgeInsets.all(10),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Row(
-                              children: [
-                                Icon(item.$4, size: 16, color: item.$3),
-                                const SizedBox(width: 6),
-                                Flexible(
-                                  child: Text(
-                                    item.$1,
-                                    textDirection: TextDirection.ltr,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: ObsidianTypography.labelSmall(
-                                      locale,
-                                      color: item.$3,
-                                    ),
-                                  ),
-                                ),
-                              ],
+                  const SizedBox(height: 14),
+                  // Compact minimal tech chips instead of 5 oversized cards
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: stackChips
+                        .map(
+                          (chip) => Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 9,
+                              vertical: 4,
                             ),
-                            const SizedBox(height: 4),
-                            Text(
-                              item.$2,
-                              textDirection: TextDirection.ltr,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: ObsidianTypography.microBadge(
-                                locale,
+                            decoration: BoxDecoration(
+                              color: ObsidianColors.surfaceLevel2,
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(color: ObsidianColors.borderSubtle),
+                            ),
+                            child: LtrText(
+                              chip,
+                              style: ObsidianTypography.mono(
+                                fontSize: 10.5,
                                 color: ObsidianColors.textSecondary,
                               ),
                             ),
-                          ],
-                        ),
-                      );
-                    },
+                          ),
+                        )
+                        .toList(),
                   ),
-                  const SizedBox(height: 10),
-                  // Featured 5th Language Card: Python (3.13+)
-                  GlassCard(
-                    borderRadius: 16,
-                    fillColor: ObsidianColors.surfaceLevel2,
-                    borderGradient: const LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [Color(0xFF3776AB), Color(0xFFFFD43B)],
-                    ),
-                    padding: const EdgeInsets.all(12),
-                    child: Row(
-                      children: [
-                        Container(
-                          width: 38,
-                          height: 38,
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(12),
-                            gradient: const LinearGradient(
-                              colors: [Color(0xFF3776AB), Color(0xFFFFD43B)],
-                            ),
-                          ),
-                          child: const Icon(
-                            Icons.insights_rounded,
-                            size: 20,
-                            color: ObsidianColors.canvasPrimary,
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                l10n.pythonStackTitle,
-                                textDirection: TextDirection.ltr,
-                                style: ObsidianTypography.labelSmall(
-                                  locale,
-                                  color: const Color(0xFFFFD43B),
-                                ),
-                              ),
-                              const SizedBox(height: 3),
-                              Text(
-                                l10n.pythonStackDesc,
-                                style: ObsidianTypography.microBadge(
-                                  locale,
-                                  color: ObsidianColors.textSecondary,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 14),
                   PrimaryGradientButton(
-                    height: 48,
+                    height: 42,
                     label: l10n.viewGithubButton,
                     icon: Icons.open_in_new_rounded,
-                    gradient: ObsidianColors.solarGoldGradient,
-                    glowColor: ObsidianColors.solarGold,
+                    backgroundColor: ObsidianColors.matteGold,
                     onTap: () => launchUrl(
-                      Uri.parse('https://github.com/Dictator-D'),
+                      Uri.parse('https://github.com/Dictator-D/starriq'),
                       mode: LaunchMode.externalApplication,
                     ),
                   ),
@@ -457,30 +334,26 @@ class _LangOption extends StatelessWidget {
   Widget build(BuildContext context) {
     final locale = Localizations.localeOf(context);
     return StarrPressable(
-      borderRadius: 14,
+      borderRadius: 10,
       onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        height: 46,
+      child: Container(
+        height: 38,
         decoration: BoxDecoration(
           color: active
-              ? ObsidianColors.starrCyan.withValues(alpha: 0.2)
+              ? ObsidianColors.matteGold.withValues(alpha: 0.14)
               : ObsidianColors.surfaceLevel2,
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(10),
           border: Border.all(
-            color: active
-                ? ObsidianColors.starrCyan
-                : Colors.white.withValues(alpha: 0.1),
-            width: active ? 1.5 : 1,
+            color: active ? ObsidianColors.matteGold : ObsidianColors.borderSubtle,
           ),
         ),
         alignment: Alignment.center,
         child: Text(
           label,
-          style: ObsidianTypography.labelSmall(
+          style: ObsidianTypography.microBadge(
             locale,
-            color: active ? ObsidianColors.starrCyan : ObsidianColors.textSecondary,
-          ),
+            color: active ? ObsidianColors.matteGold : ObsidianColors.textSecondary,
+          ).copyWith(fontSize: 11.5),
         ),
       ),
     );

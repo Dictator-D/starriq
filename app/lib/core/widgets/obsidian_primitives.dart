@@ -1,12 +1,11 @@
 import 'dart:math' as math;
-import 'dart:ui';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import '../motion/starr_motion.dart';
 import '../theme/obsidian_theme.dart';
 
-/// Deep Obsidian background canvas with top ambient Starr Cyan radial glow (380px radius).
+/// Solid matte Obsidian canvas (#0B0E14) — zero neon radial haze.
 class ObsidianCanvas extends StatelessWidget {
   const ObsidianCanvas({super.key, required this.child});
 
@@ -14,49 +13,25 @@ class ObsidianCanvas extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Stack(
-      children: [
-        const Positioned.fill(
-          child: ColoredBox(color: ObsidianColors.canvasPrimary),
-        ),
-        Positioned(
-          top: -120,
-          left: 0,
-          right: 0,
-          height: 500,
-          child: IgnorePointer(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: RadialGradient(
-                  center: const Alignment(0, -0.35),
-                  radius: 0.92,
-                  colors: [
-                    ObsidianColors.starrCyan.withValues(alpha: 0.08),
-                    ObsidianColors.starrCyan.withValues(alpha: 0.025),
-                    Colors.transparent,
-                  ],
-                  stops: const [0.0, 0.55, 1.0],
-                ),
-              ),
-            ),
-          ),
-        ),
-        Positioned.fill(child: child),
-      ],
+    return ColoredBox(
+      color: ObsidianColors.canvasPrimary,
+      child: child,
     );
   }
 }
 
-/// Obsidian Solar frosted glass surface with 18px blur and 1px diagonal luminous border.
+/// Crisp matte surface card (#141923) with 1px solid border (#232A38).
+/// Replaces heavy neon blurs and rainbow gradient strokes.
 class GlassCard extends StatelessWidget {
   const GlassCard({
     super.key,
     required this.child,
     this.borderRadius = ObsidianRadii.card,
-    this.padding = const EdgeInsets.all(16),
-    this.fillColor = ObsidianColors.glassFill,
+    this.padding = const EdgeInsets.all(14),
+    this.fillColor = ObsidianColors.surfaceLevel1,
+    this.borderColor,
     this.borderGradient,
-    this.blurSigma = 18.0,
+    this.blurSigma = 0.0,
     this.width,
     this.height,
   });
@@ -65,87 +40,74 @@ class GlassCard extends StatelessWidget {
   final double borderRadius;
   final EdgeInsetsGeometry padding;
   final Color fillColor;
-  final Gradient? borderGradient;
+  final Color? borderColor;
+  final Gradient? borderGradient; // Kept optional for source compatibility, ignored unless matte
   final double blurSigma;
   final double? width;
   final double? height;
 
   @override
   Widget build(BuildContext context) {
-    final radius = BorderRadius.circular(borderRadius);
-    final grad = borderGradient ??
-        const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            ObsidianColors.borderHighlightTopLeft,
-            ObsidianColors.borderHighlightBottomRight,
-          ],
-        );
-
-    return ClipRRect(
-      borderRadius: radius,
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: blurSigma, sigmaY: blurSigma),
-        child: CustomPaint(
-          foregroundPainter: _GradientBorderPainter(
-            radius: borderRadius,
-            strokeWidth: 1.0,
-            gradient: grad,
-          ),
-          child: Container(
-            width: width,
-            height: height,
-            padding: padding,
-            decoration: BoxDecoration(
-              color: fillColor,
-              borderRadius: radius,
-            ),
-            child: child,
-          ),
+    return Container(
+      width: width,
+      height: height,
+      padding: padding,
+      decoration: BoxDecoration(
+        color: fillColor,
+        borderRadius: BorderRadius.circular(borderRadius),
+        border: Border.all(
+          color: borderColor ?? ObsidianColors.borderSubtle,
+          width: 1.0,
         ),
+      ),
+      child: child,
+    );
+  }
+}
+
+/// BiDi-safe LTR text wrapper for tags, English names, numbers, and mixed tokens in RTL screens.
+class LtrText extends StatelessWidget {
+  const LtrText(
+    this.text, {
+    super.key,
+    this.style,
+    this.maxLines,
+    this.overflow,
+    this.textAlign,
+  });
+
+  final String text;
+  final TextStyle? style;
+  final int? maxLines;
+  final TextOverflow? overflow;
+  final TextAlign? textAlign;
+
+  @override
+  Widget build(BuildContext context) {
+    return Directionality(
+      textDirection: TextDirection.ltr,
+      child: Text(
+        text,
+        style: style,
+        maxLines: maxLines,
+        overflow: overflow,
+        textAlign: textAlign,
       ),
     );
   }
 }
 
-class _GradientBorderPainter extends CustomPainter {
-  _GradientBorderPainter({
-    required this.radius,
-    required this.strokeWidth,
-    required this.gradient,
-  });
-
-  final double radius;
-  final double strokeWidth;
-  final Gradient gradient;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final rect = Offset.zero & size;
-    final rrect = RRect.fromRectAndRadius(rect.deflate(strokeWidth / 2), Radius.circular(radius));
-    final paint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = strokeWidth
-      ..shader = gradient.createShader(rect);
-    canvas.drawRRect(rrect, paint);
-  }
-
-  @override
-  bool shouldRepaint(_GradientBorderPainter old) =>
-      old.radius != radius || old.strokeWidth != strokeWidth || old.gradient != gradient;
-}
-
-/// Tactile 54px primary CTA button with diagonal gradient, top inner highlight, and drop glow.
+/// Clean matte CTA button (#38BDF8 or #F5B942) with crisp edges and zero heavy outer glow.
 class PrimaryGradientButton extends StatelessWidget {
   const PrimaryGradientButton({
     super.key,
     required this.label,
     required this.onTap,
     this.icon,
-    this.gradient = ObsidianColors.cyanActionGradient,
-    this.glowColor = ObsidianColors.starrCyan,
-    this.height = 54,
+    this.gradient,
+    this.backgroundColor,
+    this.glowColor = Colors.transparent,
+    this.height = 48,
     this.textColor = ObsidianColors.canvasPrimary,
     this.isLoading = false,
   });
@@ -153,7 +115,8 @@ class PrimaryGradientButton extends StatelessWidget {
   final String label;
   final VoidCallback? onTap;
   final IconData? icon;
-  final Gradient gradient;
+  final Gradient? gradient;
+  final Color? backgroundColor;
   final Color glowColor;
   final double height;
   final Color textColor;
@@ -162,71 +125,59 @@ class PrimaryGradientButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final locale = Localizations.localeOf(context);
-    return Container(
-      height: height,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(ObsidianRadii.control),
-        boxShadow: [
-          BoxShadow(
-            color: glowColor.withValues(alpha: 0.28),
-            blurRadius: 20,
-            offset: const Offset(0, 6),
-          ),
-        ],
-      ),
-      child: StarrPressable(
-        borderRadius: ObsidianRadii.control,
-        hapticStyle: 'medium',
-        glowColor: Colors.white,
-        onTap: isLoading ? null : onTap,
-        child: Container(
-          height: height,
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          decoration: BoxDecoration(
-            gradient: gradient,
-            borderRadius: BorderRadius.circular(ObsidianRadii.control),
-            border: Border(
-              top: BorderSide(color: Colors.white.withValues(alpha: 0.35), width: 1),
-            ),
-          ),
-          alignment: Alignment.center,
-          child: isLoading
-              ? const SizedBox(
-                  width: 22,
-                  height: 22,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2.5,
-                    color: ObsidianColors.canvasPrimary,
-                  ),
-                )
-              : Row(
-                  mainAxisSize: MainAxisSize.min,
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    if (icon != null) ...[
-                      Icon(icon, size: 20, color: textColor),
-                      const SizedBox(width: 8),
-                    ],
-                    Flexible(
-                      child: Text(
-                        label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: ObsidianTypography.bodyMedium(locale, color: textColor).copyWith(
-                          fontWeight: FontWeight.w800,
-                          fontSize: 15,
-                        ),
+    final bg = backgroundColor ??
+        (gradient == ObsidianColors.solarGoldGradient
+            ? ObsidianColors.matteGold
+            : ObsidianColors.matteCyan);
+    return StarrPressable(
+      borderRadius: ObsidianRadii.control,
+      hapticStyle: 'medium',
+      glowColor: Colors.white,
+      onTap: isLoading ? null : onTap,
+      child: Container(
+        height: height,
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        decoration: BoxDecoration(
+          color: bg,
+          borderRadius: BorderRadius.circular(ObsidianRadii.control),
+        ),
+        alignment: Alignment.center,
+        child: isLoading
+            ? SizedBox(
+                width: 20,
+                height: 20,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2.4,
+                  color: textColor,
+                ),
+              )
+            : Row(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  if (icon != null) ...[
+                    Icon(icon, size: 18, color: textColor),
+                    const SizedBox(width: 8),
+                  ],
+                  Flexible(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: ObsidianTypography.bodyMedium(locale, color: textColor).copyWith(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 14,
                       ),
                     ),
-                  ],
-                ),
-        ),
+                  ),
+                ],
+              ),
       ),
     );
   }
 }
 
-/// Aggressively cached Brawl Stars CDN image with shimmer placeholder and crisp SVG fallback.
+/// Aggressively cached Brawl Stars CDN image with matte shimmer placeholder and crisp SVG fallback.
 class StarrNetworkImage extends StatelessWidget {
   const StarrNetworkImage({
     super.key,
@@ -254,13 +205,13 @@ class StarrNetworkImage extends StatelessWidget {
             width: width,
             height: height,
             fit: fit,
-            placeholder: (_, __) => StarrShimmer(
+            placeholder: (_, _) => StarrShimmer(
               width: width,
               height: height,
               borderRadius: borderRadius > 0 ? borderRadius : 10,
             ),
-            errorWidget: (_, __, ___) => _fallback(),
-            fadeInDuration: const Duration(milliseconds: 180),
+            errorWidget: (_, _, _) => _fallback(),
+            fadeInDuration: const Duration(milliseconds: 160),
           );
 
     if (borderRadius > 0) {
@@ -286,13 +237,13 @@ class StarrNetworkImage extends StatelessWidget {
   }
 }
 
-/// Circular arc gauge displaying the Rust Account Power Index (`0 - 100`).
+/// Clean matte circular gauge for account rating score (`0 - 100`).
 class PowerRingGauge extends StatelessWidget {
   const PowerRingGauge({
     super.key,
     required this.score,
     this.size = 44,
-    this.strokeWidth = 4.2,
+    this.strokeWidth = 3.8,
   });
 
   final double score;
@@ -306,19 +257,21 @@ class PowerRingGauge extends StatelessWidget {
       height: size,
       child: TweenAnimationBuilder<double>(
         tween: Tween<double>(end: (score / 100).clamp(0.0, 1.0)),
-        duration: const Duration(milliseconds: 650),
+        duration: const Duration(milliseconds: 600),
         curve: Curves.easeOutExpo,
-        builder: (_, value, __) {
+        builder: (_, value, _) {
           return CustomPaint(
             painter: _PowerRingPainter(progress: value, strokeWidth: strokeWidth),
             child: Center(
-              child: Text(
-                '${(value * 100).round()}',
+              child: Directionality(
                 textDirection: TextDirection.ltr,
-                style: ObsidianTypography.mono(
-                  fontSize: size * 0.28,
-                  fontWeight: FontWeight.w800,
-                  color: ObsidianColors.textPrimary,
+                child: Text(
+                  '${(value * 100).round()}',
+                  style: ObsidianTypography.mono(
+                    fontSize: size * 0.28,
+                    fontWeight: FontWeight.w800,
+                    color: ObsidianColors.matteGold,
+                  ),
                 ),
               ),
             ),
@@ -346,7 +299,7 @@ class _PowerRingPainter extends CustomPainter {
       Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = strokeWidth
-        ..color = Colors.white.withValues(alpha: 0.08),
+        ..color = ObsidianColors.borderSubtle,
     );
 
     final sweep = progress * 2 * math.pi;
@@ -355,16 +308,7 @@ class _PowerRingPainter extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeWidth = strokeWidth
       ..strokeCap = StrokeCap.round
-      ..shader = const SweepGradient(
-        startAngle: -math.pi / 2,
-        endAngle: 1.5 * math.pi,
-        colors: [
-          ObsidianColors.starrCyan,
-          ObsidianColors.solarGold,
-          ObsidianColors.hyperPink,
-          ObsidianColors.starrCyan,
-        ],
-      ).createShader(rect);
+      ..color = ObsidianColors.matteGold;
 
     canvas.drawArc(rect, -math.pi / 2, sweep, false, arcPaint);
   }
@@ -373,8 +317,7 @@ class _PowerRingPainter extends CustomPainter {
   bool shouldRepaint(_PowerRingPainter old) => old.progress != progress;
 }
 
-/// Detached floating navigation capsule (66px height, 26px radius, 22px blur).
-/// Features elevated 48x48 glowing AI Coach orb in center and animated neon indicator pill.
+/// Sleek matte bottom navigation bar integrated into Obsidian & Matte Gold theme.
 class StarrFloatingDock extends StatelessWidget {
   const StarrFloatingDock({
     super.key,
@@ -385,7 +328,7 @@ class StarrFloatingDock extends StatelessWidget {
 
   final int currentIndex;
   final ValueChanged<int> onSelect;
-  final List<String> labels; // 5 items: Dashboard, Brawlers, AI, Season, Settings
+  final List<String> labels; // Dashboard, Brawlers, AI, Season, Settings
 
   static const List<IconData> _icons = [
     Icons.dashboard_rounded,
@@ -398,144 +341,108 @@ class StarrFloatingDock extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bottomPadding = MediaQuery.of(context).padding.bottom;
+    final locale = Localizations.localeOf(context);
     return Positioned(
-      left: 16,
-      right: 16,
-      bottom: bottomPadding + 14,
-      child: SizedBox(
-        height: 74,
-        child: Stack(
-          alignment: Alignment.bottomCenter,
-          clipBehavior: Clip.none,
-          children: [
-            GlassCard(
-              height: 66,
-              borderRadius: ObsidianRadii.dock,
-              fillColor: ObsidianColors.dockGlassFill,
-              blurSigma: 22,
-              padding: const EdgeInsets.symmetric(horizontal: 6),
-              child: Row(
-                children: List.generate(5, (index) {
-                  if (index == 2) {
-                    return const Expanded(child: SizedBox());
-                  }
-                  final active = currentIndex == index;
-                  return Expanded(
-                    child: StarrPressable(
-                      borderRadius: 18,
-                      hapticStyle: 'light',
-                      onTap: () => onSelect(index),
-                      child: SizedBox(
-                        height: 58,
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            AnimatedScale(
-                              scale: active ? 1.12 : 1.0,
-                              duration: const Duration(milliseconds: 180),
-                              curve: Curves.easeOutBack,
-                              child: Icon(
-                                _icons[index],
-                                size: 22,
-                                color: active
-                                    ? ObsidianColors.starrCyan
-                                    : ObsidianColors.textMuted,
-                              ),
-                            ),
-                            const SizedBox(height: 3),
-                            Text(
-                              labels[index],
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontFamily: ObsidianTypography.fontForLocale(
-                                  Localizations.localeOf(context),
-                                ),
-                                fontSize: 10,
-                                fontWeight:
-                                    active ? FontWeight.w800 : FontWeight.w600,
-                                color: active
-                                    ? ObsidianColors.textPrimary
-                                    : ObsidianColors.textMuted,
-                              ),
-                            ),
-                            const SizedBox(height: 3),
-                            AnimatedContainer(
-                              duration: const Duration(milliseconds: 220),
-                              curve: Curves.easeOutQuart,
-                              width: active ? 24 : 0,
-                              height: 3,
-                              decoration: BoxDecoration(
-                                color: ObsidianColors.starrCyan,
-                                borderRadius: BorderRadius.circular(999),
-                                boxShadow: active
-                                    ? [
-                                        BoxShadow(
-                                          color: ObsidianColors.starrCyan
-                                              .withValues(alpha: 0.65),
-                                          blurRadius: 8,
-                                        ),
-                                      ]
-                                    : null,
-                              ),
-                            ),
-                          ],
+      left: 14,
+      right: 14,
+      bottom: bottomPadding + 10,
+      child: Container(
+        height: 62,
+        padding: const EdgeInsets.symmetric(horizontal: 6),
+        decoration: BoxDecoration(
+          color: ObsidianColors.surfaceLevel1,
+          borderRadius: BorderRadius.circular(ObsidianRadii.dock),
+          border: Border.all(
+            color: ObsidianColors.borderSubtle,
+            width: 1.0,
+          ),
+        ),
+        child: Row(
+          children: List.generate(5, (index) {
+            final active = currentIndex == index;
+            if (index == 2) {
+              // Sleek, matte integrated center AI button (no glowing purple/blue orb!)
+              return Expanded(
+                child: StarrPressable(
+                  borderRadius: 16,
+                  hapticStyle: 'medium',
+                  onTap: () => onSelect(2),
+                  child: Center(
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 180),
+                      height: 44,
+                      width: 48,
+                      decoration: BoxDecoration(
+                        color: active
+                            ? ObsidianColors.matteGold
+                            : ObsidianColors.surfaceLevel2,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: active
+                              ? ObsidianColors.matteGold
+                              : ObsidianColors.borderHighlight,
+                          width: 1.0,
                         ),
                       ),
-                    ),
-                  );
-                }),
-              ),
-            ),
-            // Center elevated glowing AI Coach orb (48x48px)
-            Positioned(
-              top: 0,
-              child: StarrPressable(
-                borderRadius: 999,
-                hapticStyle: 'medium',
-                glowColor: ObsidianColors.starrCyan,
-                onTap: () => onSelect(2),
-                child: Container(
-                  width: 54,
-                  height: 54,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: currentIndex == 2
-                        ? ObsidianColors.hyperGradient
-                        : const LinearGradient(
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                            colors: [
-                              ObsidianColors.starrCyan,
-                              ObsidianColors.hyperPurple,
-                            ],
-                          ),
-                    border: Border.all(
-                      color: Colors.white.withValues(alpha: 0.45),
-                      width: 1.5,
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: (currentIndex == 2
-                                ? ObsidianColors.hyperPink
-                                : ObsidianColors.starrCyan)
-                            .withValues(alpha: 0.48),
-                        blurRadius: 20,
-                        offset: const Offset(0, 4),
+                      child: Icon(
+                        _icons[2],
+                        size: 21,
+                        color: active
+                            ? ObsidianColors.canvasPrimary
+                            : ObsidianColors.matteGold,
                       ),
-                    ],
-                  ),
-                  child: const Center(
-                    child: Icon(
-                      Icons.auto_awesome_rounded,
-                      size: 26,
-                      color: Colors.white,
                     ),
                   ),
                 ),
+              );
+            }
+            return Expanded(
+              child: StarrPressable(
+                borderRadius: 14,
+                hapticStyle: 'light',
+                onTap: () => onSelect(index),
+                child: SizedBox(
+                  height: 54,
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(
+                        _icons[index],
+                        size: 20,
+                        color: active
+                            ? ObsidianColors.matteGold
+                            : ObsidianColors.textMuted,
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        labels[index],
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontFamily: ObsidianTypography.fontForLocale(locale),
+                          fontSize: 10,
+                          fontWeight: active ? FontWeight.w800 : FontWeight.w600,
+                          color: active
+                              ? ObsidianColors.textPrimary
+                              : ObsidianColors.textMuted,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      AnimatedContainer(
+                        duration: const Duration(milliseconds: 180),
+                        width: active ? 16 : 0,
+                        height: 2.2,
+                        decoration: BoxDecoration(
+                          color: ObsidianColors.matteGold,
+                          borderRadius: BorderRadius.circular(99),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
-            ),
-          ],
+            );
+          }),
         ),
       ),
     );

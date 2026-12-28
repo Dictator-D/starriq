@@ -3,12 +3,15 @@ import '../../core/native/starr_native_bridge.dart';
 import '../../core/rust/starriq_engine_bridge.dart';
 import '../../data/models/starriq_models.dart';
 import '../../data/repositories/demo_fixtures.dart';
+import '../../data/repositories/history_store.dart';
 import '../../data/repositories/starriq_repository.dart';
 
 class StarrAppState extends ChangeNotifier {
-  StarrAppState({required this.repository});
+  StarrAppState({required this.repository, HistoryStore? historyStore})
+      : historyStore = historyStore ?? HistoryStore();
 
   final StarrIqRepository repository;
+  final HistoryStore historyStore;
 
   Locale _locale = const Locale('fa');
   bool _initialized = false;
@@ -20,12 +23,13 @@ class StarrAppState extends ChangeNotifier {
   int _syncStepIndex = 0;
 
   PlayerProfileModel? _player;
-  ResourcesModel _resources = DemoFixtures.sampleResources;
+  ResourcesModel _resources = ResourcesModel.empty;
   FullAnalysisReport? _analysis;
-  DeepIntelligenceModel _deepIntelligence =
-      DemoFixtures.sampleDeepIntelligence();
+  DeepIntelligenceModel? _deepIntelligence;
+  RealHistoryStats _historyStats = RealHistoryStats.empty;
+  List<BattleLogEntryModel> _recentBattles = const [];
   SeasonModel _season = DemoFixtures.sampleSeason();
-  List<ActiveEventModel> _activeEvents = DemoFixtures.sampleEvents();
+  List<ActiveEventModel> _activeEvents = const [];
   BrawlerModel? _focusedBrawlerForAi;
   String? _pendingAiPrompt;
   int? _pendingBrawlerInspectId;
@@ -46,7 +50,9 @@ class StarrAppState extends ChangeNotifier {
   PlayerProfileModel? get player => _player;
   ResourcesModel get resources => _resources;
   FullAnalysisReport? get analysis => _analysis;
-  DeepIntelligenceModel get deepIntelligence => _deepIntelligence;
+  DeepIntelligenceModel? get deepIntelligence => _deepIntelligence;
+  RealHistoryStats get historyStats => _historyStats;
+  List<BattleLogEntryModel> get recentBattles => _recentBattles;
   SeasonModel get season => _season;
   List<ActiveEventModel> get activeEvents => _activeEvents;
   BrawlerModel? get focusedBrawlerForAi => _focusedBrawlerForAi;
@@ -70,36 +76,71 @@ class StarrAppState extends ChangeNotifier {
     final cachedPlayer = await repository.loadCachedPlayer();
     if (cachedPlayer != null) {
       _player = cachedPlayer;
-      _recomputeRustAnalysis();
+      _recomputeAnalysis();
       _isConnected = true;
+
+      if (!cachedPlayer.isDemo) {
+        final stored = await historyStore.load(cachedPlayer.tag);
+        _recentBattles = stored.battles;
+        _historyStats = historyStore.computeStats(
+          snapshots: stored.snapshots,
+          battles: stored.battles,
+        );
+      }
     }
 
     _initialized = true;
     notifyListeners();
 
-    // Refresh season, live map rotation, and Python Deep Intelligence asynchronously
-    _loadSeasonAndEvents();
+    if (_player != null && !_player!.isDemo && repository.hasConfiguredWorker) {
+      _refreshLiveExtras();
+    } else if (repository.hasConfiguredWorker) {
+      _loadSeasonAndEvents();
+    }
   }
 
   Future<void> _loadSeasonAndEvents() async {
-    final results = await Future.wait([
-      repository.fetchSeason(),
-      repository.fetchActiveEvents(),
-      if (_player != null)
-        repository.fetchDeepIntelligence(
-          player: _player!,
-          resources: _resources,
-        ),
-    ]);
-    _season = results[0] as SeasonModel;
-    _activeEvents = results[1] as List<ActiveEventModel>;
-    if (results.length > 2) {
-      _deepIntelligence = results[2] as DeepIntelligenceModel;
+    final season = await repository.fetchSeason();
+    final events = await repository.fetchActiveEvents();
+    _season = season;
+    if (events.isNotEmpty) {
+      _activeEvents = events;
     }
     notifyListeners();
   }
 
-  void _recomputeRustAnalysis() {
+  Future<void> _refreshLiveExtras() async {
+    final current = _player;
+    if (current == null || current.isDemo || !repository.hasConfiguredWorker) return;
+
+    final results = await Future.wait([
+      repository.fetchSeason(),
+      repository.fetchActiveEvents(),
+      repository.fetchBattleLog(current.tag),
+    ]);
+    _season = results[0] as SeasonModel;
+    final events = results[1] as List<ActiveEventModel>;
+    if (events.isNotEmpty) {
+      _activeEvents = events;
+    }
+    final liveBattles = results[2] as List<BattleLogEntryModel>;
+    if (liveBattles.isNotEmpty || _recentBattles.isEmpty) {
+      _historyStats = await historyStore.recordAndCompute(
+        player: current,
+        incomingBattles: liveBattles,
+      );
+      final stored = await historyStore.load(current.tag);
+      _recentBattles = stored.battles;
+    }
+
+    _deepIntelligence = await repository.fetchDeepIntelligence(
+      player: current,
+      battleLog: _recentBattles,
+    );
+    notifyListeners();
+  }
+
+  void _recomputeAnalysis() {
     if (_player == null) return;
     _analysis = StarrIqEngineBridge.instance.analyze(_player!, _resources);
   }
@@ -166,32 +207,39 @@ class StarrAppState extends ChangeNotifier {
     notifyListeners();
 
     try {
-      PlayerProfileModel fetched;
-      if (repository.hasConfiguredWorker) {
-        fetched = await repository.fetchPlayer(sanitized);
-      } else {
-        // When API_BASE_URL is not yet injected, sync smoothly using verified preview data for that tag.
-        await Future<void>.delayed(const Duration(milliseconds: 350));
-        fetched = DemoFixtures.samplePlayer(tag: '#$sanitized');
-        await repository.savePlayer(fetched);
+      if (!repository.hasConfiguredWorker) {
+        _isSyncing = false;
+        notifyListeners();
+        return isRtl
+            ? 'آدرس سرور زنده تنظیم نشده است.'
+            : 'Live server endpoint is not configured.';
       }
+
+      final fetched = await repository.fetchPlayer(sanitized);
       _syncStepIndex = 1;
       notifyListeners();
 
       _player = fetched;
-      _recomputeRustAnalysis();
-      await Future<void>.delayed(const Duration(milliseconds: 220));
+      _resources = ResourcesModel.empty;
+      _recomputeAnalysis();
+
+      final liveBattles = await repository.fetchBattleLog(sanitized);
+      _historyStats = await historyStore.recordAndCompute(
+        player: fetched,
+        incomingBattles: liveBattles,
+      );
+      final stored = await historyStore.load(fetched.tag);
+      _recentBattles = stored.battles;
 
       _syncStepIndex = 2;
       notifyListeners();
-      await Future<void>.delayed(const Duration(milliseconds: 220));
 
       _isConnected = true;
       _activeTab = 0;
       _isSyncing = false;
       StarrNativeBridge.instance.triggerHaptic('success');
       notifyListeners();
-      _loadSeasonAndEvents();
+      _refreshLiveExtras();
       return null;
     } catch (err) {
       _isSyncing = false;
@@ -200,8 +248,8 @@ class StarrAppState extends ChangeNotifier {
       return err.toString().contains('404')
           ? (isRtl ? 'اکانتی با این تگ پیدا نشد.' : 'Player tag not found.')
           : (isRtl
-              ? 'خطا در اتصال به Worker؛ می‌توانید حالت نمایشی را امتحان کنید.'
-              : 'Could not reach Worker; try Demo Mode.');
+              ? 'خطا در دریافت آمار زنده. اتصال اینترنت یا تگ را بررسی کنید.'
+              : 'Could not load live stats. Please check your connection or tag.');
     }
   }
 
@@ -210,18 +258,21 @@ class StarrAppState extends ChangeNotifier {
     _syncStepIndex = 0;
     notifyListeners();
 
-    await Future<void>.delayed(const Duration(milliseconds: 260));
+    await Future<void>.delayed(const Duration(milliseconds: 220));
     _player = DemoFixtures.samplePlayer();
     _syncStepIndex = 1;
     notifyListeners();
 
-    _recomputeRustAnalysis();
-    await Future<void>.delayed(const Duration(milliseconds: 200));
+    _recomputeAnalysis();
+    _historyStats = RealHistoryStats.empty;
+    _recentBattles = const [];
+    _deepIntelligence = DemoFixtures.sampleDeepIntelligence();
+    _activeEvents = DemoFixtures.sampleEvents();
+    await repository.savePlayer(_player!);
 
     _syncStepIndex = 2;
     notifyListeners();
-    await repository.savePlayer(_player!);
-    await Future<void>.delayed(const Duration(milliseconds: 180));
+    await Future<void>.delayed(const Duration(milliseconds: 160));
 
     _isConnected = true;
     _isSyncing = false;
@@ -236,12 +287,14 @@ class StarrAppState extends ChangeNotifier {
     notifyListeners();
     try {
       if (repository.hasConfiguredWorker && !_player!.isDemo) {
-        _player = await repository.fetchPlayer(_player!.tag);
+        final fetched = await repository.fetchPlayer(_player!.tag);
+        _player = fetched;
+        _recomputeAnalysis();
+        await _refreshLiveExtras();
       } else {
-        await Future<void>.delayed(const Duration(milliseconds: 450));
+        await Future<void>.delayed(const Duration(milliseconds: 350));
+        _recomputeAnalysis();
       }
-      _recomputeRustAnalysis();
-      await _loadSeasonAndEvents();
       StarrNativeBridge.instance.triggerHaptic('success');
     } catch (_) {
       StarrNativeBridge.instance.triggerHaptic('error');
@@ -249,46 +302,6 @@ class StarrAppState extends ChangeNotifier {
       _isSyncing = false;
       notifyListeners();
     }
-  }
-
-  Future<void> updateResources({
-    int? gems,
-    int? coins,
-    int? powerPoints,
-    int? bling,
-    String? battleCardTitle,
-    String? rankedTier,
-    String? fameTier,
-    int? prestigeCount,
-  }) async {
-    _resources = _resources.copyWith(
-      gems: gems,
-      coins: coins,
-      powerPoints: powerPoints,
-      bling: bling,
-      updatedAt: DateTime.now().toIso8601String(),
-    );
-    await repository.saveResources(_resources);
-
-    if (_player != null &&
-        (battleCardTitle != null ||
-            rankedTier != null ||
-            fameTier != null ||
-            prestigeCount != null)) {
-      _player = _player!.copyWith(
-        rankedCurrentTier: rankedTier,
-        fameTier: fameTier,
-        prestigeCount: prestigeCount,
-        battleCard: battleCardTitle != null
-            ? _player!.battleCard.copyWith(title: battleCardTitle)
-            : null,
-      );
-      await repository.savePlayer(_player!);
-    }
-
-    _recomputeRustAnalysis();
-    StarrNativeBridge.instance.triggerHaptic('success');
-    notifyListeners();
   }
 
   void clearChat() {
@@ -299,6 +312,17 @@ class StarrAppState extends ChangeNotifier {
   void disconnectToOnboarding() {
     _isConnected = false;
     _activeTab = 0;
+    _messages.clear();
+    notifyListeners();
+  }
+
+  Future<void> clearAllCache() async {
+    if (_player != null) {
+      await historyStore.clear(_player!.tag);
+    }
+    await repository.clearCache();
+    _recentBattles = const [];
+    _historyStats = RealHistoryStats.empty;
     notifyListeners();
   }
 
@@ -307,14 +331,14 @@ class StarrAppState extends ChangeNotifier {
     OptimizedScreenshotResult? attachment,
   }) async {
     if ((text.trim().isEmpty && attachment == null) || _player == null) return;
-    _recomputeRustAnalysis();
+    _recomputeAnalysis();
 
     final userMsg = ChatMessageModel(
       id: 'u_${DateTime.now().microsecondsSinceEpoch}',
       role: 'user',
       text: text.trim().isEmpty
           ? (isRtl
-              ? 'این اسکرین‌شات را نسبت به اکانتم تحلیل کن.'
+              ? 'این اسکرین‌شات را بررسی کن.'
               : 'Analyze this screenshot against my account.')
           : text.trim(),
       createdAt: DateTime.now(),
@@ -325,50 +349,28 @@ class StarrAppState extends ChangeNotifier {
     notifyListeners();
 
     try {
-      if (!repository.hasConfiguredWorker) {
-        // Local intelligent preview response derived from real Rust metrics when Worker URL is not configured yet.
-        await Future<void>.delayed(const Duration(milliseconds: 650));
+      if (!repository.hasConfiguredWorker || _player!.isDemo) {
+        await Future<void>.delayed(const Duration(milliseconds: 500));
         final topUpgrade = _analysis!.upgradePriorities.isNotEmpty
             ? _analysis!.upgradePriorities.first
             : null;
-        final easy = _analysis!.milestones.easyPushBrawlers.isNotEmpty
-            ? _analysis!.milestones.easyPushBrawlers.first
-            : null;
-        final fa = isRtl;
-        final previewReply = fa
-            ? '''این پاسخ **پیش‌نمایش آفلاین** بر اساس موتور تحلیلی Rust اکانت تو (${_player!.tag}) است (برای فعال‌سازی Gemini 3.1 Flash-Lite زنده، `API_BASE_URL` ورکر Cloudflare را ست کن):
-
-- **وضعیت اکانت:** `${_player!.trophies}` کاپ | رنک `${_player!.rankedCurrentTier}` | شاخص قدرت Rust: **`${_analysis!.powerIndex.overallScore}/100` (${_analysis!.powerIndex.grade})**
-- **وضعیت جم‌ها:** `${_resources.gems}` جم | `${_resources.coins}` سکه | `${_resources.powerPoints}` پاور پوینت
-${topUpgrade != null ? '- **اولویت اول ارتقا:** **${topUpgrade.name}** (پاور ${topUpgrade.currentPower} -> 11 | نیاز به `${topUpgrade.coinsNeeded}` سکه و `${topUpgrade.ppNeeded}` PP)' : ''}
-${easy != null ? '- **آسان‌ترین پوش کاپ:** **${easy.name}** (+${easy.gainPotential} کاپ پتانسیل!)' : ''}
-
-**توصیه جم:** با `${_resources.gems}` جم، بهترین بازدهی این سیزن ذخیره برای آفرهای **79 Gem Hypercharge** یا خرید مستقیم براول پس پلاس است؛ هیچ‌وقت جم را مستقیم صرف سکه نکن!'''
-            : '''This is an **offline analytical preview** computed by your Rust engine for `${_player!.tag}` (configure `API_BASE_URL` to connect live Gemini 3.1 Flash-Lite):
-
-- **Account Snapshot:** `${_player!.trophies}` trophies | `${_player!.rankedCurrentTier}` | Rust Power Index: **`${_analysis!.powerIndex.overallScore}/100` (${_analysis!.powerIndex.grade})**
-- **Vault:** `${_resources.gems}` Gems | `${_resources.coins}` Coins | `${_resources.powerPoints}` PP
-${topUpgrade != null ? '- **Top Upgrade:** **${topUpgrade.name}** (Power ${topUpgrade.currentPower} -> 11 | `${topUpgrade.coinsNeeded}` Coins, `${topUpgrade.ppNeeded}` PP)' : ''}
-${easy != null ? '- **Easiest Push:** **${easy.name}** (+${easy.gainPotential} trophy potential)' : ''}
-
-**Gem Strategy:** With `${_resources.gems}` Gems, hold for **79-gem Hypercharge drops** or high-value seasonal offers rather than raw coin conversion.''';
-
-        final refs = <BrawlerInlineRefModel>[
+        final previewWidgets = <ChatWidgetModel>[
           if (topUpgrade != null)
-            BrawlerInlineRefModel(
-              id: topUpgrade.id,
+            BrawlerCardChatWidget(
+              brawlerId: topUpgrade.id,
               name: topUpgrade.name,
-              power: topUpgrade.currentPower,
               portraitUrl:
                   'https://cdn.brawlify.com/brawlers/borderless/${topUpgrade.id}.png',
-            ),
-          if (easy != null && easy.id != topUpgrade?.id)
-            BrawlerInlineRefModel(
-              id: easy.id,
-              name: easy.name,
-              power: easy.power,
-              portraitUrl:
-                  'https://cdn.brawlify.com/brawlers/borderless/${easy.id}.png',
+              power: topUpgrade.currentPower,
+              trophies: topUpgrade.trophies,
+              highestTrophies: topUpgrade.trophies,
+              priorityBadge: 'P${topUpgrade.currentPower} -> 11',
+              starPower: '-',
+              gadget: '-',
+              gears: const [],
+              reason: isRtl
+                  ? 'اولویت پیشنهادی بعدی برای ارتقا به پاور ۱۱.'
+                  : 'Top recommended next Power 11 upgrade.',
             ),
         ];
 
@@ -376,9 +378,11 @@ ${easy != null ? '- **Easiest Push:** **${easy.name}** (+${easy.gainPotential} t
           ChatMessageModel(
             id: 'a_${DateTime.now().microsecondsSinceEpoch}',
             role: 'assistant',
-            text: previewReply,
+            text: isRtl
+                ? 'این یک خلاصه پیش‌نمایش است. برای تحلیل زنده با تاریخچه واقعی مسابقات، با تگ خودت وصل شو.'
+                : 'This is a preview summary. Connect your real player tag for live battle analysis.',
             createdAt: DateTime.now(),
-            brawlerRefs: refs,
+            widgets: previewWidgets,
           ),
         );
       } else {
@@ -386,9 +390,9 @@ ${easy != null ? '- **Easiest Push:** **${easy.name}** (+${easy.gainPotential} t
           message: userMsg.text,
           locale: _locale.languageCode,
           player: _player!,
-          resources: _resources,
           analysis: _analysis!,
           season: _season,
+          historyStats: _historyStats,
           history: _messages,
           focusedBrawler: _focusedBrawlerForAi,
           imageBase64: attachment?.base64,
@@ -403,22 +407,15 @@ ${easy != null ? '- **Easiest Push:** **${easy.name}** (+${easy.gainPotential} t
             createdAt: DateTime.now(),
             toolEvents: reply.toolEvents,
             brawlerRefs: reply.brawlerRefs,
+            widgets: reply.widgets,
           ),
         );
 
-        // Execute safe client-side actions requested explicitly by Gemini tools.
         for (final action in reply.clientActions) {
           final type = action['type'];
           final payload =
               Map<String, dynamic>.from((action['payload'] as Map?) ?? {});
-          if (type == 'sync_resources') {
-            await updateResources(
-              gems: (payload['gems'] as num?)?.toInt(),
-              coins: (payload['coins'] as num?)?.toInt(),
-              powerPoints: (payload['powerPoints'] as num?)?.toInt(),
-              bling: (payload['bling'] as num?)?.toInt(),
-            );
-          } else if (type == 'refresh_player') {
+          if (type == 'refresh_player') {
             await refreshAccount();
           } else if (type == 'navigate') {
             final route = payload['route'] as String?;
@@ -448,8 +445,8 @@ ${easy != null ? '- **Easiest Push:** **${easy.name}** (+${easy.gainPotential} t
           id: 'e_${DateTime.now().microsecondsSinceEpoch}',
           role: 'assistant',
           text: isRtl
-              ? 'ارتباط با Worker برقرار نشد. آدرس `API_BASE_URL` و کلید `GEMINI_API_KEY` در Cloudflare Worker را بررسی کنید.'
-              : 'Could not reach the Cloudflare Worker. Please check `API_BASE_URL` and `GEMINI_API_KEY`.',
+              ? 'ارتباط با سرور برقرار نشد. لطفاً دوباره تلاش کنید.'
+              : 'Could not reach the server. Please try again.',
           createdAt: DateTime.now(),
           isError: true,
         ),

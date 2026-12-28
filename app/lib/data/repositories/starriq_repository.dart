@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/rust/starriq_engine_bridge.dart';
 import '../models/starriq_models.dart';
 import 'demo_fixtures.dart';
+import 'history_store.dart';
 
 class AiChatReplyBundle {
   const AiChatReplyBundle({
@@ -11,6 +12,7 @@ class AiChatReplyBundle {
     required this.model,
     required this.toolEvents,
     required this.brawlerRefs,
+    required this.widgets,
     required this.clientActions,
   });
 
@@ -18,11 +20,12 @@ class AiChatReplyBundle {
   final String model;
   final List<ToolEventModel> toolEvents;
   final List<BrawlerInlineRefModel> brawlerRefs;
+  final List<ChatWidgetModel> widgets;
   final List<Map<String, dynamic>> clientActions;
 }
 
 /// Offline-first repository combining SharedPreferences persistence with
-/// the Cloudflare Workers API gateway (`--dart-define=API_BASE_URL=...`).
+/// the live StarrIQ Cloudflare Workers API (`--dart-define=API_BASE_URL=...`).
 class StarrIqRepository {
   StarrIqRepository({String? apiBaseUrl})
       : apiBaseUrl = (apiBaseUrl ??
@@ -109,17 +112,18 @@ class StarrIqRepository {
   Future<ResourcesModel> loadResources() async {
     final prefs = await SharedPreferences.getInstance();
     final raw = prefs.getString(_kResourcesJson);
-    if (raw == null || raw.isEmpty) return DemoFixtures.sampleResources;
+    if (raw == null || raw.isEmpty) return ResourcesModel.empty;
     try {
       return ResourcesModel.fromJson(jsonDecode(raw) as Map<String, dynamic>);
     } catch (_) {
-      return DemoFixtures.sampleResources;
+      return ResourcesModel.empty;
     }
   }
 
   Future<void> clearCache() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_kPlayerJson);
+    await prefs.remove(_kResourcesJson);
   }
 
   Future<PlayerProfileModel> fetchPlayer(String rawTag) async {
@@ -130,7 +134,7 @@ class StarrIqRepository {
     final uri = Uri.parse('$apiBaseUrl/api/v1/player/$tag');
     final res = await http.get(uri, headers: {
       'Accept': 'application/json',
-      'X-StarrIQ-Client': 'flutter-android/1.0.0',
+      'X-StarrIQ-Client': 'flutter-android/1.1.0',
     }).timeout(const Duration(seconds: 15));
 
     if (res.statusCode != 200) {
@@ -140,6 +144,19 @@ class StarrIqRepository {
     final player = PlayerProfileModel.fromJson(json);
     await savePlayer(player);
     return player;
+  }
+
+  Future<List<BattleLogEntryModel>> fetchBattleLog(String rawTag) async {
+    if (!hasConfiguredWorker) return const [];
+    final tag = sanitizeTag(rawTag);
+    final res = await http
+        .get(Uri.parse('$apiBaseUrl/api/v1/player/$tag/battlelog'))
+        .timeout(const Duration(seconds: 10));
+    if (res.statusCode != 200) return const [];
+    final decoded = jsonDecode(res.body) as Map<String, dynamic>;
+    return ((decoded['items'] as List?) ?? const [])
+        .map((e) => BattleLogEntryModel.fromJson(Map<String, dynamic>.from(e as Map)))
+        .toList();
   }
 
   Future<SeasonModel> fetchSeason() async {
@@ -176,29 +193,17 @@ class StarrIqRepository {
         if (items.isNotEmpty) return items;
       }
     } catch (_) {}
-    return DemoFixtures.sampleEvents();
+    return const [];
   }
 
-  Future<DeepIntelligenceModel> fetchDeepIntelligence({
+  Future<DeepIntelligenceModel?> fetchDeepIntelligence({
     required PlayerProfileModel player,
-    required ResourcesModel resources,
+    required List<BattleLogEntryModel> battleLog,
   }) async {
     if (!hasConfiguredWorker || player.isDemo) {
-      return DemoFixtures.sampleDeepIntelligence(tag: player.tag);
+      return null;
     }
     try {
-      List<dynamic> battleLog = const [];
-      try {
-        final cleanTag = sanitizeTag(player.tag);
-        final blRes = await http
-            .get(Uri.parse('$apiBaseUrl/api/v1/player/$cleanTag/battlelog'))
-            .timeout(const Duration(seconds: 8));
-        if (blRes.statusCode == 200) {
-          final blDecoded = jsonDecode(blRes.body) as Map<String, dynamic>;
-          battleLog = (blDecoded['items'] as List?) ?? const [];
-        }
-      } catch (_) {}
-
       final res = await http
           .post(
             Uri.parse('$apiBaseUrl/api/v1/analytics/deep'),
@@ -228,8 +233,8 @@ class StarrIqRepository {
                         })
                     .toList(),
               },
-              'battleLog': battleLog,
-              'resources': resources.toJson(),
+              'battleLog': battleLog.map((b) => b.toJson()).toList(),
+              'resources': ResourcesModel.empty.toJson(),
             }),
           )
           .timeout(const Duration(seconds: 12));
@@ -240,44 +245,16 @@ class StarrIqRepository {
         );
       }
     } catch (_) {}
-    return DemoFixtures.sampleDeepIntelligence(tag: player.tag);
-  }
-
-  Future<VisionSyncModel> syncScreenshotWithVision({
-    required String base64Image,
-    required String mimeType,
-    required String locale,
-  }) async {
-    if (!hasConfiguredWorker) {
-      throw Exception('WORKER_URL_MISSING');
-    }
-    final res = await http
-        .post(
-          Uri.parse('$apiBaseUrl/api/v1/ai/vision-sync'),
-          headers: {'Content-Type': 'application/json'},
-          body: jsonEncode({
-            'imageBase64': base64Image,
-            'imageMimeType': mimeType,
-            'locale': locale,
-          }),
-        )
-        .timeout(const Duration(seconds: 25));
-
-    if (res.statusCode != 200) {
-      throw Exception('VISION_SYNC_${res.statusCode}');
-    }
-    return VisionSyncModel.fromJson(
-      jsonDecode(res.body) as Map<String, dynamic>,
-    );
+    return null;
   }
 
   Future<AiChatReplyBundle> sendAiMessage({
     required String message,
     required String locale,
     required PlayerProfileModel player,
-    required ResourcesModel resources,
     required FullAnalysisReport analysis,
     required SeasonModel season,
+    required RealHistoryStats historyStats,
     required List<ChatMessageModel> history,
     BrawlerModel? focusedBrawler,
     String? imageBase64,
@@ -298,16 +275,21 @@ class StarrIqRepository {
         'threeVsThreeVictories': player.threeVsThreeVictories,
         'soloVictories': player.soloVictories,
         'duoVictories': player.duoVictories,
-        'rankedCurrent': player.rankedCurrentTier,
-        'rankedElo': player.rankedCurrentElo,
-        'rankedHighest': player.rankedHighestTier,
-        'fameTier': player.fameTier,
-        'prestigeCount': player.prestigeCount,
+        if (player.club != null) 'clubName': player.club!.name,
+        if (player.rankedCurrentTier.isNotEmpty)
+          'rankedCurrent': player.rankedCurrentTier,
+        if (player.rankedCurrentElo > 0) 'rankedElo': player.rankedCurrentElo,
+        if (player.rankedHighestTier.isNotEmpty)
+          'rankedHighest': player.rankedHighestTier,
+        if (player.fameTier.isNotEmpty) 'fameTier': player.fameTier,
+        if (player.prestigeCount > 0) 'prestigeCount': player.prestigeCount,
         'ownedBrawlers': player.ownedBrawlersCount,
-        'totalBrawlers': player.totalBrawlersInGame,
+        'totalBrawlers':
+            player.totalBrawlersInGame > 0 ? player.totalBrawlersInGame : player.brawlers.length,
         'power11Count': player.power11Count,
         'hyperchargeCount': player.hyperchargeCount,
-        'resources': resources.toJson(),
+        if (historyStats.totalStoredMatches > 0)
+          'battleLogSummary': historyStats.toSummaryJson(),
         'powerIndex': analysis.powerIndex.toJson(),
         'topUpgradeCandidates': analysis.upgradePriorities
             .take(5)
@@ -346,7 +328,7 @@ class StarrIqRepository {
                 .toList(),
           },
         'brawlerRosterCompact': player.brawlers
-            .take(40)
+            .take(50)
             .map((b) => {
                   'id': b.id,
                   'name': b.name,
@@ -375,24 +357,29 @@ class StarrIqRepository {
           headers: {'Content-Type': 'application/json'},
           body: jsonEncode(payload),
         )
-        .timeout(const Duration(seconds: 35));
+        .timeout(const Duration(seconds: 38));
 
     if (res.statusCode != 200) {
       throw Exception('AI_CHAT_${res.statusCode}');
     }
 
     final decoded = jsonDecode(res.body) as Map<String, dynamic>;
+    final rawWidgets = (decoded['widgets'] as List?) ?? const [];
+    final widgets = rawWidgets
+        .map((e) => e is Map ? ChatWidgetModel.tryParse(Map<String, dynamic>.from(e)) : null)
+        .whereType<ChatWidgetModel>()
+        .toList();
+
     return AiChatReplyBundle(
       reply: (decoded['reply'] as String?) ?? '',
       model: (decoded['model'] as String?) ?? 'gemini-3.1-flash-lite',
       toolEvents: ((decoded['toolEvents'] as List?) ?? const [])
-          .map((e) =>
-              ToolEventModel.fromJson(Map<String, dynamic>.from(e as Map)))
+          .map((e) => ToolEventModel.fromJson(Map<String, dynamic>.from(e as Map)))
           .toList(),
       brawlerRefs: ((decoded['brawlerRefs'] as List?) ?? const [])
-          .map((e) => BrawlerInlineRefModel.fromJson(
-              Map<String, dynamic>.from(e as Map)))
+          .map((e) => BrawlerInlineRefModel.fromJson(Map<String, dynamic>.from(e as Map)))
           .toList(),
+      widgets: widgets,
       clientActions: ((decoded['clientActions'] as List?) ?? const [])
           .map((e) => Map<String, dynamic>.from(e as Map))
           .toList(),

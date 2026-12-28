@@ -12,17 +12,17 @@ class AppLocalizationsEn extends AppLocalizations {
   String get appName => 'StarrIQ';
 
   @override
-  String get onboardingHeadline => 'Brawl Stars AI Companion & Analytics';
+  String get onboardingHeadline => 'Brawl Stars Companion & Smart Coach';
 
   @override
   String get onboardingSubtitle =>
-      'Enter your Player Tag to unlock live stats, your Battle Card mirror, the Rust analytics engine, and Gemini 3.1 Flash-Lite coaching.';
+      'Enter your Player Tag to unlock live stats, real battle history, upgrade priorities, and smart coaching.';
 
   @override
   String get playerTagLabel => 'Player Tag';
 
   @override
-  String get playerTagPlaceholder => 'e.g. 2PP8Q9L';
+  String get playerTagPlaceholder => 'e.g. QVCY99CCJ';
 
   @override
   String get playerTagInvalid =>
@@ -33,19 +33,19 @@ class AppLocalizationsEn extends AppLocalizations {
       'Letter O is automatically normalized to digit 0.';
 
   @override
-  String get connectAccount => 'Connect Account';
+  String get connectAccount => 'Connect Live Account';
 
   @override
-  String get previewDemoMode => 'Explore Demo Account (Preview Mode)';
+  String get previewDemoMode => 'Open Preview Mode';
 
   @override
-  String get syncStepProfile => 'Fetching profile';
+  String get syncStepProfile => 'Fetching live profile';
 
   @override
-  String get syncStepRust => 'Running Rust engine';
+  String get syncStepRust => 'Syncing matches & brawlers';
 
   @override
-  String get syncStepAi => 'Preparing AI context';
+  String get syncStepAi => 'Preparing smart coach';
 
   @override
   String get navDashboard => 'Dashboard';
@@ -63,10 +63,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get navSettings => 'Settings';
 
   @override
-  String get battleCardTitle => 'Battle Card';
+  String get battleCardTitle => 'Player Profile';
 
   @override
-  String get battleCardEditHint => 'Upload screenshot for Gemini Vision sync';
+  String get battleCardEditHint => 'Live stats from official game API';
 
   @override
   String get trophyRoad => 'Trophy Road';
@@ -76,7 +76,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String trophiesToNextReward(String count) {
-    return '$count trophies to next reward';
+    return '$count trophies to next milestone';
   }
 
   @override
@@ -91,10 +91,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get rankedHighest => 'Peak';
 
   @override
-  String get prestigeTitle => 'Prestige & Wins';
+  String get prestigeTitle => 'Victories';
 
   @override
-  String get powerIndexLabel => 'Power Index';
+  String get powerIndexLabel => 'Account Score';
 
   @override
   String get wins3v3 => '3v3 Wins';
@@ -106,7 +106,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get winsDuo => 'Duo';
 
   @override
-  String get vaultTitle => 'Resource Vault';
+  String get vaultTitle => 'Resources';
 
   @override
   String get gemsLabel => 'Gems';
@@ -124,29 +124,29 @@ class AppLocalizationsEn extends AppLocalizations {
   String get syncVault => 'Sync';
 
   @override
-  String get syncVaultTitle => 'Sync Gems & Resources';
+  String get syncVaultTitle => 'Sync';
 
   @override
   String get syncVaultDesc =>
-      'Enter balances manually or scan a lobby screenshot with Gemini 3.1 Flash-Lite Vision.';
+      'Live statistics are synced directly from the official game API.';
 
   @override
-  String get scanScreenshot => 'Scan Screenshot with Gemini';
+  String get scanScreenshot => 'Scan Screenshot';
 
   @override
-  String get saveResources => 'Save Balances';
+  String get saveResources => 'Save';
 
   @override
-  String get rustAiInsightTitle => 'Rust Engine + AI Insight';
+  String get rustAiInsightTitle => 'Next Upgrade Priority';
 
   @override
   String get easyPushLabel => 'Easiest Trophy Push';
 
   @override
-  String get topUpgradeLabel => 'Next Power 11 Priority';
+  String get topUpgradeLabel => 'Top Max Candidate';
 
   @override
-  String get openFullAiAnalysis => 'Full Analysis with AI';
+  String get openFullAiAnalysis => 'Analyze with Smart Coach';
 
   @override
   String get searchBrawlersHint => 'Search brawlers (EN or FA)...';
@@ -188,7 +188,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get missingLabel => 'Locked';
 
   @override
-  String get rustUpgradeScore => 'Rust Upgrade Priority Score';
+  String get rustUpgradeScore => 'Upgrade Priority Score';
 
   @override
   String get costToPower11 => 'Cost to Power 11';
@@ -197,13 +197,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pushPotential => 'Push Potential';
 
   @override
-  String get askAiAboutBrawler => 'Ask StarrIQ about this brawler';
+  String get askAiAboutBrawler => 'Analyze this brawler with AI';
 
   @override
   String get activeSeasonBadge => 'Active Season';
 
   @override
-  String get seasonEndsIn => 'Time remaining until season end & auto-collect';
+  String get seasonEndsIn => 'Time remaining until season end';
 
   @override
   String get seasonRewardsTitle => 'Key Season Rewards';
@@ -224,38 +224,44 @@ class AppLocalizationsEn extends AppLocalizations {
   String get brawlerOwnedP11 => 'Owned at Power 11';
 
   @override
-  String get aiCoachTitle => 'StarrIQ AI';
+  String get aiCoachTitle => 'Brawl Stars Smart Coach';
 
   @override
-  String aiConnectedStatus(String tag, String trophies, String gems) {
-    return 'Connected to $tag • $trophies Trophies • $gems Gems';
+  String aiConnectedStatus(String tag, String trophies) {
+    return '$tag • $trophies Trophies';
   }
 
   @override
   String get aiWelcomeMessage =>
-      'Hey! I\'m StarrIQ AI, synced with your full account snapshot, Rust analytics, and resource vault. Ask me for strategic audits, upgrade plans, or attach a shop/lobby screenshot for instant analysis.';
+      'Hey! Your live account stats and real match history are synced. Tap a quick action below or ask about your battle log, active maps, builds, or next Power 11 upgrade.';
 
   @override
-  String get aiPromptAudit => 'Heavy Account Audit';
+  String get aiPromptAudit => 'Compare my top 2 brawlers';
 
   @override
-  String get aiPromptGems => 'Gem Strategy';
+  String get aiPromptGems => 'Check my trophy pace';
 
   @override
-  String get aiPromptPower11 => 'Next Power 11';
+  String get aiPromptPower11 => 'Which brawler should I max next?';
 
   @override
-  String get aiPromptSeason => 'Next Season Plan';
+  String get aiPromptSeason => 'Best team for active maps';
 
   @override
-  String get aiInputHint => 'Ask StarrIQ Coach anything...';
+  String get aiPromptBattleLog => 'Analyze my real battle log';
+
+  @override
+  String get aiPromptPushForecast => 'Best brawlers for easy push';
+
+  @override
+  String get aiInputHint => 'Ask your coach anything...';
 
   @override
   String get aiToolExecuting => 'Checking live data...';
 
   @override
   String get aiOfflineNotice =>
-      'Could not reach Worker. Verify your Worker URL and Gemini API secret.';
+      'Could not reach server. Please check your connection.';
 
   @override
   String get settingsTitle => 'Settings & About';
@@ -273,11 +279,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get englishLabel => 'English (LTR)';
 
   @override
-  String get hapticsAndRefreshLabel => 'Precision Haptics & 120Hz Lock';
+  String get hapticsAndRefreshLabel => 'Precision Haptics & 120Hz';
 
   @override
   String get hapticsAndRefreshSub =>
-      'Enable Kotlin native vibration engine and highest display refresh rate';
+      'Smoother touch feedback and high refresh rate support';
 
   @override
   String get playerTagManagerLabel => 'Player Tag Manager';
@@ -286,7 +292,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get switchTagAction => 'Switch Tag';
 
   @override
-  String get clearCacheAction => 'Clear Image & API Cache';
+  String get clearCacheAction => 'Clear Local Cache';
 
   @override
   String get cacheClearedToast => 'Cache cleared successfully.';
@@ -305,7 +311,7 @@ class AppLocalizationsEn extends AppLocalizations {
       '16-year-old Android developer and AI enthusiast from Iran building next-generation utilities and intelligent mobile apps.';
 
   @override
-  String get techStackTitle => '4-Language StarrIQ Stack';
+  String get techStackTitle => 'Built With';
 
   @override
   String get viewGithubButton => 'GitHub Profile';
@@ -329,26 +335,25 @@ class AppLocalizationsEn extends AppLocalizations {
   String get secondsShort => 'S';
 
   @override
-  String get demoDataBadge => 'Demo Mode';
+  String get demoDataBadge => 'Preview';
 
   @override
-  String get liveApiBadge => 'Live API';
+  String get liveApiBadge => 'Live';
 
   @override
-  String get visionAnalyzing =>
-      'Analyzing screenshot with Gemini 3.1 Flash-Lite...';
+  String get visionAnalyzing => 'Analyzing image...';
 
   @override
-  String get pyIntelTitle => 'Python Deep Intelligence';
+  String get pyIntelTitle => 'Recent Performance';
 
   @override
-  String get pySourceLive => 'Python ML Live';
+  String get pySourceLive => 'Live Data';
 
   @override
-  String get pySourceKv => 'Python KV Meta';
+  String get pySourceKv => 'Stored History';
 
   @override
-  String get pySourceFallback => 'Edge Fallback';
+  String get pySourceFallback => 'Live Stats';
 
   @override
   String get pyRecentWr => 'Recent WR';
@@ -357,56 +362,50 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pyStreakLabel => 'Streak';
 
   @override
-  String get pyTiltLockedIn => 'LOCKED IN';
+  String get pyTiltLockedIn => 'Locked In';
 
   @override
-  String get pyTiltStable => 'STABLE';
+  String get pyTiltStable => 'Stable';
 
   @override
-  String get pyTiltWarning => 'TILT WARNING';
+  String get pyTiltWarning => 'Tilt Warning';
 
   @override
-  String get pyTiltHigh => 'HIGH TILT';
+  String get pyTiltHigh => 'High Tilt';
 
   @override
-  String get pyNemesisAlert => 'Top Nemesis';
+  String get pyNemesisAlert => 'Toughest Opponent';
 
   @override
   String get pyCounterPick => 'P11 Counter';
 
   @override
   String pyPushForecastLabel(String matches, String target, String hours) {
-    return '~$matches games to $target trophies (~${hours}h)';
+    return '~$matches matches to $target (${hours}h)';
   }
 
   @override
-  String get pySheetTitle => 'Python ML Deep Intelligence Report';
+  String get pySheetTitle => 'Recent Match Performance';
 
   @override
-  String get pyModeMasteryTitle => 'Mode Mastery (Wilson 95% CI)';
+  String get pyModeMasteryTitle => 'Mode Breakdown';
 
   @override
-  String get pyTopNemesisTitle => 'Top 5 Nemesis Brawlers';
+  String get pyTopNemesisTitle => 'Toughest Enemy Brawlers';
 
   @override
-  String get pyHighVelocityTitle => 'Top 6 High-Velocity Push Brawlers';
+  String get pyHighVelocityTitle => 'Fastest Trophy Push Picks';
 
   @override
-  String get pyEconomyRoiTitle => 'Economy ROI Optimizer';
+  String get pyEconomyRoiTitle => 'Key Highlights';
 
   @override
-  String get aiPromptBattleLog => 'Analyze my Battle Log & Tilt';
+  String get techStackTitle5 => 'Architecture Stack';
 
   @override
-  String get aiPromptPushForecast => 'Monte Carlo Push Forecast';
-
-  @override
-  String get techStackTitle5 => '5-Language StarrIQ Architecture';
-
-  @override
-  String get pythonStackTitle => 'Python (3.13+)';
+  String get pythonStackTitle => 'Analytics';
 
   @override
   String get pythonStackDesc =>
-      'Heavy ML Meta Engine, Battle Log Psychology & Monte Carlo Push Simulator';
+      'Real battle log insights and tactical draft scoring';
 }

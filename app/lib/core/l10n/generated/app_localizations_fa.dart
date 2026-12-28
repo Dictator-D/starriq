@@ -16,35 +16,35 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get onboardingSubtitle =>
-      'تگ اکانت خود را وارد کنید تا آمار زنده، بتل کارت، موتور Rust و مربی Gemini 3.1 Flash-Lite آماده شوند.';
+      'تگ اکانت خود را وارد کنید تا آمار زنده، تاریخچه واقعی مسابقات، اولویت ارتقا و مربی هوشمند آماده شوند.';
 
   @override
   String get playerTagLabel => 'تگ بازیکن';
 
   @override
-  String get playerTagPlaceholder => 'مثلاً 2PP8Q9L';
+  String get playerTagPlaceholder => 'مثلاً QVCY99CCJ';
 
   @override
   String get playerTagInvalid =>
-      'تگ معتبر نیست (فقط حروف 0289PYLQGRJCUV مجازند)';
+      'تگ معتبر نیست (فقط کاراکترهای 0289PYLQGRJCUV مجازند)';
 
   @override
   String get playerTagHintO => 'حرف O به‌صورت خودکار به عدد 0 تبدیل می‌شود.';
 
   @override
-  String get connectAccount => 'اتصال به اکانت';
+  String get connectAccount => 'اتصال زنده به اکانت';
 
   @override
-  String get previewDemoMode => 'ورود با اکانت نمایشی (Demo Mode)';
+  String get previewDemoMode => 'مشاهده نسخه پیش‌نمایش';
 
   @override
-  String get syncStepProfile => 'دریافت پروفایل';
+  String get syncStepProfile => 'دریافت آمار زنده پروفایل';
 
   @override
-  String get syncStepRust => 'تحلیل موتور Rust';
+  String get syncStepRust => 'بررسی تاریخچه مسابقات و براولرها';
 
   @override
-  String get syncStepAi => 'آماده‌سازی هوش مصنوعی';
+  String get syncStepAi => 'آماده‌سازی مربی هوشمند';
 
   @override
   String get navDashboard => 'داشبورد';
@@ -62,10 +62,10 @@ class AppLocalizationsFa extends AppLocalizations {
   String get navSettings => 'تنظیمات';
 
   @override
-  String get battleCardTitle => 'بتل کارت';
+  String get battleCardTitle => 'پروفایل بازیکن';
 
   @override
-  String get battleCardEditHint => 'آپلود اسکرین‌شات برای خواندن با Gemini';
+  String get battleCardEditHint => 'آمار زنده از سرور رسمی بازی';
 
   @override
   String get trophyRoad => 'مسیر کاپ';
@@ -75,7 +75,7 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String trophiesToNextReward(String count) {
-    return '$count کاپ تا جایزه بعدی';
+    return '$count کاپ تا هدف بعدی';
   }
 
   @override
@@ -90,10 +90,10 @@ class AppLocalizationsFa extends AppLocalizations {
   String get rankedHighest => 'بالاترین';
 
   @override
-  String get prestigeTitle => 'پرستیژ و بردها';
+  String get prestigeTitle => 'آمار بردها';
 
   @override
-  String get powerIndexLabel => 'شاخص قدرت';
+  String get powerIndexLabel => 'امتیاز اکانت';
 
   @override
   String get wins3v3 => 'برد ۳v۳';
@@ -105,7 +105,7 @@ class AppLocalizationsFa extends AppLocalizations {
   String get winsDuo => 'دوئو';
 
   @override
-  String get vaultTitle => 'گنجینه منابع';
+  String get vaultTitle => 'منابع';
 
   @override
   String get gemsLabel => 'جم';
@@ -123,29 +123,29 @@ class AppLocalizationsFa extends AppLocalizations {
   String get syncVault => 'همگام‌سازی';
 
   @override
-  String get syncVaultTitle => 'همگام‌سازی جم و منابع';
+  String get syncVaultTitle => 'همگام‌سازی';
 
   @override
   String get syncVaultDesc =>
-      'موجودی را دستی وارد کنید یا اسکرین‌شات لابی را با Gemini 3.1 Flash-Lite اسکن کنید.';
+      'اطلاعات زنده مستقیماً از API رسمی دریافت می‌شوند.';
 
   @override
-  String get scanScreenshot => 'اسکن اسکرین‌شات با Gemini';
+  String get scanScreenshot => 'اسکن اسکرین‌شات';
 
   @override
-  String get saveResources => 'ذخیره موجودی';
+  String get saveResources => 'ذخیره';
 
   @override
-  String get rustAiInsightTitle => 'پیشنهاد موتور Rust + هوش مصنوعی';
+  String get rustAiInsightTitle => 'اولویت بعدی آپگرید';
 
   @override
   String get easyPushLabel => 'آسان‌ترین پوش کاپ';
 
   @override
-  String get topUpgradeLabel => 'اولویت بعدی پاور ۱۱';
+  String get topUpgradeLabel => 'اولویت مکس کردن';
 
   @override
-  String get openFullAiAnalysis => 'تحلیل کامل با هوش مصنوعی';
+  String get openFullAiAnalysis => 'تحلیل کامل با مربی هوشمند';
 
   @override
   String get searchBrawlersHint => 'جستجوی براولر (فارسی یا انگلیسی)...';
@@ -187,7 +187,7 @@ class AppLocalizationsFa extends AppLocalizations {
   String get missingLabel => 'قفل';
 
   @override
-  String get rustUpgradeScore => 'امتیاز اولویت ارتقای Rust';
+  String get rustUpgradeScore => 'امتیاز اولویت ارتقا';
 
   @override
   String get costToPower11 => 'هزینه تا پاور ۱۱';
@@ -196,13 +196,13 @@ class AppLocalizationsFa extends AppLocalizations {
   String get pushPotential => 'پتانسیل پوش کاپ';
 
   @override
-  String get askAiAboutBrawler => 'پرسش از StarrIQ درباره این براولر';
+  String get askAiAboutBrawler => 'تحلیل این براولر با مربی هوشمند';
 
   @override
   String get activeSeasonBadge => 'سیزن فعال';
 
   @override
-  String get seasonEndsIn => 'زمان باقی‌مانده تا پایان سیزن و دریافت خودکار';
+  String get seasonEndsIn => 'زمان باقی‌مانده تا پایان سیزن';
 
   @override
   String get seasonRewardsTitle => 'جوایز کلیدی سیزن';
@@ -223,44 +223,50 @@ class AppLocalizationsFa extends AppLocalizations {
   String get brawlerOwnedP11 => 'آماده در اکانت (پاور ۱۱)';
 
   @override
-  String get aiCoachTitle => 'StarrIQ AI';
+  String get aiCoachTitle => 'مربی هوشمند براول استارز';
 
   @override
-  String aiConnectedStatus(String tag, String trophies, String gems) {
-    return 'متصل به $tag • $trophies کاپ • $gems جم';
+  String aiConnectedStatus(String tag, String trophies) {
+    return '$tag • $trophies کاپ';
   }
 
   @override
   String get aiWelcomeMessage =>
-      'سلام! من StarrIQ AI هستم و به تمام آمار زنده اکانتت، تحلیل موتور Rust و وضعیت جم‌ها متصلم. هر سوال استراتژیک داری بپرس یا اسکرین‌شات شاپ/لابی بفرست تا دقیق آنالیزش کنم.';
+      'سلام! آمار زنده اکانت و تاریخچه بازی‌های اخیرت آماده‌ست. از دکمه‌های سریع پایین استفاده کن یا هر سوالی درباره بتل‌لاگ، مپ‌های الان، بیلد براولرها و اولویت مکس کردن داری بپرس.';
 
   @override
-  String get aiPromptAudit => 'تحلیل سنگین اکانتم';
+  String get aiPromptAudit => 'مقایسه دو براولر برتر من';
 
   @override
-  String get aiPromptGems => 'با جم‌هام چیکار کنم؟';
+  String get aiPromptGems => 'بررسی وضعیت کاپ من';
 
   @override
-  String get aiPromptPower11 => 'کدوم براولر رو لول ۱۱ کنم؟';
+  String get aiPromptPower11 => 'کدوم براولر رو بعدی مکس کنم؟';
 
   @override
-  String get aiPromptSeason => 'بهترین پلن برای سیزن بعد';
+  String get aiPromptSeason => 'بهترین تیم برای مپ‌های الان';
 
   @override
-  String get aiInputHint => 'سوال خود را از مربی StarrIQ بپرسید...';
+  String get aiPromptBattleLog => 'تحلیل بتل‌لاگ واقعی من';
+
+  @override
+  String get aiPromptPushForecast => 'بهترین گزینه برای پوش سریع';
+
+  @override
+  String get aiInputHint => 'سوال خود را بنویسید...';
 
   @override
   String get aiToolExecuting => 'در حال بررسی آمار زنده...';
 
   @override
   String get aiOfflineNotice =>
-      'خطا در اتصال به Worker. آدرس Worker و کلید Gemini را بررسی کنید.';
+      'خطا در ارتباط با سرور. اتصال اینترنت را بررسی کنید.';
 
   @override
-  String get settingsTitle => 'تنظیمات و درباره توسعه‌دهنده';
+  String get settingsTitle => 'تنظیمات و درباره';
 
   @override
-  String get preferencesGroup => 'تنظیمات اپلیکیشن';
+  String get preferencesGroup => 'ترجیحات اپلیکیشن';
 
   @override
   String get languageLabel => 'زبان اپلیکیشن';
@@ -272,11 +278,11 @@ class AppLocalizationsFa extends AppLocalizations {
   String get englishLabel => 'English (LTR)';
 
   @override
-  String get hapticsAndRefreshLabel => 'هپتیک دقیق و قفل ۱۲۰ هرتز';
+  String get hapticsAndRefreshLabel => 'لرزش دقیق و نرخ ۱۲۰ هرتز';
 
   @override
   String get hapticsAndRefreshSub =>
-      'فعال‌سازی موتور ویبره و حداکثر نرخ نوسازی نمایشگر توسط Kotlin';
+      'تجربه روان‌تر و حداکثر نرخ نوسازی نمایشگر';
 
   @override
   String get playerTagManagerLabel => 'مدیریت تگ اکانت';
@@ -285,16 +291,16 @@ class AppLocalizationsFa extends AppLocalizations {
   String get switchTagAction => 'تغییر تگ';
 
   @override
-  String get clearCacheAction => 'پاک‌سازی کش تصاویر و API';
+  String get clearCacheAction => 'پاک‌سازی حافظه موقت';
 
   @override
-  String get cacheClearedToast => 'کش با موفقیت پاک شد.';
+  String get cacheClearedToast => 'حافظه موقت پاک شد.';
 
   @override
   String get aboutDeveloperTitle => 'توسعه‌دهنده و معمار اصلی';
 
   @override
-  String get developerName => 'حسین حمیدی (Hossein Hamidi)';
+  String get developerName => 'حسین حمیدی';
 
   @override
   String get developerRole => 'Lead Developer & Architect';
@@ -304,7 +310,7 @@ class AppLocalizationsFa extends AppLocalizations {
       'توسعه‌دهنده ۱۶ ساله اندروید و علاقه‌مند به هوش مصنوعی از ایران؛ سازنده ابزارها و اپلیکیشن‌های هوشمند نسل جدید.';
 
   @override
-  String get techStackTitle => 'معماری ۴ زبانه StarrIQ';
+  String get techStackTitle => 'فناوری‌های به‌کاررفته';
 
   @override
   String get viewGithubButton => 'پروفایل GitHub';
@@ -328,26 +334,25 @@ class AppLocalizationsFa extends AppLocalizations {
   String get secondsShort => 'ثانیه';
 
   @override
-  String get demoDataBadge => 'حالت نمایشی';
+  String get demoDataBadge => 'پیش‌نمایش';
 
   @override
-  String get liveApiBadge => 'متصل زنده';
+  String get liveApiBadge => 'زنده';
 
   @override
-  String get visionAnalyzing =>
-      'در حال آنالیز اسکرین‌شات با Gemini 3.1 Flash-Lite...';
+  String get visionAnalyzing => 'در حال بررسی تصویر...';
 
   @override
-  String get pyIntelTitle => 'هوش تحلیلی عمیق Python';
+  String get pyIntelTitle => 'تحلیل عملکرد اخیر';
 
   @override
-  String get pySourceLive => 'Python ML Live';
+  String get pySourceLive => 'داده زنده';
 
   @override
-  String get pySourceKv => 'Python KV Meta';
+  String get pySourceKv => 'آمار واقعی ذخیره';
 
   @override
-  String get pySourceFallback => 'Edge Fallback';
+  String get pySourceFallback => 'تحلیل زنده';
 
   @override
   String get pyRecentWr => 'وین‌ریت اخیر';
@@ -356,57 +361,50 @@ class AppLocalizationsFa extends AppLocalizations {
   String get pyStreakLabel => 'روند فعلی';
 
   @override
-  String get pyTiltLockedIn => 'LOCKED IN';
+  String get pyTiltLockedIn => 'آماده';
 
   @override
-  String get pyTiltStable => 'STABLE';
+  String get pyTiltStable => 'متعادل';
 
   @override
-  String get pyTiltWarning => 'TILT WARNING';
+  String get pyTiltWarning => 'هشدار افت';
 
   @override
-  String get pyTiltHigh => 'HIGH TILT';
+  String get pyTiltHigh => 'ریسک تیلت';
 
   @override
-  String get pyNemesisAlert => 'دشمن اصلی (Nemesis)';
+  String get pyNemesisAlert => 'سخت‌ترین حریف اخیر';
 
   @override
-  String get pyCounterPick => 'کانتر پیشنهادی P11';
+  String get pyCounterPick => 'پیشنهاد مقابله P11';
 
   @override
   String pyPushForecastLabel(String matches, String target, String hours) {
-    return 'تقریباً $matches بازی تا $target کاپ (~$hours ساعت)';
+    return '$matches بازی تا $target کاپ (~$hours ساعت)';
   }
 
   @override
-  String get pySheetTitle => 'گزارش هوش عمیق Python ML';
+  String get pySheetTitle => 'گزارش عملکرد واقعی اخیر';
 
   @override
-  String get pyModeMasteryTitle => 'تسلط بر مودها (با بازه اطمینان ویلسون)';
+  String get pyModeMasteryTitle => 'عملکرد بر اساس مود';
 
   @override
-  String get pyTopNemesisTitle => '۵ براولر مزاحم اصلی (Nemesis)';
+  String get pyTopNemesisTitle => 'براولرهایی که بیشترین باخت مقابلشان داشتی';
 
   @override
-  String get pyHighVelocityTitle =>
-      '۶ براولر پرسرعت برای پوش کاپ (Monte Carlo)';
+  String get pyHighVelocityTitle => 'بهترین براولرها برای پوش سریع';
 
   @override
-  String get pyEconomyRoiTitle => 'بهینه‌ساز بازدهی منابع (ROI)';
+  String get pyEconomyRoiTitle => 'پیشنهادهای کلیدی';
 
   @override
-  String get aiPromptBattleLog => 'تحلیل بتل‌لاگ و تیلت من';
+  String get techStackTitle5 => 'زیرساخت اپلیکیشن';
 
   @override
-  String get aiPromptPushForecast => 'چند دست تا کاپ بعدی؟';
-
-  @override
-  String get techStackTitle5 => 'معماری ۵ زبانه StarrIQ';
-
-  @override
-  String get pythonStackTitle => 'Python (3.13+)';
+  String get pythonStackTitle => 'تحلیل پیشرفته';
 
   @override
   String get pythonStackDesc =>
-      'موتور سنگین ML متا، روانشناسی بتل‌لاگ و شبیه‌ساز Monte Carlo';
+      'بررسی آماری تاریخچه واقعی مسابقات و پیشنهاد ترکیب تیم';
 }

@@ -11,35 +11,41 @@ function computeRemainingLabel(endsAtUtc?: string): string {
 }
 
 export function buildCompressedAccountContext(ctx: AccountContextSnapshot): string {
-  const payload = {
-    player: {
-      tag: ctx.tag,
-      name: ctx.name,
-      trophies: ctx.trophies,
-      highest: ctx.highestTrophies,
-      wins3v3: ctx.threeVsThreeVictories,
-      winsSolo: ctx.soloVictories,
-      winsDuo: ctx.duoVictories,
-      ranked: `${ctx.rankedCurrent} (${ctx.rankedElo} ELO) | Peak: ${ctx.rankedHighest}`,
-      fame: ctx.fameTier,
-      prestige: ctx.prestigeCount,
-      roster: `${ctx.ownedBrawlers}/${ctx.totalBrawlers}`,
-      power11: ctx.power11Count,
-      hypercharges: ctx.hyperchargeCount,
-    },
-    vault: {
-      gems: ctx.resources.gems,
-      coins: ctx.resources.coins,
-      powerPoints: ctx.resources.powerPoints,
-      bling: ctx.resources.bling,
-    },
-    powerIndex: ctx.powerIndex ?? null,
-    topUpgrades: (ctx.topUpgradeCandidates ?? []).slice(0, 5),
-    easyPush: (ctx.easyPushBrawlers ?? []).slice(0, 5),
+  const player: Record<string, unknown> = {
+    tag: ctx.tag,
+    name: ctx.name,
+    trophies: ctx.trophies,
+    highest: ctx.highestTrophies,
+    wins3v3: ctx.threeVsThreeVictories,
+    winsSolo: ctx.soloVictories,
+    winsDuo: ctx.duoVictories,
+    roster: `${ctx.ownedBrawlers}/${ctx.totalBrawlers}`,
+    power11: ctx.power11Count,
+    hypercharges: ctx.hyperchargeCount,
+  };
+
+  if (ctx.clubName) player.club = ctx.clubName;
+  if (ctx.rankedCurrent) {
+    player.ranked = ctx.rankedElo != null
+      ? `${ctx.rankedCurrent} (${ctx.rankedElo} ELO)`
+      : ctx.rankedCurrent;
+  }
+  if (ctx.rankedHighest) player.rankedPeak = ctx.rankedHighest;
+  if (ctx.fameTier) player.fame = ctx.fameTier;
+  if (typeof ctx.prestigeCount === "number") player.prestige = ctx.prestigeCount;
+
+  const payload: Record<string, unknown> = {
+    player,
+    topUpgrades: (ctx.topUpgradeCandidates ?? []).slice(0, 6),
+    easyPush: (ctx.easyPushBrawlers ?? []).slice(0, 6),
     seasonRemaining: computeRemainingLabel(ctx.seasonEndsAtUtc),
     focusedBrawler: ctx.focusedBrawler ?? null,
-    rosterSample: (ctx.brawlerRosterCompact ?? []).slice(0, 40),
+    rosterSample: (ctx.brawlerRosterCompact ?? []).slice(0, 50),
   };
+
+  if (ctx.battleLogSummary) {
+    payload.recentBattles = ctx.battleLogSummary;
+  }
 
   return JSON.stringify(payload);
 }

@@ -81,22 +81,40 @@ const AiChatBodySchema = z.object({
     threeVsThreeVictories: z.number().int().min(0),
     soloVictories: z.number().int().min(0),
     duoVictories: z.number().int().min(0),
-    rankedCurrent: z.string(),
-    rankedElo: z.number().int().min(0),
-    rankedHighest: z.string(),
-    fameTier: z.string(),
-    prestigeCount: z.number().int().min(0),
+    clubName: z.string().nullable().optional(),
+    rankedCurrent: z.string().nullable().optional(),
+    rankedElo: z.number().int().min(0).nullable().optional(),
+    rankedHighest: z.string().nullable().optional(),
+    fameTier: z.string().nullable().optional(),
+    prestigeCount: z.number().int().min(0).nullable().optional(),
     ownedBrawlers: z.number().int().min(0),
     totalBrawlers: z.number().int().min(1),
     power11Count: z.number().int().min(0),
     hyperchargeCount: z.number().int().min(0),
-    resources: z.object({
-      gems: z.number().int().min(0),
-      coins: z.number().int().min(0),
-      powerPoints: z.number().int().min(0),
-      bling: z.number().int().min(0),
-      updatedAt: z.string().optional(),
-    }),
+    resources: z
+      .object({
+        gems: z.number().int().min(0),
+        coins: z.number().int().min(0),
+        powerPoints: z.number().int().min(0),
+        bling: z.number().int().min(0),
+        updatedAt: z.string().optional(),
+      })
+      .nullable()
+      .optional(),
+    battleLogSummary: z
+      .object({
+        matchesAnalyzed: z.number().int().min(0),
+        recentResults: z.array(z.enum(["W", "L", "D"])),
+        winRate: z.number(),
+        currentStreak: z.number().int(),
+        tiltStatus: z.enum(["LOCKED_IN", "STABLE", "TILT_WARNING", "HIGH_TILT"]),
+        netTrophyDelta: z.number().int(),
+        nemesisName: z.string().nullable().optional(),
+        nemesisBrawlerId: z.number().int().nullable().optional(),
+        nemesisLosses: z.number().int().nullable().optional(),
+      })
+      .nullable()
+      .optional(),
     powerIndex: z
       .object({
         overallScore: z.number(),
@@ -183,7 +201,7 @@ const VisionSyncBodySchema = z.object({
 app.get("/", (c) =>
   c.json({
     service: "StarrIQ Edge API Gateway",
-    version: "1.0.0",
+    version: "1.1.0",
     author: "Hossein Hamidi",
     model: c.env.GEMINI_MODEL || "gemini-3.1-flash-lite",
     endpoints: [
@@ -306,12 +324,14 @@ const DeepAnalyticsBodySchema = z.object({
       })
     )
     .default([]),
-  resources: z.object({
-    gems: z.number().int().min(0).default(0),
-    coins: z.number().int().min(0).default(0),
-    powerPoints: z.number().int().min(0).default(0),
-    bling: z.number().int().min(0).default(0),
-  }),
+  resources: z
+    .object({
+      gems: z.number().int().min(0).default(0),
+      coins: z.number().int().min(0).default(0),
+      powerPoints: z.number().int().min(0).default(0),
+      bling: z.number().int().min(0).default(0),
+    })
+    .default({ gems: 0, coins: 0, powerPoints: 0, bling: 0 }),
   targetTrophies: z.number().int().min(100).optional(),
 });
 

@@ -154,17 +154,13 @@ class BattleCardModel {
       );
 
   factory BattleCardModel.fromJson(Map<String, dynamic> json) => BattleCardModel(
-        favoriteBrawlerId: (json['favoriteBrawlerId'] as num?)?.toInt() ?? 16000085,
-        favoriteBrawlerName: (json['favoriteBrawlerName'] as String?) ?? 'Kenji',
-        favoriteBrawlerUrl: (json['favoriteBrawlerUrl'] as String?) ??
-            'https://cdn.brawlify.com/brawlers/borderless/16000085.png',
-        iconSlot1Url: (json['iconSlot1Url'] as String?) ??
-            'https://cdn.brawlify.com/profile-icons/regular/28000593.png',
-        iconSlot2Url: (json['iconSlot2Url'] as String?) ??
-            'https://cdn.brawlify.com/profile-icons/regular/28000016.png',
-        pinUrl: (json['pinUrl'] as String?) ??
-            'https://cdn.brawlify.com/brawlers/emoji/16000085.png',
-        title: (json['title'] as String?) ?? 'Born Bad',
+        favoriteBrawlerId: (json['favoriteBrawlerId'] as num?)?.toInt() ?? 16000000,
+        favoriteBrawlerName: (json['favoriteBrawlerName'] as String?) ?? '',
+        favoriteBrawlerUrl: (json['favoriteBrawlerUrl'] as String?) ?? '',
+        iconSlot1Url: (json['iconSlot1Url'] as String?) ?? '',
+        iconSlot2Url: (json['iconSlot2Url'] as String?) ?? '',
+        pinUrl: (json['pinUrl'] as String?) ?? '',
+        title: (json['title'] as String?) ?? '',
       );
 
   Map<String, dynamic> toJson() => {
@@ -175,6 +171,30 @@ class BattleCardModel {
         'iconSlot2Url': iconSlot2Url,
         'pinUrl': pinUrl,
         'title': title,
+      };
+}
+
+class ClubModel {
+  const ClubModel({
+    required this.tag,
+    required this.name,
+    required this.badgeUrl,
+  });
+
+  final String tag;
+  final String name;
+  final String badgeUrl;
+
+  factory ClubModel.fromJson(Map<String, dynamic> json) => ClubModel(
+        tag: (json['tag'] as String?) ?? '',
+        name: (json['name'] as String?) ?? '',
+        badgeUrl: (json['badgeUrl'] as String?) ?? '',
+      );
+
+  Map<String, dynamic> toJson() => {
+        'tag': tag,
+        'name': name,
+        'badgeUrl': badgeUrl,
       };
 }
 
@@ -192,6 +212,15 @@ class ResourcesModel {
   final int powerPoints;
   final int bling;
   final String? updatedAt;
+
+  static const ResourcesModel empty = ResourcesModel(
+    gems: 0,
+    coins: 0,
+    powerPoints: 0,
+    bling: 0,
+  );
+
+  bool get hasValues => gems > 0 || coins > 0 || powerPoints > 0 || bling > 0;
 
   ResourcesModel copyWith({
     int? gems,
@@ -253,6 +282,7 @@ class PlayerProfileModel {
     required this.hyperchargeCount,
     required this.brawlers,
     required this.fetchedAt,
+    this.club,
     this.isDemo = false,
   });
 
@@ -265,6 +295,7 @@ class PlayerProfileModel {
   final int threeVsThreeVictories;
   final int soloVictories;
   final int duoVictories;
+  final ClubModel? club;
   final String rankedCurrentTier;
   final int rankedCurrentElo;
   final String rankedHighestTier;
@@ -300,6 +331,7 @@ class PlayerProfileModel {
         threeVsThreeVictories: threeVsThreeVictories,
         soloVictories: soloVictories,
         duoVictories: duoVictories,
+        club: club,
         rankedCurrentTier: rankedCurrentTier ?? this.rankedCurrentTier,
         rankedCurrentElo: rankedCurrentElo,
         rankedHighestTier: rankedHighestTier,
@@ -321,39 +353,42 @@ class PlayerProfileModel {
       );
 
   factory PlayerProfileModel.fromJson(Map<String, dynamic> json) {
-    final ranked = Map<String, dynamic>.from((json['ranked'] as Map?) ?? {});
-    final fame = Map<String, dynamic>.from((json['fame'] as Map?) ?? {});
-    final prestige = Map<String, dynamic>.from((json['prestige'] as Map?) ?? {});
+    final rankedRaw = json['ranked'];
+    final ranked = rankedRaw is Map ? Map<String, dynamic>.from(rankedRaw) : <String, dynamic>{};
+    final fameRaw = json['fame'];
+    final fame = fameRaw is Map ? Map<String, dynamic>.from(fameRaw) : <String, dynamic>{};
+    final prestigeRaw = json['prestige'];
+    final prestige = prestigeRaw is Map ? Map<String, dynamic>.from(prestigeRaw) : <String, dynamic>{};
+    final clubRaw = json['club'];
+    final club = clubRaw is Map && ((clubRaw['name'] as String?) ?? '').isNotEmpty
+        ? ClubModel.fromJson(Map<String, dynamic>.from(clubRaw))
+        : null;
     final battleCard =
         Map<String, dynamic>.from((json['battleCard'] as Map?) ?? {});
     return PlayerProfileModel(
-      tag: (json['tag'] as String?) ?? '#STARRIQ',
+      tag: (json['tag'] as String?) ?? '',
       name: (json['name'] as String?) ?? 'Player',
-      nameColor: (json['nameColor'] as String?) ?? '#00E5FF',
-      iconUrl: (json['iconUrl'] as String?) ??
-          'https://cdn.brawlify.com/profile-icons/regular/28000593.png',
+      nameColor: (json['nameColor'] as String?) ?? '#F1F5F9',
+      iconUrl: (json['iconUrl'] as String?) ?? '',
       trophies: (json['trophies'] as num?)?.toInt() ?? 0,
       highestTrophies: (json['highestTrophies'] as num?)?.toInt() ?? 0,
       threeVsThreeVictories:
           (json['threeVsThreeVictories'] as num?)?.toInt() ?? 0,
       soloVictories: (json['soloVictories'] as num?)?.toInt() ?? 0,
       duoVictories: (json['duoVictories'] as num?)?.toInt() ?? 0,
-      rankedCurrentTier: (ranked['currentTier'] as String?) ?? 'Legendary II',
-      rankedCurrentElo: (ranked['currentElo'] as num?)?.toInt() ?? 7920,
-      rankedHighestTier: (ranked['highestTier'] as String?) ?? 'Masters',
-      rankedHighestElo: (ranked['highestElo'] as num?)?.toInt() ?? 8640,
-      rankedCurrentEmblemUrl: (ranked['currentEmblemUrl'] as String?) ??
-          'https://cdn.brawlify.com/ranked/regular/Legendary.png',
-      rankedHighestEmblemUrl: (ranked['highestEmblemUrl'] as String?) ??
-          'https://cdn.brawlify.com/ranked/regular/Masters.png',
-      fameTier: (fame['tier'] as String?) ?? 'Solar Fame III',
-      fameEmblemUrl: (fame['emblemUrl'] as String?) ??
-          'https://cdn.brawlify.com/records/regular/11.png',
-      prestigeCount: (prestige['count'] as num?)?.toInt() ?? 7,
-      prestigeEmblemUrl: (prestige['emblemUrl'] as String?) ??
-          'https://cdn.brawlify.com/prestiges/tiered/7.png',
+      club: club,
+      rankedCurrentTier: (ranked['currentTier'] as String?) ?? '',
+      rankedCurrentElo: (ranked['currentElo'] as num?)?.toInt() ?? 0,
+      rankedHighestTier: (ranked['highestTier'] as String?) ?? '',
+      rankedHighestElo: (ranked['highestElo'] as num?)?.toInt() ?? 0,
+      rankedCurrentEmblemUrl: (ranked['currentEmblemUrl'] as String?) ?? '',
+      rankedHighestEmblemUrl: (ranked['highestEmblemUrl'] as String?) ?? '',
+      fameTier: (fame['tier'] as String?) ?? '',
+      fameEmblemUrl: (fame['emblemUrl'] as String?) ?? '',
+      prestigeCount: (prestige['count'] as num?)?.toInt() ?? 0,
+      prestigeEmblemUrl: (prestige['emblemUrl'] as String?) ?? '',
       battleCard: BattleCardModel.fromJson(battleCard),
-      totalBrawlersInGame: (json['totalBrawlersInGame'] as num?)?.toInt() ?? 109,
+      totalBrawlersInGame: (json['totalBrawlersInGame'] as num?)?.toInt() ?? 0,
       ownedBrawlersCount: (json['ownedBrawlersCount'] as num?)?.toInt() ?? 0,
       power11Count: (json['power11Count'] as num?)?.toInt() ?? 0,
       hyperchargeCount: (json['hyperchargeCount'] as num?)?.toInt() ?? 0,
@@ -375,16 +410,20 @@ class PlayerProfileModel {
         'threeVsThreeVictories': threeVsThreeVictories,
         'soloVictories': soloVictories,
         'duoVictories': duoVictories,
-        'ranked': {
-          'currentTier': rankedCurrentTier,
-          'currentElo': rankedCurrentElo,
-          'highestTier': rankedHighestTier,
-          'highestElo': rankedHighestElo,
-          'currentEmblemUrl': rankedCurrentEmblemUrl,
-          'highestEmblemUrl': rankedHighestEmblemUrl,
-        },
-        'fame': {'tier': fameTier, 'emblemUrl': fameEmblemUrl},
-        'prestige': {'count': prestigeCount, 'emblemUrl': prestigeEmblemUrl},
+        if (club != null) 'club': club!.toJson(),
+        if (rankedCurrentTier.isNotEmpty)
+          'ranked': {
+            'currentTier': rankedCurrentTier,
+            'currentElo': rankedCurrentElo,
+            'highestTier': rankedHighestTier,
+            'highestElo': rankedHighestElo,
+            'currentEmblemUrl': rankedCurrentEmblemUrl,
+            'highestEmblemUrl': rankedHighestEmblemUrl,
+          },
+        if (fameTier.isNotEmpty)
+          'fame': {'tier': fameTier, 'emblemUrl': fameEmblemUrl},
+        if (prestigeCount > 0)
+          'prestige': {'count': prestigeCount, 'emblemUrl': prestigeEmblemUrl},
         'battleCard': battleCard.toJson(),
         'totalBrawlersInGame': totalBrawlersInGame,
         'ownedBrawlersCount': ownedBrawlersCount,
@@ -620,6 +659,310 @@ class ToolEventModel {
       );
 }
 
+class BattlePlayerModel {
+  const BattlePlayerModel({
+    required this.tag,
+    required this.name,
+    required this.brawlerId,
+    required this.brawlerName,
+    required this.brawlerPower,
+    required this.brawlerTrophies,
+  });
+
+  final String tag;
+  final String name;
+  final int brawlerId;
+  final String brawlerName;
+  final int brawlerPower;
+  final int brawlerTrophies;
+
+  factory BattlePlayerModel.fromJson(Map<String, dynamic> json) =>
+      BattlePlayerModel(
+        tag: (json['tag'] as String?) ?? '',
+        name: (json['name'] as String?) ?? '',
+        brawlerId: (json['brawlerId'] as num?)?.toInt() ?? 0,
+        brawlerName: (json['brawlerName'] as String?) ?? '',
+        brawlerPower: (json['brawlerPower'] as num?)?.toInt() ?? 1,
+        brawlerTrophies: (json['brawlerTrophies'] as num?)?.toInt() ?? 0,
+      );
+
+  Map<String, dynamic> toJson() => {
+        'tag': tag,
+        'name': name,
+        'brawlerId': brawlerId,
+        'brawlerName': brawlerName,
+        'brawlerPower': brawlerPower,
+        'brawlerTrophies': brawlerTrophies,
+      };
+}
+
+class BattleLogEntryModel {
+  const BattleLogEntryModel({
+    required this.battleTime,
+    required this.mode,
+    required this.mapName,
+    required this.battleType,
+    required this.result,
+    required this.trophyChange,
+    required this.durationSeconds,
+    required this.userBrawlerId,
+    required this.userBrawlerName,
+    this.rank,
+    this.starPlayerTag,
+    this.enemyBrawlers = const [],
+    this.teammateBrawlers = const [],
+  });
+
+  final String battleTime;
+  final String mode;
+  final String mapName;
+  final String battleType;
+  final String result; // 'victory' | 'defeat' | 'draw'
+  final int? rank;
+  final int trophyChange;
+  final int durationSeconds;
+  final String? starPlayerTag;
+  final int userBrawlerId;
+  final String userBrawlerName;
+  final List<BattlePlayerModel> enemyBrawlers;
+  final List<BattlePlayerModel> teammateBrawlers;
+
+  factory BattleLogEntryModel.fromJson(Map<String, dynamic> json) =>
+      BattleLogEntryModel(
+        battleTime: (json['battleTime'] as String?) ?? '',
+        mode: (json['mode'] as String?) ?? 'unknown',
+        mapName: (json['mapName'] as String?) ?? 'Unknown',
+        battleType: (json['battleType'] as String?) ?? 'ranked',
+        result: (json['result'] as String?) ?? 'defeat',
+        rank: (json['rank'] as num?)?.toInt(),
+        trophyChange: (json['trophyChange'] as num?)?.toInt() ?? 0,
+        durationSeconds: (json['durationSeconds'] as num?)?.toInt() ?? 120,
+        starPlayerTag: json['starPlayerTag'] as String?,
+        userBrawlerId: (json['userBrawlerId'] as num?)?.toInt() ?? 0,
+        userBrawlerName: (json['userBrawlerName'] as String?) ?? '',
+        enemyBrawlers: ((json['enemyBrawlers'] as List?) ?? const [])
+            .map((e) => BattlePlayerModel.fromJson(Map<String, dynamic>.from(e as Map)))
+            .toList(),
+        teammateBrawlers: ((json['teammateBrawlers'] as List?) ?? const [])
+            .map((e) => BattlePlayerModel.fromJson(Map<String, dynamic>.from(e as Map)))
+            .toList(),
+      );
+
+  Map<String, dynamic> toJson() => {
+        'battleTime': battleTime,
+        'mode': mode,
+        'mapName': mapName,
+        'battleType': battleType,
+        'result': result,
+        if (rank != null) 'rank': rank,
+        'trophyChange': trophyChange,
+        'durationSeconds': durationSeconds,
+        if (starPlayerTag != null) 'starPlayerTag': starPlayerTag,
+        'userBrawlerId': userBrawlerId,
+        'userBrawlerName': userBrawlerName,
+        'enemyBrawlers': enemyBrawlers.map((e) => e.toJson()).toList(),
+        'teammateBrawlers': teammateBrawlers.map((e) => e.toJson()).toList(),
+      };
+}
+
+/// Interactive Generative UI widget payload emitted inside StarrIQ AI chat bubbles.
+sealed class ChatWidgetModel {
+  const ChatWidgetModel();
+
+  static ChatWidgetModel? tryParse(Map<String, dynamic> json) {
+    final type = json['type'] as String?;
+    try {
+      switch (type) {
+        case 'brawler_card':
+          final buildRaw = json['recommendedBuild'];
+          final build = buildRaw is Map ? Map<String, dynamic>.from(buildRaw) : <String, dynamic>{};
+          return BrawlerCardChatWidget(
+            brawlerId: (json['brawlerId'] as num?)?.toInt() ?? 0,
+            name: (json['name'] as String?) ?? '',
+            portraitUrl: (json['portraitUrl'] as String?) ?? '',
+            power: (json['power'] as num?)?.toInt() ?? 1,
+            trophies: (json['trophies'] as num?)?.toInt() ?? 0,
+            highestTrophies: (json['highestTrophies'] as num?)?.toInt() ?? 0,
+            priorityBadge: (json['priorityBadge'] as String?) ?? '',
+            starPower: (build['starPower'] as String?) ?? '-',
+            gadget: (build['gadget'] as String?) ?? '-',
+            gears: ((build['gears'] as List?) ?? const []).map((e) => e.toString()).toList(),
+            reason: (json['reason'] as String?) ?? '',
+          );
+        case 'brawler_compare':
+          final leftRaw = Map<String, dynamic>.from((json['left'] as Map?) ?? {});
+          final rightRaw = Map<String, dynamic>.from((json['right'] as Map?) ?? {});
+          return BrawlerCompareChatWidget(
+            leftName: (leftRaw['name'] as String?) ?? '',
+            leftPortraitUrl: (leftRaw['portraitUrl'] as String?) ?? '',
+            leftPower: (leftRaw['power'] as num?)?.toInt() ?? 1,
+            leftTrophies: (leftRaw['trophies'] as num?)?.toInt() ?? 0,
+            leftTier: (leftRaw['metaTier'] as String?) ?? 'A',
+            rightName: (rightRaw['name'] as String?) ?? '',
+            rightPortraitUrl: (rightRaw['portraitUrl'] as String?) ?? '',
+            rightPower: (rightRaw['power'] as num?)?.toInt() ?? 1,
+            rightTrophies: (rightRaw['trophies'] as num?)?.toInt() ?? 0,
+            rightTier: (rightRaw['metaTier'] as String?) ?? 'A',
+            winnerName: (json['winnerName'] as String?) ?? '',
+            recommendation: (json['recommendation'] as String?) ?? '',
+          );
+        case 'map_draft_card':
+          final team = ((json['recommendedTeam'] as List?) ?? const [])
+              .map((e) {
+                final m = Map<String, dynamic>.from(e as Map);
+                return MapDraftMember(
+                  brawlerId: (m['brawlerId'] as num?)?.toInt() ?? 0,
+                  name: (m['name'] as String?) ?? '',
+                  portraitUrl: (m['portraitUrl'] as String?) ?? '',
+                  ownedP11: (m['ownedP11'] as bool?) ?? false,
+                  userPower: (m['userPower'] as num?)?.toInt() ?? 0,
+                );
+              })
+              .toList();
+          return MapDraftChatWidget(
+            mapName: (json['mapName'] as String?) ?? '',
+            mapImageUrl: (json['mapImageUrl'] as String?) ?? '',
+            modeName: (json['modeName'] as String?) ?? '',
+            modeIconUrl: (json['modeIconUrl'] as String?) ?? '',
+            team: team,
+            tacticalCallout: (json['tacticalCallout'] as String?) ?? '',
+          );
+        case 'battle_stats_card':
+          return BattleStatsChatWidget(
+            matchesAnalyzed: (json['matchesAnalyzed'] as num?)?.toInt() ?? 0,
+            recentResults: ((json['recentResults'] as List?) ?? const [])
+                .map((e) => e.toString())
+                .toList(),
+            winRate: (json['winRate'] as num?)?.toDouble() ?? 0,
+            currentStreak: (json['currentStreak'] as num?)?.toInt() ?? 0,
+            tiltStatus: (json['tiltStatus'] as String?) ?? 'STABLE',
+            netTrophyDelta: (json['netTrophyDelta'] as num?)?.toInt() ?? 0,
+            nemesisName: json['nemesisName'] as String?,
+            nemesisPortraitUrl: json['nemesisPortraitUrl'] as String?,
+          );
+        default:
+          return null;
+      }
+    } catch (_) {
+      return null;
+    }
+  }
+}
+
+class BrawlerCardChatWidget extends ChatWidgetModel {
+  const BrawlerCardChatWidget({
+    required this.brawlerId,
+    required this.name,
+    required this.portraitUrl,
+    required this.power,
+    required this.trophies,
+    required this.highestTrophies,
+    required this.priorityBadge,
+    required this.starPower,
+    required this.gadget,
+    required this.gears,
+    required this.reason,
+  });
+
+  final int brawlerId;
+  final String name;
+  final String portraitUrl;
+  final int power;
+  final int trophies;
+  final int highestTrophies;
+  final String priorityBadge;
+  final String starPower;
+  final String gadget;
+  final List<String> gears;
+  final String reason;
+}
+
+class BrawlerCompareChatWidget extends ChatWidgetModel {
+  const BrawlerCompareChatWidget({
+    required this.leftName,
+    required this.leftPortraitUrl,
+    required this.leftPower,
+    required this.leftTrophies,
+    required this.leftTier,
+    required this.rightName,
+    required this.rightPortraitUrl,
+    required this.rightPower,
+    required this.rightTrophies,
+    required this.rightTier,
+    required this.winnerName,
+    required this.recommendation,
+  });
+
+  final String leftName;
+  final String leftPortraitUrl;
+  final int leftPower;
+  final int leftTrophies;
+  final String leftTier;
+  final String rightName;
+  final String rightPortraitUrl;
+  final int rightPower;
+  final int rightTrophies;
+  final String rightTier;
+  final String winnerName;
+  final String recommendation;
+}
+
+class MapDraftMember {
+  const MapDraftMember({
+    required this.brawlerId,
+    required this.name,
+    required this.portraitUrl,
+    required this.ownedP11,
+    required this.userPower,
+  });
+
+  final int brawlerId;
+  final String name;
+  final String portraitUrl;
+  final bool ownedP11;
+  final int userPower;
+}
+
+class MapDraftChatWidget extends ChatWidgetModel {
+  const MapDraftChatWidget({
+    required this.mapName,
+    required this.mapImageUrl,
+    required this.modeName,
+    required this.modeIconUrl,
+    required this.team,
+    required this.tacticalCallout,
+  });
+
+  final String mapName;
+  final String mapImageUrl;
+  final String modeName;
+  final String modeIconUrl;
+  final List<MapDraftMember> team;
+  final String tacticalCallout;
+}
+
+class BattleStatsChatWidget extends ChatWidgetModel {
+  const BattleStatsChatWidget({
+    required this.matchesAnalyzed,
+    required this.recentResults,
+    required this.winRate,
+    required this.currentStreak,
+    required this.tiltStatus,
+    required this.netTrophyDelta,
+    this.nemesisName,
+    this.nemesisPortraitUrl,
+  });
+
+  final int matchesAnalyzed;
+  final List<String> recentResults;
+  final double winRate;
+  final int currentStreak;
+  final String tiltStatus;
+  final int netTrophyDelta;
+  final String? nemesisName;
+  final String? nemesisPortraitUrl;
+}
+
 class ChatMessageModel {
   const ChatMessageModel({
     required this.id,
@@ -629,6 +972,7 @@ class ChatMessageModel {
     this.imageBase64,
     this.toolEvents = const [],
     this.brawlerRefs = const [],
+    this.widgets = const [],
     this.isError = false,
   });
 
@@ -639,6 +983,7 @@ class ChatMessageModel {
   final String? imageBase64;
   final List<ToolEventModel> toolEvents;
   final List<BrawlerInlineRefModel> brawlerRefs;
+  final List<ChatWidgetModel> widgets;
   final bool isError;
 }
 

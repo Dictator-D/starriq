@@ -122,15 +122,20 @@ jobs:
       - name: Publish GitHub Release with Direct APK Downloads
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.0.0
-          name: "StarrIQ v1.0.0 — Android Release"
+          tag_name: v1.1.0
+          name: "StarrIQ v1.1.0 — Obsidian & Matte Gold + Generative UI"
           body: |
-            ## StarrIQ v1.0.0 (5-Language Brawl Stars AI Ecosystem)
+            ## StarrIQ v1.1.0
+
+            مهم‌ترین تغییرات این نسخه:
+            - **داده ۱۰۰٪ واقعی + تاریخچه محلی:** حذف کامل اطلاعات ساختگی و منابع فرضی؛ دریافت زنده پروفایل، کلاب، براولرها و بتل‌لاگ از API رسمی و ذخیره تاریخچه با حذف تکرار بر اساس `battleTime`.
+            - **هوش مصنوعی با رابط کاربری پویا (Generative UI):** رندر کارت‌های تعاملی درون چت (`brawler_card`، `brawler_compare`، `map_draft_card`، `battle_stats_card`).
+            - **بازطراحی Obsidian & Matte Gold:** حذف نئون و گرادیان‌های شلوغ، فیکس کامل BiDi/RTL، هدر و داشبورد فشرده، مپ‌های متراکم‌تر با درصد وین‌ریت و دکمه چت وسط مات.
 
             دانلود مستقیم فایل‌های نصب اندروید (APK):
             - **`app-arm64-v8a-release.apk`** (پیشنهادی برای اکثر گوشی‌های مدرن اندروید)
-            - **`app-armeabi-v7a-release.apk`** (برای دستگاه‌های قدیمی‌تر ۳۲ بیتی)
             - **`app-release.apk`** (نسخه Universal سازگار با تمام معماری‌ها)
+            - **`app-armeabi-v7a-release.apk`** (برای دستگاه‌های ۳۲ بیتی قدیمی‌تر)
 
             ساخته‌شده توسط **حسین حمیدی (Hossein Hamidi)**.
           files: |

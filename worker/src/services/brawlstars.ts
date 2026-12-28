@@ -59,6 +59,16 @@ interface SupercellPlayerResponse {
   "3vs3Victories"?: number;
   soloVictories?: number;
   duoVictories?: number;
+  fame?: number;
+  fameTierName?: string;
+  rankedElo?: number;
+  rankedRank?: number;
+  rankedRankName?: string;
+  highestAllTimeRankedElo?: number;
+  highestAllTimeRankedRankName?: string;
+  highestSeasonRankedElo?: number;
+  highestSeasonRankedRankName?: string;
+  totalPrestigeLevel?: number;
   club?: {
     tag?: string;
     name?: string;
@@ -71,6 +81,9 @@ interface SupercellPlayerResponse {
     rank: number;
     trophies: number;
     highestTrophies: number;
+    prestigeLevel?: number;
+    currentWinStreak?: number;
+    maxWinStreak?: number;
     starPowers?: Array<{ id: number; name: string }>;
     gadgets?: Array<{ id: number; name: string }>;
     gears?: Array<{ id: number; name: string; level: number }>;
@@ -90,23 +103,18 @@ interface SupercellEventRotationItem {
   };
 }
 
-function estimateRankedTier(trophies: number, highestTrophies: number, power11Count: number) {
-  const strength = highestTrophies * 0.6 + trophies * 0.4 + power11Count * 350;
-  if (strength >= 95000) return { current: "Masters", currentElo: 8750, highest: "Pro", highestElo: 11250 };
-  if (strength >= 75000) return { current: "Legendary II", currentElo: 7920, highest: "Masters", highestElo: 8640 };
-  if (strength >= 55000) return { current: "Mythic III", currentElo: 7020, highest: "Legendary I", highestElo: 7580 };
-  if (strength >= 35000) return { current: "Diamond II", currentElo: 5450, highest: "Mythic I", highestElo: 6100 };
-  if (strength >= 18000) return { current: "Gold III", currentElo: 4120, highest: "Diamond I", highestElo: 4680 };
-  return { current: "Silver II", currentElo: 2350, highest: "Gold I", highestElo: 3150 };
+function toTitleCase(raw: string): string {
+  return raw
+    .toLowerCase()
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((w) => (w === "i" || w === "ii" || w === "iii" || w === "iv" ? w.toUpperCase() : w[0].toUpperCase() + w.slice(1)))
+    .join(" ");
 }
 
-function estimateFameTier(ownedCount: number, totalCount: number): string {
-  const ratio = totalCount > 0 ? ownedCount / totalCount : 0;
-  if (ratio >= 0.99) return "Solar Fame III";
-  if (ratio >= 0.95) return "Saturnian Fame II";
-  if (ratio >= 0.9) return "Martian Fame I";
-  if (ratio >= 0.8) return "Lunar Fame III";
-  return "Global Fame I";
+function extractRankedEmblemKey(tierName: string): string {
+  const first = tierName.trim().split(/\s+/)[0] || "Bronze";
+  return first[0].toUpperCase() + first.slice(1).toLowerCase();
 }
 
 function formatSupercellTimestamp(raw: string): string {
@@ -148,14 +156,14 @@ export async function fetchEnrichedPlayer(
   ctx: WaitUntilContext
 ): Promise<EnrichedPlayerProfile> {
   const cache = caches.default;
-  const cacheReq = new Request(`https://starriq-edge-cache.local/player/${sanitizedTag}`);
+  const cacheReq = new Request(`https://starriq-edge-cache.local/v2/player/${sanitizedTag}`);
   const cached = await cache.match(cacheReq);
   if (cached) {
     const payload = (await cached.json()) as EnrichedPlayerProfile;
     return { ...payload, source: "edge_cache" };
   }
 
-  const kvKey = `player:${sanitizedTag}`;
+  const kvKey = `player:v2:${sanitizedTag}`;
   const kvCached = await env.STARRIQ_KV.get<EnrichedPlayerProfile>(kvKey, "json").catch(() => null);
   if (kvCached) {
     return { ...kvCached, source: "kv_cache" };
@@ -227,7 +235,7 @@ export async function fetchEnrichedPlayer(
       imageUrl: cdn.gear(gr.id),
     }));
 
-    const hasHypercharge = Boolean((pb.hyperCharges && pb.hyperCharges.length > 0) || pb.power >= 11 && pb.trophies >= 1000);
+    const hasHypercharge = Boolean(pb.hyperCharges && pb.hyperCharges.length > 0);
 
     return {
       id: pb.id,
@@ -239,7 +247,7 @@ export async function fetchEnrichedPlayer(
       hasHypercharge,
       className: meta?.className ?? "Damage Dealer",
       rarityName: meta?.rarityName ?? "Epic",
-      rarityColor: meta?.rarityColor ?? "#D850FF",
+      rarityColor: meta?.rarityColor ?? "#F5B942",
       portraitUrl: meta?.portraitUrl ?? cdn.brawlerBorderless(pb.id),
       borderedUrl: meta?.borderedUrl ?? cdn.brawlerBordered(pb.id),
       pinUrl: meta?.pinUrl ?? cdn.brawlerPin(pb.id),
@@ -247,6 +255,9 @@ export async function fetchEnrichedPlayer(
       gadgets,
       gears,
       metaWinRate: meta?.metaWinRate ?? getMetaWinRate(pb.id),
+      prestigeLevel: typeof pb.prestigeLevel === "number" ? pb.prestigeLevel : undefined,
+      currentWinStreak: typeof pb.currentWinStreak === "number" ? pb.currentWinStreak : undefined,
+      maxWinStreak: typeof pb.maxWinStreak === "number" ? pb.maxWinStreak : undefined,
     };
   });
 
@@ -254,18 +265,56 @@ export async function fetchEnrichedPlayer(
 
   const power11Count = brawlers.filter((b) => b.power >= 11).length;
   const hyperchargeCount = brawlers.filter((b) => b.hasHypercharge).length;
-  const totalBrawlersInGame = Math.max(catalog.length, brawlers.length, 109);
+  const totalBrawlersInGame = Math.max(catalog.length, brawlers.length);
   const topBrawler = brawlers[0];
-  const rankedEst = estimateRankedTier(raw.trophies, raw.highestTrophies, power11Count);
-  const fameTier = estimateFameTier(brawlers.length, totalBrawlersInGame);
-  const prestigeCount = Math.min(13, Math.floor(brawlers.filter((b) => b.highestTrophies >= 1000).length / 3));
   const iconId = raw.icon?.id ?? 28000003;
   const badgeId = raw.club?.badgeId ?? 8000000;
+
+  const ranked =
+    raw.rankedRankName && typeof raw.rankedElo === "number"
+      ? {
+          currentTier: toTitleCase(raw.rankedRankName),
+          currentElo: raw.rankedElo,
+          highestTier: toTitleCase(
+            raw.highestAllTimeRankedRankName ?? raw.highestSeasonRankedRankName ?? raw.rankedRankName
+          ),
+          highestElo: raw.highestAllTimeRankedElo ?? raw.highestSeasonRankedElo ?? raw.rankedElo,
+          currentEmblemUrl: cdn.rankedEmblem(extractRankedEmblemKey(raw.rankedRankName)),
+          highestEmblemUrl: cdn.rankedEmblem(
+            extractRankedEmblemKey(
+              raw.highestAllTimeRankedRankName ?? raw.highestSeasonRankedRankName ?? raw.rankedRankName
+            )
+          ),
+        }
+      : null;
+
+  const fame =
+    raw.fameTierName && typeof raw.fame === "number"
+      ? {
+          tier: toTitleCase(raw.fameTierName),
+          points: raw.fame,
+          emblemUrl: cdn.recordIcon(
+            raw.fameTierName.toUpperCase().includes("SOLAR")
+              ? 11
+              : raw.fameTierName.toUpperCase().includes("SATURNIAN")
+              ? 10
+              : 8
+          ),
+        }
+      : null;
+
+  const prestige =
+    typeof raw.totalPrestigeLevel === "number" && raw.totalPrestigeLevel > 0
+      ? {
+          count: raw.totalPrestigeLevel,
+          emblemUrl: cdn.prestigeEmblem(Math.min(13, raw.totalPrestigeLevel)),
+        }
+      : null;
 
   const enriched: EnrichedPlayerProfile = {
     tag: `#${sanitizedTag}`,
     name: raw.name,
-    nameColor: raw.nameColor ? `#${raw.nameColor.slice(-6)}` : "#00E5FF",
+    nameColor: raw.nameColor ? `#${raw.nameColor.slice(-6)}` : "#F1F5F9",
     iconId,
     iconUrl: cdn.profileIcon(iconId),
     trophies: raw.trophies,
@@ -284,30 +333,17 @@ export async function fetchEnrichedPlayer(
           badgeUrl: cdn.clubBadge(badgeId),
         }
       : null,
-    ranked: {
-      currentTier: rankedEst.current,
-      currentElo: rankedEst.currentElo,
-      highestTier: rankedEst.highest,
-      highestElo: rankedEst.highestElo,
-      currentEmblemUrl: cdn.rankedEmblem(rankedEst.current),
-      highestEmblemUrl: cdn.rankedEmblem(rankedEst.highest),
-    },
-    fame: {
-      tier: fameTier,
-      emblemUrl: cdn.recordIcon(fameTier.includes("Solar") ? 11 : fameTier.includes("Saturnian") ? 10 : 8),
-    },
-    prestige: {
-      count: prestigeCount,
-      emblemUrl: cdn.prestigeEmblem(prestigeCount),
-    },
+    ranked,
+    fame,
+    prestige,
     battleCard: {
       favoriteBrawlerId: topBrawler?.id ?? 16000000,
       favoriteBrawlerName: topBrawler?.name ?? "Shelly",
       favoriteBrawlerUrl: topBrawler?.portraitUrl ?? cdn.brawlerBorderless(16000000),
       iconSlot1Url: cdn.profileIcon(iconId),
-      iconSlot2Url: cdn.profileIcon(brawlers[1] ? (catalogById.get(brawlers[1].id)?.avatarId ?? 28000016) : 28000016),
+      iconSlot2Url: "",
       pinUrl: topBrawler?.pinUrl ?? cdn.brawlerPin(16000000),
-      title: raw.highestTrophies >= 80000 ? "Born Bad" : "Star Player",
+      title: "",
     },
     totalBrawlersInGame,
     ownedBrawlersCount: brawlers.length,
@@ -341,7 +377,7 @@ export async function fetchActiveEvents(
   ctx: WaitUntilContext
 ): Promise<ActiveEventItem[]> {
   const cache = caches.default;
-  const cacheReq = new Request("https://starriq-edge-cache.local/events/active/v1");
+  const cacheReq = new Request("https://starriq-edge-cache.local/events/active/v2");
   const cached = await cache.match(cacheReq);
   if (cached) {
     return (await cached.json()) as ActiveEventItem[];
@@ -360,13 +396,14 @@ export async function fetchActiveEvents(
   }
 
   let events: ActiveEventItem[] = [];
+  const apiBase = resolveBrawlApiBase(env);
+  const usingCustomProxy = apiBase !== DEFAULT_BRAWL_API_BASE;
   const token = env.BRAWL_STARS_API_TOKEN?.trim();
 
-  if (token) {
+  if (token || usingCustomProxy) {
     try {
-      const apiBase = (env.BRAWL_API_BASE || DEFAULT_BRAWL_API_BASE).replace(/\/+$/, "");
       const res = await fetch(`${apiBase}/events/rotation`, {
-        headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
+        headers: buildSupercellHeaders(env),
       });
       if (res.ok) {
         const rotation = (await res.json()) as SupercellEventRotationItem[];
@@ -465,13 +502,13 @@ export async function fetchPlayerBattleLog(
   ctx: WaitUntilContext
 ): Promise<BattleLogEntry[]> {
   const cache = caches.default;
-  const cacheReq = new Request(`https://starriq-edge-cache.local/battlelog/${sanitizedTag}`);
+  const cacheReq = new Request(`https://starriq-edge-cache.local/v2/battlelog/${sanitizedTag}`);
   const cached = await cache.match(cacheReq);
   if (cached) {
     return (await cached.json()) as BattleLogEntry[];
   }
 
-  const kvKey = `battlelog:${sanitizedTag}`;
+  const kvKey = `battlelog:v2:${sanitizedTag}`;
   const kvCached = await env.STARRIQ_KV.get<BattleLogEntry[]>(kvKey, "json").catch(() => null);
   if (kvCached) return kvCached;
 
@@ -496,6 +533,7 @@ export async function fetchPlayerBattleLog(
   const entries: BattleLogEntry[] = (raw.items ?? []).slice(0, 25).map((item) => {
     const battle = item.battle ?? {};
     const teams = battle.teams ?? [];
+    const players = battle.players ?? [];
     let userBrawlerId = 0;
     let userBrawlerName = "";
     const enemyBrawlers: BattleLogEntry["enemyBrawlers"] = [];
@@ -530,11 +568,33 @@ export async function fetchPlayerBattleLog(
           }
         }
       });
+    } else if (players.length > 0) {
+      for (const p of players) {
+        const entry = {
+          tag: p.tag ?? "",
+          name: p.name ?? "",
+          brawlerId: p.brawler?.id ?? 0,
+          brawlerName: p.brawler?.name ?? "",
+          brawlerPower: p.brawler?.power ?? 11,
+          brawlerTrophies: p.brawler?.trophies ?? 0,
+        };
+        if ((p.tag ?? "").replace(/^#/, "").toUpperCase() === targetClean) {
+          userBrawlerId = entry.brawlerId;
+          userBrawlerName = entry.brawlerName;
+        } else {
+          enemyBrawlers.push(entry);
+        }
+      }
     }
 
     const rawResult = (battle.result ?? "").toLowerCase();
+    const isShowdownWin =
+      battle.rank !== undefined &&
+      ((battle.mode ?? item.event?.mode ?? "").toLowerCase().includes("duo")
+        ? battle.rank <= 2
+        : battle.rank <= 4);
     const result: BattleLogEntry["result"] =
-      rawResult === "victory" || (battle.rank !== undefined && battle.rank <= 4)
+      rawResult === "victory" || isShowdownWin
         ? "victory"
         : rawResult === "draw"
         ? "draw"

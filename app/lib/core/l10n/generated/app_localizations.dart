@@ -113,7 +113,7 @@ abstract class AppLocalizations {
   /// No description provided for @onboardingSubtitle.
   ///
   /// In fa, this message translates to:
-  /// **'تگ اکانت خود را وارد کنید تا آمار زنده، بتل کارت، موتور Rust و مربی Gemini 3.1 Flash-Lite آماده شوند.'**
+  /// **'تگ اکانت خود را وارد کنید تا آمار زنده، تاریخچه واقعی مسابقات، اولویت ارتقا و مربی هوشمند آماده شوند.'**
   String get onboardingSubtitle;
 
   /// No description provided for @playerTagLabel.
@@ -125,13 +125,13 @@ abstract class AppLocalizations {
   /// No description provided for @playerTagPlaceholder.
   ///
   /// In fa, this message translates to:
-  /// **'مثلاً 2PP8Q9L'**
+  /// **'مثلاً QVCY99CCJ'**
   String get playerTagPlaceholder;
 
   /// No description provided for @playerTagInvalid.
   ///
   /// In fa, this message translates to:
-  /// **'تگ معتبر نیست (فقط حروف 0289PYLQGRJCUV مجازند)'**
+  /// **'تگ معتبر نیست (فقط کاراکترهای 0289PYLQGRJCUV مجازند)'**
   String get playerTagInvalid;
 
   /// No description provided for @playerTagHintO.
@@ -143,31 +143,31 @@ abstract class AppLocalizations {
   /// No description provided for @connectAccount.
   ///
   /// In fa, this message translates to:
-  /// **'اتصال به اکانت'**
+  /// **'اتصال زنده به اکانت'**
   String get connectAccount;
 
   /// No description provided for @previewDemoMode.
   ///
   /// In fa, this message translates to:
-  /// **'ورود با اکانت نمایشی (Demo Mode)'**
+  /// **'مشاهده نسخه پیش‌نمایش'**
   String get previewDemoMode;
 
   /// No description provided for @syncStepProfile.
   ///
   /// In fa, this message translates to:
-  /// **'دریافت پروفایل'**
+  /// **'دریافت آمار زنده پروفایل'**
   String get syncStepProfile;
 
   /// No description provided for @syncStepRust.
   ///
   /// In fa, this message translates to:
-  /// **'تحلیل موتور Rust'**
+  /// **'بررسی تاریخچه مسابقات و براولرها'**
   String get syncStepRust;
 
   /// No description provided for @syncStepAi.
   ///
   /// In fa, this message translates to:
-  /// **'آماده‌سازی هوش مصنوعی'**
+  /// **'آماده‌سازی مربی هوشمند'**
   String get syncStepAi;
 
   /// No description provided for @navDashboard.
@@ -203,13 +203,13 @@ abstract class AppLocalizations {
   /// No description provided for @battleCardTitle.
   ///
   /// In fa, this message translates to:
-  /// **'بتل کارت'**
+  /// **'پروفایل بازیکن'**
   String get battleCardTitle;
 
   /// No description provided for @battleCardEditHint.
   ///
   /// In fa, this message translates to:
-  /// **'آپلود اسکرین‌شات برای خواندن با Gemini'**
+  /// **'آمار زنده از سرور رسمی بازی'**
   String get battleCardEditHint;
 
   /// No description provided for @trophyRoad.
@@ -227,7 +227,7 @@ abstract class AppLocalizations {
   /// No description provided for @trophiesToNextReward.
   ///
   /// In fa, this message translates to:
-  /// **'{count} کاپ تا جایزه بعدی'**
+  /// **'{count} کاپ تا هدف بعدی'**
   String trophiesToNextReward(String count);
 
   /// No description provided for @trophiesTo100k.
@@ -251,13 +251,13 @@ abstract class AppLocalizations {
   /// No description provided for @prestigeTitle.
   ///
   /// In fa, this message translates to:
-  /// **'پرستیژ و بردها'**
+  /// **'آمار بردها'**
   String get prestigeTitle;
 
   /// No description provided for @powerIndexLabel.
   ///
   /// In fa, this message translates to:
-  /// **'شاخص قدرت'**
+  /// **'امتیاز اکانت'**
   String get powerIndexLabel;
 
   /// No description provided for @wins3v3.
@@ -281,7 +281,7 @@ abstract class AppLocalizations {
   /// No description provided for @vaultTitle.
   ///
   /// In fa, this message translates to:
-  /// **'گنجینه منابع'**
+  /// **'منابع'**
   String get vaultTitle;
 
   /// No description provided for @gemsLabel.
@@ -317,31 +317,31 @@ abstract class AppLocalizations {
   /// No description provided for @syncVaultTitle.
   ///
   /// In fa, this message translates to:
-  /// **'همگام‌سازی جم و منابع'**
+  /// **'همگام‌سازی'**
   String get syncVaultTitle;
 
   /// No description provided for @syncVaultDesc.
   ///
   /// In fa, this message translates to:
-  /// **'موجودی را دستی وارد کنید یا اسکرین‌شات لابی را با Gemini 3.1 Flash-Lite اسکن کنید.'**
+  /// **'اطلاعات زنده مستقیماً از API رسمی دریافت می‌شوند.'**
   String get syncVaultDesc;
 
   /// No description provided for @scanScreenshot.
   ///
   /// In fa, this message translates to:
-  /// **'اسکن اسکرین‌شات با Gemini'**
+  /// **'اسکن اسکرین‌شات'**
   String get scanScreenshot;
 
   /// No description provided for @saveResources.
   ///
   /// In fa, this message translates to:
-  /// **'ذخیره موجودی'**
+  /// **'ذخیره'**
   String get saveResources;
 
   /// No description provided for @rustAiInsightTitle.
   ///
   /// In fa, this message translates to:
-  /// **'پیشنهاد موتور Rust + هوش مصنوعی'**
+  /// **'اولویت بعدی آپگرید'**
   String get rustAiInsightTitle;
 
   /// No description provided for @easyPushLabel.
@@ -353,13 +353,13 @@ abstract class AppLocalizations {
   /// No description provided for @topUpgradeLabel.
   ///
   /// In fa, this message translates to:
-  /// **'اولویت بعدی پاور ۱۱'**
+  /// **'اولویت مکس کردن'**
   String get topUpgradeLabel;
 
   /// No description provided for @openFullAiAnalysis.
   ///
   /// In fa, this message translates to:
-  /// **'تحلیل کامل با هوش مصنوعی'**
+  /// **'تحلیل کامل با مربی هوشمند'**
   String get openFullAiAnalysis;
 
   /// No description provided for @searchBrawlersHint.
@@ -443,7 +443,7 @@ abstract class AppLocalizations {
   /// No description provided for @rustUpgradeScore.
   ///
   /// In fa, this message translates to:
-  /// **'امتیاز اولویت ارتقای Rust'**
+  /// **'امتیاز اولویت ارتقا'**
   String get rustUpgradeScore;
 
   /// No description provided for @costToPower11.
@@ -461,7 +461,7 @@ abstract class AppLocalizations {
   /// No description provided for @askAiAboutBrawler.
   ///
   /// In fa, this message translates to:
-  /// **'پرسش از StarrIQ درباره این براولر'**
+  /// **'تحلیل این براولر با مربی هوشمند'**
   String get askAiAboutBrawler;
 
   /// No description provided for @activeSeasonBadge.
@@ -473,7 +473,7 @@ abstract class AppLocalizations {
   /// No description provided for @seasonEndsIn.
   ///
   /// In fa, this message translates to:
-  /// **'زمان باقی‌مانده تا پایان سیزن و دریافت خودکار'**
+  /// **'زمان باقی‌مانده تا پایان سیزن'**
   String get seasonEndsIn;
 
   /// No description provided for @seasonRewardsTitle.
@@ -515,49 +515,61 @@ abstract class AppLocalizations {
   /// No description provided for @aiCoachTitle.
   ///
   /// In fa, this message translates to:
-  /// **'StarrIQ AI'**
+  /// **'مربی هوشمند براول استارز'**
   String get aiCoachTitle;
 
   /// No description provided for @aiConnectedStatus.
   ///
   /// In fa, this message translates to:
-  /// **'متصل به {tag} • {trophies} کاپ • {gems} جم'**
-  String aiConnectedStatus(String tag, String trophies, String gems);
+  /// **'{tag} • {trophies} کاپ'**
+  String aiConnectedStatus(String tag, String trophies);
 
   /// No description provided for @aiWelcomeMessage.
   ///
   /// In fa, this message translates to:
-  /// **'سلام! من StarrIQ AI هستم و به تمام آمار زنده اکانتت، تحلیل موتور Rust و وضعیت جم‌ها متصلم. هر سوال استراتژیک داری بپرس یا اسکرین‌شات شاپ/لابی بفرست تا دقیق آنالیزش کنم.'**
+  /// **'سلام! آمار زنده اکانت و تاریخچه بازی‌های اخیرت آماده‌ست. از دکمه‌های سریع پایین استفاده کن یا هر سوالی درباره بتل‌لاگ، مپ‌های الان، بیلد براولرها و اولویت مکس کردن داری بپرس.'**
   String get aiWelcomeMessage;
 
   /// No description provided for @aiPromptAudit.
   ///
   /// In fa, this message translates to:
-  /// **'تحلیل سنگین اکانتم'**
+  /// **'مقایسه دو براولر برتر من'**
   String get aiPromptAudit;
 
   /// No description provided for @aiPromptGems.
   ///
   /// In fa, this message translates to:
-  /// **'با جم‌هام چیکار کنم؟'**
+  /// **'بررسی وضعیت کاپ من'**
   String get aiPromptGems;
 
   /// No description provided for @aiPromptPower11.
   ///
   /// In fa, this message translates to:
-  /// **'کدوم براولر رو لول ۱۱ کنم؟'**
+  /// **'کدوم براولر رو بعدی مکس کنم؟'**
   String get aiPromptPower11;
 
   /// No description provided for @aiPromptSeason.
   ///
   /// In fa, this message translates to:
-  /// **'بهترین پلن برای سیزن بعد'**
+  /// **'بهترین تیم برای مپ‌های الان'**
   String get aiPromptSeason;
+
+  /// No description provided for @aiPromptBattleLog.
+  ///
+  /// In fa, this message translates to:
+  /// **'تحلیل بتل‌لاگ واقعی من'**
+  String get aiPromptBattleLog;
+
+  /// No description provided for @aiPromptPushForecast.
+  ///
+  /// In fa, this message translates to:
+  /// **'بهترین گزینه برای پوش سریع'**
+  String get aiPromptPushForecast;
 
   /// No description provided for @aiInputHint.
   ///
   /// In fa, this message translates to:
-  /// **'سوال خود را از مربی StarrIQ بپرسید...'**
+  /// **'سوال خود را بنویسید...'**
   String get aiInputHint;
 
   /// No description provided for @aiToolExecuting.
@@ -569,19 +581,19 @@ abstract class AppLocalizations {
   /// No description provided for @aiOfflineNotice.
   ///
   /// In fa, this message translates to:
-  /// **'خطا در اتصال به Worker. آدرس Worker و کلید Gemini را بررسی کنید.'**
+  /// **'خطا در ارتباط با سرور. اتصال اینترنت را بررسی کنید.'**
   String get aiOfflineNotice;
 
   /// No description provided for @settingsTitle.
   ///
   /// In fa, this message translates to:
-  /// **'تنظیمات و درباره توسعه‌دهنده'**
+  /// **'تنظیمات و درباره'**
   String get settingsTitle;
 
   /// No description provided for @preferencesGroup.
   ///
   /// In fa, this message translates to:
-  /// **'تنظیمات اپلیکیشن'**
+  /// **'ترجیحات اپلیکیشن'**
   String get preferencesGroup;
 
   /// No description provided for @languageLabel.
@@ -605,13 +617,13 @@ abstract class AppLocalizations {
   /// No description provided for @hapticsAndRefreshLabel.
   ///
   /// In fa, this message translates to:
-  /// **'هپتیک دقیق و قفل ۱۲۰ هرتز'**
+  /// **'لرزش دقیق و نرخ ۱۲۰ هرتز'**
   String get hapticsAndRefreshLabel;
 
   /// No description provided for @hapticsAndRefreshSub.
   ///
   /// In fa, this message translates to:
-  /// **'فعال‌سازی موتور ویبره و حداکثر نرخ نوسازی نمایشگر توسط Kotlin'**
+  /// **'تجربه روان‌تر و حداکثر نرخ نوسازی نمایشگر'**
   String get hapticsAndRefreshSub;
 
   /// No description provided for @playerTagManagerLabel.
@@ -629,13 +641,13 @@ abstract class AppLocalizations {
   /// No description provided for @clearCacheAction.
   ///
   /// In fa, this message translates to:
-  /// **'پاک‌سازی کش تصاویر و API'**
+  /// **'پاک‌سازی حافظه موقت'**
   String get clearCacheAction;
 
   /// No description provided for @cacheClearedToast.
   ///
   /// In fa, this message translates to:
-  /// **'کش با موفقیت پاک شد.'**
+  /// **'حافظه موقت پاک شد.'**
   String get cacheClearedToast;
 
   /// No description provided for @aboutDeveloperTitle.
@@ -647,7 +659,7 @@ abstract class AppLocalizations {
   /// No description provided for @developerName.
   ///
   /// In fa, this message translates to:
-  /// **'حسین حمیدی (Hossein Hamidi)'**
+  /// **'حسین حمیدی'**
   String get developerName;
 
   /// No description provided for @developerRole.
@@ -665,7 +677,7 @@ abstract class AppLocalizations {
   /// No description provided for @techStackTitle.
   ///
   /// In fa, this message translates to:
-  /// **'معماری ۴ زبانه StarrIQ'**
+  /// **'فناوری‌های به‌کاررفته'**
   String get techStackTitle;
 
   /// No description provided for @viewGithubButton.
@@ -713,43 +725,43 @@ abstract class AppLocalizations {
   /// No description provided for @demoDataBadge.
   ///
   /// In fa, this message translates to:
-  /// **'حالت نمایشی'**
+  /// **'پیش‌نمایش'**
   String get demoDataBadge;
 
   /// No description provided for @liveApiBadge.
   ///
   /// In fa, this message translates to:
-  /// **'متصل زنده'**
+  /// **'زنده'**
   String get liveApiBadge;
 
   /// No description provided for @visionAnalyzing.
   ///
   /// In fa, this message translates to:
-  /// **'در حال آنالیز اسکرین‌شات با Gemini 3.1 Flash-Lite...'**
+  /// **'در حال بررسی تصویر...'**
   String get visionAnalyzing;
 
   /// No description provided for @pyIntelTitle.
   ///
   /// In fa, this message translates to:
-  /// **'هوش تحلیلی عمیق Python'**
+  /// **'تحلیل عملکرد اخیر'**
   String get pyIntelTitle;
 
   /// No description provided for @pySourceLive.
   ///
   /// In fa, this message translates to:
-  /// **'Python ML Live'**
+  /// **'داده زنده'**
   String get pySourceLive;
 
   /// No description provided for @pySourceKv.
   ///
   /// In fa, this message translates to:
-  /// **'Python KV Meta'**
+  /// **'آمار واقعی ذخیره'**
   String get pySourceKv;
 
   /// No description provided for @pySourceFallback.
   ///
   /// In fa, this message translates to:
-  /// **'Edge Fallback'**
+  /// **'تحلیل زنده'**
   String get pySourceFallback;
 
   /// No description provided for @pyRecentWr.
@@ -767,103 +779,91 @@ abstract class AppLocalizations {
   /// No description provided for @pyTiltLockedIn.
   ///
   /// In fa, this message translates to:
-  /// **'LOCKED IN'**
+  /// **'آماده'**
   String get pyTiltLockedIn;
 
   /// No description provided for @pyTiltStable.
   ///
   /// In fa, this message translates to:
-  /// **'STABLE'**
+  /// **'متعادل'**
   String get pyTiltStable;
 
   /// No description provided for @pyTiltWarning.
   ///
   /// In fa, this message translates to:
-  /// **'TILT WARNING'**
+  /// **'هشدار افت'**
   String get pyTiltWarning;
 
   /// No description provided for @pyTiltHigh.
   ///
   /// In fa, this message translates to:
-  /// **'HIGH TILT'**
+  /// **'ریسک تیلت'**
   String get pyTiltHigh;
 
   /// No description provided for @pyNemesisAlert.
   ///
   /// In fa, this message translates to:
-  /// **'دشمن اصلی (Nemesis)'**
+  /// **'سخت‌ترین حریف اخیر'**
   String get pyNemesisAlert;
 
   /// No description provided for @pyCounterPick.
   ///
   /// In fa, this message translates to:
-  /// **'کانتر پیشنهادی P11'**
+  /// **'پیشنهاد مقابله P11'**
   String get pyCounterPick;
 
   /// No description provided for @pyPushForecastLabel.
   ///
   /// In fa, this message translates to:
-  /// **'تقریباً {matches} بازی تا {target} کاپ (~{hours} ساعت)'**
+  /// **'{matches} بازی تا {target} کاپ (~{hours} ساعت)'**
   String pyPushForecastLabel(String matches, String target, String hours);
 
   /// No description provided for @pySheetTitle.
   ///
   /// In fa, this message translates to:
-  /// **'گزارش هوش عمیق Python ML'**
+  /// **'گزارش عملکرد واقعی اخیر'**
   String get pySheetTitle;
 
   /// No description provided for @pyModeMasteryTitle.
   ///
   /// In fa, this message translates to:
-  /// **'تسلط بر مودها (با بازه اطمینان ویلسون)'**
+  /// **'عملکرد بر اساس مود'**
   String get pyModeMasteryTitle;
 
   /// No description provided for @pyTopNemesisTitle.
   ///
   /// In fa, this message translates to:
-  /// **'۵ براولر مزاحم اصلی (Nemesis)'**
+  /// **'براولرهایی که بیشترین باخت مقابلشان داشتی'**
   String get pyTopNemesisTitle;
 
   /// No description provided for @pyHighVelocityTitle.
   ///
   /// In fa, this message translates to:
-  /// **'۶ براولر پرسرعت برای پوش کاپ (Monte Carlo)'**
+  /// **'بهترین براولرها برای پوش سریع'**
   String get pyHighVelocityTitle;
 
   /// No description provided for @pyEconomyRoiTitle.
   ///
   /// In fa, this message translates to:
-  /// **'بهینه‌ساز بازدهی منابع (ROI)'**
+  /// **'پیشنهادهای کلیدی'**
   String get pyEconomyRoiTitle;
-
-  /// No description provided for @aiPromptBattleLog.
-  ///
-  /// In fa, this message translates to:
-  /// **'تحلیل بتل‌لاگ و تیلت من'**
-  String get aiPromptBattleLog;
-
-  /// No description provided for @aiPromptPushForecast.
-  ///
-  /// In fa, this message translates to:
-  /// **'چند دست تا کاپ بعدی؟'**
-  String get aiPromptPushForecast;
 
   /// No description provided for @techStackTitle5.
   ///
   /// In fa, this message translates to:
-  /// **'معماری ۵ زبانه StarrIQ'**
+  /// **'زیرساخت اپلیکیشن'**
   String get techStackTitle5;
 
   /// No description provided for @pythonStackTitle.
   ///
   /// In fa, this message translates to:
-  /// **'Python (3.13+)'**
+  /// **'تحلیل پیشرفته'**
   String get pythonStackTitle;
 
   /// No description provided for @pythonStackDesc.
   ///
   /// In fa, this message translates to:
-  /// **'موتور سنگین ML متا، روانشناسی بتل‌لاگ و شبیه‌ساز Monte Carlo'**
+  /// **'بررسی آماری تاریخچه واقعی مسابقات و پیشنهاد ترکیب تیم'**
   String get pythonStackDesc;
 }
 
