@@ -19,7 +19,7 @@ head_sampling_rate = 0.05
 GEMINI_MODEL = "gemini-3.1-flash-lite"
 BRAWL_API_BASE = "https://api.brawlstars.com/v1"
 # Optional override to point at a static-IP proxy or hosted Python `/py/v1/proxy` URL.
-BRAWL_API_BASE_URL = "https://api.brawlstars.com/v1"
+BRAWL_API_BASE_URL = "https://bsproxy.royaleapi.dev/v1"
 # Optional hosted FastAPI Python ML Engine base URL (leave empty for KV + Worker fallback).
 PYTHON_ENGINE_URL = ""
 BRAWLAPI_BASE = "https://api.brawlapi.com/v1"
