@@ -56,9 +56,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   bool get _isValid => StarrIqRepository.isValidTag(_tagController.text);
 
   Future<void> _submit() async {
-    final l10n = AppLocalizations.of(context);
     if (!_isValid) {
-      setState(() => _errorText = l10n.playerTagInvalid);
+      setState(
+        () => _errorText = widget.appState.isRtl
+            ? 'فرمت پلیر آیدی معتبر نیست.'
+            : 'Invalid Player Tag format.',
+      );
       return;
     }
     FocusScope.of(context).unfocus();
@@ -132,7 +135,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                         ),
                         const SizedBox(height: 22),
                         LtrText(
-                          l10n.appName,
+                          l10n.appTitle,
                           textAlign: TextAlign.center,
                           style: ObsidianTypography.displayHero(locale),
                         ),
@@ -205,9 +208,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                                   ],
                                   onSubmitted: (_) => _submit(),
                                   style: ObsidianTypography.mono(
-                                    fontSize: 17,
+                                    fontSize: 16,
                                     fontWeight: FontWeight.w700,
-                                    letterSpacing: 1.2,
+                                    letterSpacing: 1.1,
                                     color: ObsidianColors.textPrimary,
                                   ),
                                   decoration: InputDecoration(
@@ -232,7 +235,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                         if (_replacedO) ...[
                           const SizedBox(height: 8),
                           Text(
-                            l10n.playerTagHintO,
+                            state.isRtl
+                                ? 'حرف O به‌صورت خودکار به عدد 0 تبدیل شد.'
+                                : 'Letter O was automatically converted to digit 0.',
                             style: ObsidianTypography.microBadge(
                               locale,
                               color: ObsidianColors.matteGold,
@@ -275,13 +280,13 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                                 ),
                                 const SizedBox(height: 8),
                                 _SyncStepRow(
-                                  label: l10n.syncStepRust,
+                                  label: l10n.syncStepRoster,
                                   active: state.syncStepIndex == 1,
                                   done: state.syncStepIndex > 1,
                                 ),
                                 const SizedBox(height: 8),
                                 _SyncStepRow(
-                                  label: l10n.syncStepAi,
+                                  label: l10n.syncStepCoach,
                                   active: state.syncStepIndex == 2,
                                   done: state.syncStepIndex > 2,
                                 ),

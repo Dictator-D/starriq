@@ -18,11 +18,16 @@ import {
   runPushForecastWithFallback,
 } from "../services/python_bridge.js";
 
-const VALID_APP_ROUTES = [
+export const VALID_APP_ROUTES = [
   "dashboard",
   "brawlers",
-  "season",
-  "ai_coach",
+  "maps",
+  "trophy_road",
+  "starr_road",
+  "fame",
+  "resources",
+  "news",
+  "profile",
   "settings",
 ] as const;
 
@@ -31,13 +36,13 @@ export const STARRIQ_TOOL_DECLARATIONS = [
     type: "function" as const,
     name: "fetch_live_player_profile",
     description:
-      "Fetch the latest live Brawl Stars player stats from the official API. ONLY call when the user explicitly asks to refresh/check latest live trophies or look up another player tag.",
+      "Fetch the latest live Brawl Stars player stats. ONLY call when the user explicitly asks to refresh latest live trophies or inspect another player tag.",
     parameters: {
       type: "object",
       properties: {
         player_tag: {
           type: "string",
-          description: "Brawl Stars player tag, e.g. #2PP or 2PP",
+          description: "Brawl Stars player tag, e.g. #TAG",
         },
       },
       required: ["player_tag"],
@@ -47,30 +52,14 @@ export const STARRIQ_TOOL_DECLARATIONS = [
     type: "function" as const,
     name: "get_live_map_meta",
     description:
-      "Fetch currently active Brawl Stars maps, timers, and top meta brawlers. Call when the user asks what to play right now or asks about today's active rotation/maps.",
+      "Fetch currently active Brawl Stars maps, timers, and top brawlers. Call when the user asks what to play right now or asks about active map rotation.",
     parameters: {
       type: "object",
       properties: {
         mode_or_map: {
           type: "string",
-          description: "Optional filter by game mode (e.g. Brawl Ball, Gem Grab) or map name.",
+          description: "Optional filter by game mode or map name.",
         },
-      },
-      required: [],
-    },
-  },
-  {
-    type: "function" as const,
-    name: "sync_tracked_resources",
-    description:
-      "Persist updated account resource balances inside the app. ONLY call when the user explicitly asks to save/update their Gems, Coins, Power Points, or Bling, or uploads a lobby screenshot asking to sync them.",
-    parameters: {
-      type: "object",
-      properties: {
-        gems: { type: "number", description: "Updated gem balance (>= 0)" },
-        coins: { type: "number", description: "Updated coin balance (>= 0)" },
-        power_points: { type: "number", description: "Updated power points balance (>= 0)" },
-        bling: { type: "number", description: "Updated bling balance (>= 0)" },
       },
       required: [],
     },
@@ -79,7 +68,7 @@ export const STARRIQ_TOOL_DECLARATIONS = [
     type: "function" as const,
     name: "open_app_section",
     description:
-      "Navigate the user inside the StarrIQ app or open a specific brawler inspector. ONLY call when the user explicitly requests opening/navigating to a screen or brawler.",
+      "Emit a navigation action inside the StarrIQ app. ONLY call when the user explicitly asks to navigate to a screen or open a specific brawler or map.",
     parameters: {
       type: "object",
       properties: {
@@ -90,7 +79,11 @@ export const STARRIQ_TOOL_DECLARATIONS = [
         },
         brawler_id: {
           type: "number",
-          description: "Optional numeric brawler ID (e.g. 16000000 for Shelly) when opening brawlers.",
+          description: "Optional numeric brawler ID when opening a brawler detail sheet.",
+        },
+        map_id: {
+          type: "number",
+          description: "Optional numeric map ID when opening a map detail sheet.",
         },
       },
       required: ["route"],
@@ -112,15 +105,15 @@ export const STARRIQ_TOOL_DECLARATIONS = [
   },
   {
     type: "function" as const,
-    name: "run_python_deep_audit",
+    name: "run_battle_audit",
     description:
-      "Fetch the player's Battle Log and run the Python ML behavioral analyzer (tilt risk score, streak momentum, mode mastery, nemesis brawlers, and roster counter-picks). Call when the user asks for a battle log, tilt, mode weakness, or nemesis analysis.",
+      "Analyze the player's recent Battle Log (tilt risk, streak momentum, mode mastery, nemesis brawlers, and counter-picks from owned Power 11 brawlers).",
     parameters: {
       type: "object",
       properties: {
         player_tag: {
           type: "string",
-          description: "Brawl Stars player tag, e.g. #2PP8Q9L",
+          description: "Brawl Stars player tag",
         },
       },
       required: ["player_tag"],
@@ -130,7 +123,7 @@ export const STARRIQ_TOOL_DECLARATIONS = [
     type: "function" as const,
     name: "simulate_trophy_push",
     description:
-      "Run the Python NumPy Monte Carlo trophy push simulator to estimate matches and hours needed to hit a target trophy milestone plus top velocity brawlers. Call when asked how long or how many games to reach a trophy target.",
+      "Estimate matches and time needed to reach a target trophy milestone plus top high-velocity brawlers.",
     parameters: {
       type: "object",
       properties: {
@@ -152,16 +145,10 @@ const MapMetaSchema = z.object({
   mode_or_map: z.string().max(60).optional(),
 });
 
-const SyncResourcesSchema = z.object({
-  gems: z.number().int().min(0).max(1_000_000).optional(),
-  coins: z.number().int().min(0).max(50_000_000).optional(),
-  power_points: z.number().int().min(0).max(10_000_000).optional(),
-  bling: z.number().int().min(0).max(10_000_000).optional(),
-});
-
 const OpenSectionSchema = z.object({
   route: z.enum(VALID_APP_ROUTES),
   brawler_id: z.number().int().min(16000000).max(17000000).optional(),
+  map_id: z.number().int().min(1).optional(),
 });
 
 const UpgradeSimSchema = z.object({
@@ -169,32 +156,11 @@ const UpgradeSimSchema = z.object({
   pp_budget: z.number().int().min(0).max(250_000),
 });
 
-// Cumulative upgrade cost per level step (Level 1 -> 11)
 const COINS_BY_LEVEL: Record<number, number> = {
-  1: 0,
-  2: 20,
-  3: 55,
-  4: 130,
-  5: 270,
-  6: 560,
-  7: 1040,
-  8: 1840,
-  9: 3090,
-  10: 4965,
-  11: 7765,
+  1: 0, 2: 20, 3: 55, 4: 130, 5: 270, 6: 560, 7: 1040, 8: 1840, 9: 3090, 10: 4965, 11: 7765,
 };
 const PP_BY_LEVEL: Record<number, number> = {
-  1: 0,
-  2: 20,
-  3: 50,
-  4: 100,
-  5: 180,
-  6: 310,
-  7: 520,
-  8: 860,
-  9: 1410,
-  10: 2300,
-  11: 3740,
+  1: 0, 2: 20, 3: 50, 4: 100, 5: 180, 6: 310, 7: 520, 8: 860, 9: 1410, 10: 2300, 11: 3740,
 };
 
 export interface ToolExecutionOutcome {
@@ -237,9 +203,10 @@ export async function executeStarriqTool(
           trophies: profile.trophies,
           highestTrophies: profile.highestTrophies,
           clubName: profile.club?.name ?? null,
+          ownedBrawlers: profile.ownedBrawlersCount,
+          totalBrawlers: profile.totalBrawlersInGame,
           power11Count: profile.power11Count,
           hyperchargeCount: profile.hyperchargeCount,
-          ownedBrawlers: profile.ownedBrawlersCount,
           ranked: profile.ranked?.currentTier ?? null,
           fetchedAt: profile.fetchedAt,
         },
@@ -272,6 +239,7 @@ export async function executeStarriqTool(
       return {
         result: {
           activeEvents: list.map((e) => ({
+            mapId: e.mapId,
             mode: e.modeName,
             map: e.mapName,
             endsAt: e.endTime,
@@ -281,53 +249,40 @@ export async function executeStarriqTool(
         event: {
           tool: toolName,
           status: "completed",
-          labelFa: "بررسی آمار زنده مپ‌ها و متا",
-          labelEn: "Checked live map rotation & meta",
+          labelFa: "بررسی نقشه مپ‌های فعال و چرخش فعلی",
+          labelEn: "Checked active map rotation",
           summary: `${list.length} active maps`,
-        },
-      };
-    }
-
-    if (toolName === "sync_tracked_resources") {
-      const parsed = SyncResourcesSchema.parse(rawArgs ?? {});
-      const payload: Record<string, number | null> = {
-        gems: parsed.gems ?? null,
-        coins: parsed.coins ?? null,
-        powerPoints: parsed.power_points ?? null,
-        bling: parsed.bling ?? null,
-      };
-      return {
-        result: { saved: true, updated: payload },
-        event: {
-          tool: toolName,
-          status: "completed",
-          labelFa: "به‌روزرسانی موجودی منابع اکانت",
-          labelEn: "Synced tracked resource balances",
-          summary: JSON.stringify(payload),
-        },
-        clientAction: {
-          type: "sync_resources",
-          payload,
         },
       };
     }
 
     if (toolName === "open_app_section") {
       const parsed = OpenSectionSchema.parse(rawArgs);
+      const resolvedRoute = parsed.brawler_id
+        ? `brawler_detail:${parsed.brawler_id}`
+        : parsed.map_id
+        ? `map_detail:${parsed.map_id}`
+        : parsed.route;
       return {
-        result: { navigated: true, route: parsed.route, brawlerId: parsed.brawler_id ?? null },
+        result: {
+          navigated: true,
+          route: resolvedRoute,
+          brawlerId: parsed.brawler_id ?? null,
+          mapId: parsed.map_id ?? null,
+        },
         event: {
           tool: toolName,
           status: "completed",
-          labelFa: `باز کردن بخش ${parsed.route}`,
-          labelEn: `Opened ${parsed.route}`,
-          summary: parsed.brawler_id ? `${parsed.route} (#${parsed.brawler_id})` : parsed.route,
+          labelFa: `آماده‌سازی مسیر ${parsed.route}`,
+          labelEn: `Prepared route ${parsed.route}`,
+          summary: resolvedRoute,
         },
         clientAction: {
           type: "navigate",
           payload: {
-            route: parsed.route,
+            route: resolvedRoute,
             brawlerId: parsed.brawler_id ?? null,
+            mapId: parsed.map_id ?? null,
           },
         },
       };
@@ -379,15 +334,27 @@ export async function executeStarriqTool(
           tool: toolName,
           status: "completed",
           labelFa: "شبیه‌سازی بودجه ارتقا به پاور ۱۱",
-          labelEn: "Ran Power 11 upgrade simulation",
+          labelEn: "Simulated Power 11 upgrade budget",
           summary: `${affordable.length} brawlers fit budget`,
         },
       };
     }
 
-    if (toolName === "run_python_deep_audit") {
+    if (toolName === "run_battle_audit" || toolName === "run_python_deep_audit") {
       const parsed = FetchPlayerSchema.parse(rawArgs);
-      const cleanTag = sanitizePlayerTag(parsed.player_tag) ?? sanitizePlayerTag(context.account.tag) ?? "QVCY99CCJ";
+      const cleanTag = sanitizePlayerTag(parsed.player_tag) ?? sanitizePlayerTag(context.account.tag);
+      if (!cleanTag) {
+        return {
+          result: { error: "No valid player tag available for battle audit." },
+          event: {
+            tool: toolName,
+            status: "error",
+            labelFa: "تگ بازیکن برای بررسی بتل‌لاگ موجود نبود",
+            labelEn: "Missing player tag for battle audit",
+            summary: "missing_tag",
+          },
+        };
+      }
       const battleLog = await fetchPlayerBattleLog(cleanTag, context.env, context.ctx).catch(() => []);
       const deep = await runDeepAnalyticsWithFallback(
         {

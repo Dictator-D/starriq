@@ -1,0 +1,490 @@
+import 'dart:async';
+import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
+import '../../core/l10n/generated/app_localizations.dart';
+import '../../core/motion/starr_motion.dart';
+import '../../core/state/app_state.dart';
+import '../../core/theme/obsidian_theme.dart';
+import '../../core/widgets/obsidian_primitives.dart';
+import '../../data/models/starriq_models.dart';
+
+class NewsCommunityScreen extends StatefulWidget {
+  const NewsCommunityScreen({super.key, required this.appState});
+
+  final StarrAppState appState;
+
+  @override
+  State<NewsCommunityScreen> createState() => _NewsCommunityScreenState();
+}
+
+class _NewsCommunityScreenState extends State<NewsCommunityScreen> {
+  String _selectedCat = 'all';
+  Timer? _timer;
+  Duration _remaining = Duration.zero;
+
+  @override
+  void initState() {
+    super.initState();
+    _tick();
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) => _tick());
+  }
+
+  void _tick() {
+    final diff = widget.appState.season.endsAtUtc.difference(DateTime.now().toUtc());
+    if (mounted) {
+      setState(() => _remaining = diff.isNegative ? Duration.zero : diff);
+    }
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  Color _badgeColor(String category) => switch (category) {
+        'official' => ObsidianColors.matteCyan,
+        'balance' => ObsidianColors.matteGold,
+        'early_access' => ObsidianColors.matteGreen,
+        'rumor' => const Color(0xFFF97316),
+        _ => ObsidianColors.textSecondary,
+      };
+
+  void _openArticleSheet(NewsArticleModel article) {
+    final state = widget.appState;
+    final isRtl = state.isRtl;
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) {
+        final locale = Localizations.localeOf(ctx);
+        final l10n = AppLocalizations.of(ctx);
+        final color = _badgeColor(article.category);
+        return Container(
+          constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.78),
+          decoration: const BoxDecoration(
+            color: ObsidianColors.surfaceLevel1,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+            border: Border(top: BorderSide(color: ObsidianColors.borderHighlight)),
+          ),
+          padding: const EdgeInsets.fromLTRB(18, 12, 18, 24),
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(
+                  child: Container(
+                    width: 38,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: ObsidianColors.borderHighlight,
+                      borderRadius: BorderRadius.circular(99),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    StarrNetworkImage(
+                      url: article.imageUrl,
+                      width: 52,
+                      height: 52,
+                      borderRadius: 12,
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: color.withValues(alpha: 0.14),
+                              borderRadius: BorderRadius.circular(7),
+                              border: Border.all(color: color.withValues(alpha: 0.45)),
+                            ),
+                            child: Text(
+                              isRtl ? article.badgeFa : article.badgeEn,
+                              style: ObsidianTypography.microBadge(locale, color: color),
+                            ),
+                          ),
+                          const SizedBox(height: 5),
+                          LtrText(
+                            article.sourceName,
+                            style: ObsidianTypography.microBadge(locale, color: ObsidianColors.textMuted),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                Text(
+                  isRtl ? article.titleFa : article.title,
+                  style: ObsidianTypography.titleLarge(locale).copyWith(fontSize: 18),
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  isRtl ? article.summaryFa : article.summary,
+                  style: ObsidianTypography.bodyMedium(
+                    locale,
+                    color: ObsidianColors.textSecondary,
+                  ).copyWith(height: 1.65),
+                ),
+                const SizedBox(height: 18),
+                PrimaryGradientButton(
+                  label: l10n.newsImpactPrompt,
+                  backgroundColor: ObsidianColors.matteGold,
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    state.openAiCoachWithPrompt(
+                      prompt: isRtl
+                          ? 'این خبر چطور روی اکانت من تاثیر می‌گذارد؟ عنوان: "${article.titleFa}" — خلاصه: ${article.summaryFa}'
+                          : 'How does this update impact my account? Title: "${article.title}" — Summary: ${article.summary}',
+                    );
+                  },
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final locale = Localizations.localeOf(context);
+    final state = widget.appState;
+    final season = state.season;
+
+    final d = _remaining.inDays.toString().padLeft(2, '0');
+    final h = (_remaining.inHours % 24).toString().padLeft(2, '0');
+    final m = (_remaining.inMinutes % 60).toString().padLeft(2, '0');
+    final s = (_remaining.inSeconds % 60).toString().padLeft(2, '0');
+
+    final filters = [
+      ('all', l10n.newsFilterAll),
+      ('official', l10n.newsFilterOfficial),
+      ('balance', l10n.newsFilterBalance),
+      ('early_access', l10n.newsFilterEarlyAccess),
+      ('rumor', l10n.newsFilterRumor),
+    ];
+
+    final visibleNews = _selectedCat == 'all'
+        ? state.news
+        : state.news.where((n) => n.category == _selectedCat).toList();
+
+    return SafeArea(
+      bottom: false,
+      child: RefreshIndicator(
+        color: ObsidianColors.matteGold,
+        backgroundColor: ObsidianColors.surfaceLevel1,
+        onRefresh: () => state.refreshNews(),
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 126),
+          children: [
+            Text(l10n.newsTitle, style: ObsidianTypography.titleLarge(locale)),
+            const SizedBox(height: 12),
+
+            // Active Season compact countdown strip
+            GlassCard(
+              borderRadius: 16,
+              padding: const EdgeInsets.all(13),
+              child: Row(
+                children: [
+                  StarrNetworkImage(
+                    url: season.bannerUrl,
+                    width: 48,
+                    height: 48,
+                    borderRadius: 12,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '${l10n.seasonActiveBadge} • ${season.seasonNumber}',
+                          style: ObsidianTypography.microBadge(locale, color: ObsidianColors.matteGold),
+                        ),
+                        Text(
+                          state.isRtl ? season.themeNameFa : season.themeNameEn,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: ObsidianTypography.titleMedium(locale).copyWith(fontSize: 14.5),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: ObsidianColors.surfaceLevel2,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: ObsidianColors.borderSubtle),
+                    ),
+                    child: LtrText(
+                      '$d:$h:$m:$s',
+                      style: ObsidianTypography.mono(fontSize: 12, color: ObsidianColors.matteGold),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+            const SizedBox(height: 12),
+
+            // Category filter pills (wrapped so zero clipping in RTL/LTR!)
+            Wrap(
+              spacing: 7,
+              runSpacing: 7,
+              children: filters.map((f) {
+                final active = _selectedCat == f.$1;
+                return StarrPressable(
+                  borderRadius: 10,
+                  onTap: () => setState(() => _selectedCat = f.$1),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: active
+                          ? ObsidianColors.matteGold.withValues(alpha: 0.16)
+                          : ObsidianColors.surfaceLevel1,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: active ? ObsidianColors.matteGold : ObsidianColors.borderSubtle,
+                      ),
+                    ),
+                    child: Text(
+                      f.$2,
+                      style: ObsidianTypography.microBadge(
+                        locale,
+                        color: active ? ObsidianColors.matteGold : ObsidianColors.textSecondary,
+                      ),
+                    ),
+                  ),
+                );
+              }).toList(),
+            ),
+
+            const SizedBox(height: 12),
+
+            if (visibleNews.isEmpty && state.isNewsLoading)
+              const StarrShimmer(width: double.infinity, height: 92, borderRadius: 16)
+            else if (visibleNews.isEmpty)
+              GlassCard(
+                padding: const EdgeInsets.all(18),
+                child: Text(
+                  state.isRtl ? 'خبری در این دسته‌بندی یافت نشد.' : 'No articles in this category.',
+                  textAlign: TextAlign.center,
+                  style: ObsidianTypography.bodyMedium(locale, color: ObsidianColors.textMuted),
+                ),
+              )
+            else
+              ...visibleNews.map((item) {
+                final color = _badgeColor(item.category);
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: StarrPressable(
+                    borderRadius: 16,
+                    onTap: () => _openArticleSheet(item),
+                    child: GlassCard(
+                      borderRadius: 16,
+                      padding: const EdgeInsets.all(12),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          StarrNetworkImage(
+                            url: item.imageUrl,
+                            width: 56,
+                            height: 56,
+                            borderRadius: 12,
+                          ),
+                          const SizedBox(width: 11),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                      decoration: BoxDecoration(
+                                        color: color.withValues(alpha: 0.14),
+                                        borderRadius: BorderRadius.circular(6),
+                                      ),
+                                      child: Text(
+                                        state.isRtl ? item.badgeFa : item.badgeEn,
+                                        style: ObsidianTypography.microBadge(locale, color: color)
+                                            .copyWith(fontSize: 9.5),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Flexible(
+                                      child: LtrText(
+                                        item.sourceName,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: ObsidianTypography.microBadge(
+                                          locale,
+                                          color: ObsidianColors.textMuted,
+                                        ).copyWith(fontSize: 9.5),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 5),
+                                Text(
+                                  state.isRtl ? item.titleFa : item.title,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: ObsidianTypography.labelSmall(
+                                    locale,
+                                    color: ObsidianColors.textPrimary,
+                                  ),
+                                ),
+                                const SizedBox(height: 3),
+                                Text(
+                                  state.isRtl ? item.summaryFa : item.summary,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: ObsidianTypography.microBadge(
+                                    locale,
+                                    color: ObsidianColors.textSecondary,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          GestureDetector(
+                            onTap: () => state.openAiCoachWithPrompt(
+                              prompt: state.isRtl
+                                  ? 'تاثیر این خبر روی اکانت من چیه؟ ${item.titleFa}'
+                                  : 'How does this news impact my account? ${item.title}',
+                            ),
+                            child: Container(
+                              padding: const EdgeInsets.all(6),
+                              decoration: BoxDecoration(
+                                color: ObsidianColors.surfaceLevel2,
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(color: ObsidianColors.borderSubtle),
+                              ),
+                              child: SvgPicture.asset(
+                                'assets/icons/starriq_coach.svg',
+                                width: 14,
+                                height: 14,
+                                colorFilter: const ColorFilter.mode(
+                                  ObsidianColors.matteGold,
+                                  BlendMode.srcIn,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                );
+              }),
+
+            const SizedBox(height: 12),
+
+            // Modular "Coming Soon" Community & Club Hub stubs
+            _ComingSoonHubCard(
+              icon: Icons.groups_rounded,
+              title: l10n.clubHubTitle,
+              badge: l10n.comingSoonBadge,
+              desc: l10n.comingSoonDesc,
+            ),
+            const SizedBox(height: 10),
+            _ComingSoonHubCard(
+              icon: Icons.forum_rounded,
+              title: l10n.communityFeedTitle,
+              badge: l10n.comingSoonBadge,
+              desc: l10n.comingSoonDesc,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ComingSoonHubCard extends StatelessWidget {
+  const _ComingSoonHubCard({
+    required this.icon,
+    required this.title,
+    required this.badge,
+    required this.desc,
+  });
+
+  final IconData icon;
+  final String title;
+  final String badge;
+  final String desc;
+
+  @override
+  Widget build(BuildContext context) {
+    final locale = Localizations.localeOf(context);
+    return GlassCard(
+      borderRadius: 16,
+      padding: const EdgeInsets.all(13),
+      child: Row(
+        children: [
+          Container(
+            width: 42,
+            height: 42,
+            decoration: BoxDecoration(
+              color: ObsidianColors.surfaceLevel2,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: ObsidianColors.borderSubtle),
+            ),
+            child: Icon(icon, size: 20, color: ObsidianColors.textMuted),
+          ),
+          const SizedBox(width: 11),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: ObsidianTypography.labelSmall(locale, color: ObsidianColors.textPrimary),
+                      ),
+                    ),
+                    const SizedBox(width: 7),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: ObsidianColors.matteGold.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        badge,
+                        style: ObsidianTypography.microBadge(locale, color: ObsidianColors.matteGold)
+                            .copyWith(fontSize: 9.5),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  desc,
+                  style: ObsidianTypography.microBadge(locale, color: ObsidianColors.textMuted),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

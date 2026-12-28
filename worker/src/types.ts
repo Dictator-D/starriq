@@ -12,7 +12,7 @@ export interface BrawlerCatalogItem {
   rarityName: string;
   rarityColor: string;
   description: string;
-  portraitUrl: string; // borderless
+  portraitUrl: string;
   borderedUrl: string;
   pinUrl: string;
   modelUrl: string;
@@ -165,13 +165,15 @@ export interface SeasonBrawlerShowcase {
   rarityName: string;
   rarityColor: string;
   className: string;
-  status: "new" | "upcoming";
+  status: "new" | "upcoming" | "early_access";
   releaseLabelFa: string;
   releaseLabelEn: string;
   summaryFa: string;
   summaryEn: string;
   portraitUrl: string;
   modelUrl: string;
+  creditCost?: number;
+  boxImageUrl?: string;
 }
 
 export interface SeasonPayload {
@@ -191,12 +193,43 @@ export interface SeasonPayload {
   source: "kv_override" | "default_season_57";
 }
 
+export type NewsCategory = "official" | "balance" | "early_access" | "rumor";
+
+export interface NewsArticleItem {
+  id: string;
+  title: string;
+  titleFa: string;
+  summary: string;
+  summaryFa: string;
+  category: NewsCategory;
+  badgeFa: string;
+  badgeEn: string;
+  sourceName: string;
+  url: string;
+  imageUrl: string;
+  publishedAt: string;
+}
+
+export interface NewsResponse {
+  count: number;
+  updatedAt: string;
+  items: NewsArticleItem[];
+  source: "live_aggregated" | "kv_cache" | "curated_fallback";
+}
+
 export interface TrackedResources {
   gems: number;
   coins: number;
   powerPoints: number;
   bling: number;
   updatedAt?: string;
+}
+
+export interface PersonalMemoryContext {
+  pushGoal?: string;
+  preferredModes?: string[];
+  favoriteBrawlers?: string[];
+  notes?: string;
 }
 
 export interface PowerIndexSnapshot {
@@ -244,12 +277,15 @@ export interface AccountContextSnapshot {
   rankedElo?: number | null;
   rankedHighest?: string | null;
   fameTier?: string | null;
+  famePoints?: number | null;
   prestigeCount?: number | null;
   ownedBrawlers: number;
   totalBrawlers: number;
   power11Count: number;
   hyperchargeCount: number;
   resources?: TrackedResources | null;
+  personalMemory?: PersonalMemoryContext | null;
+  trophyRoadNext?: { target: number; remaining: number; rewardLabel: string } | null;
   powerIndex?: PowerIndexSnapshot;
   topUpgradeCandidates?: UpgradeCandidateSnapshot[];
   easyPushBrawlers?: Array<{ id: number; name: string; power: number; trophies: number; gainPotential: number }>;
@@ -275,6 +311,8 @@ export interface AccountContextSnapshot {
     power: number;
     trophies: number;
     hc: boolean;
+    highest?: number;
+    streak?: number;
   }>;
 }
 
@@ -309,6 +347,7 @@ export interface BrawlerInlineRef {
   id: number;
   name: string;
   power: number;
+  trophies?: number;
   portraitUrl: string;
 }
 
@@ -376,16 +415,30 @@ export interface BattleStatsWidgetPayload {
   nemesisPortraitUrl?: string | null;
 }
 
+export interface RoadmapStepPayload {
+  title: string;
+  target: string;
+  detail: string;
+}
+
+export interface RoadmapWidgetPayload {
+  type: "roadmap_card";
+  headline: string;
+  steps: RoadmapStepPayload[];
+}
+
 export type ChatWidgetPayload =
   | BrawlerCardWidgetPayload
   | BrawlerCompareWidgetPayload
   | MapDraftWidgetPayload
-  | BattleStatsWidgetPayload;
+  | BattleStatsWidgetPayload
+  | RoadmapWidgetPayload;
 
 export interface AiChatResponse {
   reply: string;
+  thinkingSteps: string[];
   widgets: ChatWidgetPayload[];
-  model: string;
+  engine: string;
   mode: "qa_analysis" | "agentic_tools";
   toolEvents: ToolEventRecord[];
   clientActions: ClientAction[];
@@ -410,7 +463,7 @@ export interface VisionSyncResult {
   battleCardTitle: string | null;
   confidence: number;
   notes: string;
-  model: string;
+  engine: string;
 }
 
 export interface BattlePlayerEntry {

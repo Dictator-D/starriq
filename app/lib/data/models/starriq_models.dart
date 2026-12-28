@@ -1,4 +1,4 @@
-// Immutable domain models mirroring the Cloudflare Worker API and Rust engine outputs.
+// Immutable domain models for the StarrIQ tactical ecosystem.
 
 class EquipmentItem {
   const EquipmentItem({
@@ -51,6 +51,8 @@ class BrawlerModel {
     required this.gadgets,
     required this.gears,
     required this.metaWinRate,
+    this.prestigeLevel = 0,
+    this.currentWinStreak = 0,
   });
 
   final int id;
@@ -70,6 +72,8 @@ class BrawlerModel {
   final List<EquipmentItem> gadgets;
   final List<EquipmentItem> gears;
   final double metaWinRate;
+  final int prestigeLevel;
+  final int currentWinStreak;
 
   int get ownedStarPowersCount => starPowers.where((s) => s.owned).length;
   int get ownedGadgetsCount => gadgets.where((g) => g.owned).length;
@@ -101,6 +105,8 @@ class BrawlerModel {
             .map((e) => EquipmentItem.fromJson(Map<String, dynamic>.from(e as Map)))
             .toList(),
         metaWinRate: (json['metaWinRate'] as num?)?.toDouble() ?? 50.5,
+        prestigeLevel: (json['prestigeLevel'] as num?)?.toInt() ?? 0,
+        currentWinStreak: (json['currentWinStreak'] as num?)?.toInt() ?? 0,
       );
 
   Map<String, dynamic> toJson() => {
@@ -121,6 +127,8 @@ class BrawlerModel {
         'gadgets': gadgets.map((e) => e.toJson()).toList(),
         'gears': gears.map((e) => e.toJson()).toList(),
         'metaWinRate': metaWinRate,
+        'prestigeLevel': prestigeLevel,
+        'currentWinStreak': currentWinStreak,
       };
 }
 
@@ -272,6 +280,7 @@ class PlayerProfileModel {
     required this.rankedCurrentEmblemUrl,
     required this.rankedHighestEmblemUrl,
     required this.fameTier,
+    this.famePoints = 0,
     required this.fameEmblemUrl,
     required this.prestigeCount,
     required this.prestigeEmblemUrl,
@@ -303,6 +312,7 @@ class PlayerProfileModel {
   final String rankedCurrentEmblemUrl;
   final String rankedHighestEmblemUrl;
   final String fameTier;
+  final int famePoints;
   final String fameEmblemUrl;
   final int prestigeCount;
   final String prestigeEmblemUrl;
@@ -318,6 +328,7 @@ class PlayerProfileModel {
   PlayerProfileModel copyWith({
     String? rankedCurrentTier,
     String? fameTier,
+    int? famePoints,
     int? prestigeCount,
     BattleCardModel? battleCard,
   }) =>
@@ -339,6 +350,7 @@ class PlayerProfileModel {
         rankedCurrentEmblemUrl: rankedCurrentEmblemUrl,
         rankedHighestEmblemUrl: rankedHighestEmblemUrl,
         fameTier: fameTier ?? this.fameTier,
+        famePoints: famePoints ?? this.famePoints,
         fameEmblemUrl: fameEmblemUrl,
         prestigeCount: prestigeCount ?? this.prestigeCount,
         prestigeEmblemUrl: prestigeEmblemUrl,
@@ -384,6 +396,7 @@ class PlayerProfileModel {
       rankedCurrentEmblemUrl: (ranked['currentEmblemUrl'] as String?) ?? '',
       rankedHighestEmblemUrl: (ranked['highestEmblemUrl'] as String?) ?? '',
       fameTier: (fame['tier'] as String?) ?? '',
+      famePoints: (fame['points'] as num?)?.toInt() ?? 0,
       fameEmblemUrl: (fame['emblemUrl'] as String?) ?? '',
       prestigeCount: (prestige['count'] as num?)?.toInt() ?? 0,
       prestigeEmblemUrl: (prestige['emblemUrl'] as String?) ?? '',
@@ -421,7 +434,7 @@ class PlayerProfileModel {
             'highestEmblemUrl': rankedHighestEmblemUrl,
           },
         if (fameTier.isNotEmpty)
-          'fame': {'tier': fameTier, 'emblemUrl': fameEmblemUrl},
+          'fame': {'tier': fameTier, 'points': famePoints, 'emblemUrl': fameEmblemUrl},
         if (prestigeCount > 0)
           'prestige': {'count': prestigeCount, 'emblemUrl': prestigeEmblemUrl},
         'battleCard': battleCard.toJson(),
@@ -477,6 +490,8 @@ class SeasonShowcaseBrawler {
     required this.summaryEn,
     required this.portraitUrl,
     required this.modelUrl,
+    this.creditCost,
+    this.boxImageUrl,
   });
 
   final int id;
@@ -491,6 +506,8 @@ class SeasonShowcaseBrawler {
   final String summaryEn;
   final String portraitUrl;
   final String modelUrl;
+  final int? creditCost;
+  final String? boxImageUrl;
 
   factory SeasonShowcaseBrawler.fromJson(Map<String, dynamic> json) =>
       SeasonShowcaseBrawler(
@@ -506,6 +523,8 @@ class SeasonShowcaseBrawler {
         summaryEn: (json['summaryEn'] as String?) ?? '',
         portraitUrl: (json['portraitUrl'] as String?) ?? '',
         modelUrl: (json['modelUrl'] as String?) ?? '',
+        creditCost: (json['creditCost'] as num?)?.toInt(),
+        boxImageUrl: json['boxImageUrl'] as String?,
       );
 }
 
@@ -619,11 +638,13 @@ class BrawlerInlineRefModel {
     required this.name,
     required this.power,
     required this.portraitUrl,
+    this.trophies = 0,
   });
 
   final int id;
   final String name;
   final int power;
+  final int trophies;
   final String portraitUrl;
 
   factory BrawlerInlineRefModel.fromJson(Map<String, dynamic> json) =>
@@ -631,8 +652,17 @@ class BrawlerInlineRefModel {
         id: (json['id'] as num?)?.toInt() ?? 0,
         name: (json['name'] as String?) ?? '',
         power: (json['power'] as num?)?.toInt() ?? 11,
+        trophies: (json['trophies'] as num?)?.toInt() ?? 0,
         portraitUrl: (json['portraitUrl'] as String?) ?? '',
       );
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'name': name,
+        'power': power,
+        'trophies': trophies,
+        'portraitUrl': portraitUrl,
+      };
 }
 
 class ToolEventModel {
@@ -657,6 +687,14 @@ class ToolEventModel {
         labelEn: (json['labelEn'] as String?) ?? '',
         summary: (json['summary'] as String?) ?? '',
       );
+
+  Map<String, dynamic> toJson() => {
+        'tool': tool,
+        'status': status,
+        'labelFa': labelFa,
+        'labelEn': labelEn,
+        'summary': summary,
+      };
 }
 
 class BattlePlayerModel {
@@ -717,7 +755,7 @@ class BattleLogEntryModel {
   final String mode;
   final String mapName;
   final String battleType;
-  final String result; // 'victory' | 'defeat' | 'draw'
+  final String result;
   final int? rank;
   final int trophyChange;
   final int durationSeconds;
@@ -765,9 +803,11 @@ class BattleLogEntryModel {
       };
 }
 
-/// Interactive Generative UI widget payload emitted inside StarrIQ AI chat bubbles.
+/// Interactive Generative UI widget payload emitted inside StarrIQ chat bubbles.
 sealed class ChatWidgetModel {
   const ChatWidgetModel();
+
+  Map<String, dynamic> toJson();
 
   static ChatWidgetModel? tryParse(Map<String, dynamic> json) {
     final type = json['type'] as String?;
@@ -840,6 +880,21 @@ sealed class ChatWidgetModel {
             nemesisName: json['nemesisName'] as String?,
             nemesisPortraitUrl: json['nemesisPortraitUrl'] as String?,
           );
+        case 'roadmap_card':
+          final steps = ((json['steps'] as List?) ?? const [])
+              .map((e) {
+                final s = Map<String, dynamic>.from(e as Map);
+                return RoadmapStepItem(
+                  title: (s['title'] as String?) ?? '',
+                  target: (s['target'] as String?) ?? '',
+                  detail: (s['detail'] as String?) ?? '',
+                );
+              })
+              .toList();
+          return RoadmapChatWidget(
+            headline: (json['headline'] as String?) ?? '',
+            steps: steps,
+          );
         default:
           return null;
       }
@@ -847,6 +902,41 @@ sealed class ChatWidgetModel {
       return null;
     }
   }
+}
+
+class RoadmapStepItem {
+  const RoadmapStepItem({
+    required this.title,
+    required this.target,
+    required this.detail,
+  });
+
+  final String title;
+  final String target;
+  final String detail;
+
+  Map<String, dynamic> toJson() => {
+        'title': title,
+        'target': target,
+        'detail': detail,
+      };
+}
+
+class RoadmapChatWidget extends ChatWidgetModel {
+  const RoadmapChatWidget({
+    required this.headline,
+    required this.steps,
+  });
+
+  final String headline;
+  final List<RoadmapStepItem> steps;
+
+  @override
+  Map<String, dynamic> toJson() => {
+        'type': 'roadmap_card',
+        'headline': headline,
+        'steps': steps.map((s) => s.toJson()).toList(),
+      };
 }
 
 class BrawlerCardChatWidget extends ChatWidgetModel {
@@ -875,6 +965,24 @@ class BrawlerCardChatWidget extends ChatWidgetModel {
   final String gadget;
   final List<String> gears;
   final String reason;
+
+  @override
+  Map<String, dynamic> toJson() => {
+        'type': 'brawler_card',
+        'brawlerId': brawlerId,
+        'name': name,
+        'portraitUrl': portraitUrl,
+        'power': power,
+        'trophies': trophies,
+        'highestTrophies': highestTrophies,
+        'priorityBadge': priorityBadge,
+        'recommendedBuild': {
+          'starPower': starPower,
+          'gadget': gadget,
+          'gears': gears,
+        },
+        'reason': reason,
+      };
 }
 
 class BrawlerCompareChatWidget extends ChatWidgetModel {
@@ -905,6 +1013,27 @@ class BrawlerCompareChatWidget extends ChatWidgetModel {
   final String rightTier;
   final String winnerName;
   final String recommendation;
+
+  @override
+  Map<String, dynamic> toJson() => {
+        'type': 'brawler_compare',
+        'left': {
+          'name': leftName,
+          'portraitUrl': leftPortraitUrl,
+          'power': leftPower,
+          'trophies': leftTrophies,
+          'metaTier': leftTier,
+        },
+        'right': {
+          'name': rightName,
+          'portraitUrl': rightPortraitUrl,
+          'power': rightPower,
+          'trophies': rightTrophies,
+          'metaTier': rightTier,
+        },
+        'winnerName': winnerName,
+        'recommendation': recommendation,
+      };
 }
 
 class MapDraftMember {
@@ -921,6 +1050,14 @@ class MapDraftMember {
   final String portraitUrl;
   final bool ownedP11;
   final int userPower;
+
+  Map<String, dynamic> toJson() => {
+        'brawlerId': brawlerId,
+        'name': name,
+        'portraitUrl': portraitUrl,
+        'ownedP11': ownedP11,
+        'userPower': userPower,
+      };
 }
 
 class MapDraftChatWidget extends ChatWidgetModel {
@@ -939,6 +1076,17 @@ class MapDraftChatWidget extends ChatWidgetModel {
   final String modeIconUrl;
   final List<MapDraftMember> team;
   final String tacticalCallout;
+
+  @override
+  Map<String, dynamic> toJson() => {
+        'type': 'map_draft_card',
+        'mapName': mapName,
+        'mapImageUrl': mapImageUrl,
+        'modeName': modeName,
+        'modeIconUrl': modeIconUrl,
+        'recommendedTeam': team.map((m) => m.toJson()).toList(),
+        'tacticalCallout': tacticalCallout,
+      };
 }
 
 class BattleStatsChatWidget extends ChatWidgetModel {
@@ -961,6 +1109,19 @@ class BattleStatsChatWidget extends ChatWidgetModel {
   final int netTrophyDelta;
   final String? nemesisName;
   final String? nemesisPortraitUrl;
+
+  @override
+  Map<String, dynamic> toJson() => {
+        'type': 'battle_stats_card',
+        'matchesAnalyzed': matchesAnalyzed,
+        'recentResults': recentResults,
+        'winRate': winRate,
+        'currentStreak': currentStreak,
+        'tiltStatus': tiltStatus,
+        'netTrophyDelta': netTrophyDelta,
+        if (nemesisName != null) 'nemesisName': nemesisName,
+        if (nemesisPortraitUrl != null) 'nemesisPortraitUrl': nemesisPortraitUrl,
+      };
 }
 
 class ChatMessageModel {
@@ -970,6 +1131,7 @@ class ChatMessageModel {
     required this.text,
     required this.createdAt,
     this.imageBase64,
+    this.thinkingSteps = const [],
     this.toolEvents = const [],
     this.brawlerRefs = const [],
     this.widgets = const [],
@@ -977,14 +1139,172 @@ class ChatMessageModel {
   });
 
   final String id;
-  final String role; // 'user' | 'assistant'
+  final String role;
   final String text;
   final DateTime createdAt;
   final String? imageBase64;
+  final List<String> thinkingSteps;
   final List<ToolEventModel> toolEvents;
   final List<BrawlerInlineRefModel> brawlerRefs;
   final List<ChatWidgetModel> widgets;
   final bool isError;
+
+  factory ChatMessageModel.fromJson(Map<String, dynamic> json) =>
+      ChatMessageModel(
+        id: (json['id'] as String?) ?? '',
+        role: (json['role'] as String?) ?? 'assistant',
+        text: (json['text'] as String?) ?? '',
+        createdAt: DateTime.tryParse((json['createdAt'] as String?) ?? '') ??
+            DateTime.now(),
+        thinkingSteps: ((json['thinkingSteps'] as List?) ?? const [])
+            .map((e) => e.toString())
+            .toList(),
+        toolEvents: ((json['toolEvents'] as List?) ?? const [])
+            .map((e) => ToolEventModel.fromJson(Map<String, dynamic>.from(e as Map)))
+            .toList(),
+        brawlerRefs: ((json['brawlerRefs'] as List?) ?? const [])
+            .map((e) =>
+                BrawlerInlineRefModel.fromJson(Map<String, dynamic>.from(e as Map)))
+            .toList(),
+        widgets: ((json['widgets'] as List?) ?? const [])
+            .map((e) =>
+                e is Map ? ChatWidgetModel.tryParse(Map<String, dynamic>.from(e)) : null)
+            .whereType<ChatWidgetModel>()
+            .toList(),
+        isError: (json['isError'] as bool?) ?? false,
+      );
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'role': role,
+        'text': text,
+        'createdAt': createdAt.toIso8601String(),
+        'thinkingSteps': thinkingSteps,
+        'toolEvents': toolEvents.map((e) => e.toJson()).toList(),
+        'brawlerRefs': brawlerRefs.map((e) => e.toJson()).toList(),
+        'widgets': widgets.map((e) => e.toJson()).toList(),
+        'isError': isError,
+      };
+}
+
+class ChatThreadModel {
+  const ChatThreadModel({
+    required this.id,
+    required this.title,
+    required this.updatedAt,
+    required this.messages,
+  });
+
+  final String id;
+  final String title;
+  final DateTime updatedAt;
+  final List<ChatMessageModel> messages;
+
+  factory ChatThreadModel.fromJson(Map<String, dynamic> json) =>
+      ChatThreadModel(
+        id: (json['id'] as String?) ?? '',
+        title: (json['title'] as String?) ?? 'Chat',
+        updatedAt: DateTime.tryParse((json['updatedAt'] as String?) ?? '') ??
+            DateTime.now(),
+        messages: ((json['messages'] as List?) ?? const [])
+            .map((e) =>
+                ChatMessageModel.fromJson(Map<String, dynamic>.from(e as Map)))
+            .toList(),
+      );
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'title': title,
+        'updatedAt': updatedAt.toIso8601String(),
+        'messages': messages.map((m) => m.toJson()).toList(),
+      };
+}
+
+class PersonalMemoryModel {
+  const PersonalMemoryModel({
+    this.pushGoal = '',
+    this.preferredModes = const [],
+    this.favoriteBrawlers = const [],
+    this.notes = '',
+  });
+
+  final String pushGoal;
+  final List<String> preferredModes;
+  final List<String> favoriteBrawlers;
+  final String notes;
+
+  static const PersonalMemoryModel empty = PersonalMemoryModel();
+
+  bool get hasContent =>
+      pushGoal.trim().isNotEmpty ||
+      preferredModes.isNotEmpty ||
+      favoriteBrawlers.isNotEmpty ||
+      notes.trim().isNotEmpty;
+
+  factory PersonalMemoryModel.fromJson(Map<String, dynamic> json) =>
+      PersonalMemoryModel(
+        pushGoal: (json['pushGoal'] as String?) ?? '',
+        preferredModes: ((json['preferredModes'] as List?) ?? const [])
+            .map((e) => e.toString())
+            .toList(),
+        favoriteBrawlers: ((json['favoriteBrawlers'] as List?) ?? const [])
+            .map((e) => e.toString())
+            .toList(),
+        notes: (json['notes'] as String?) ?? '',
+      );
+
+  Map<String, dynamic> toJson() => {
+        'pushGoal': pushGoal,
+        'preferredModes': preferredModes,
+        'favoriteBrawlers': favoriteBrawlers,
+        'notes': notes,
+      };
+}
+
+class NewsArticleModel {
+  const NewsArticleModel({
+    required this.id,
+    required this.title,
+    required this.titleFa,
+    required this.summary,
+    required this.summaryFa,
+    required this.category,
+    required this.badgeFa,
+    required this.badgeEn,
+    required this.sourceName,
+    required this.url,
+    required this.imageUrl,
+    required this.publishedAt,
+  });
+
+  final String id;
+  final String title;
+  final String titleFa;
+  final String summary;
+  final String summaryFa;
+  final String category; // official | balance | early_access | rumor
+  final String badgeFa;
+  final String badgeEn;
+  final String sourceName;
+  final String url;
+  final String imageUrl;
+  final String publishedAt;
+
+  factory NewsArticleModel.fromJson(Map<String, dynamic> json) =>
+      NewsArticleModel(
+        id: (json['id'] as String?) ?? '',
+        title: (json['title'] as String?) ?? '',
+        titleFa: (json['titleFa'] as String?) ?? '',
+        summary: (json['summary'] as String?) ?? '',
+        summaryFa: (json['summaryFa'] as String?) ?? '',
+        category: (json['category'] as String?) ?? 'official',
+        badgeFa: (json['badgeFa'] as String?) ?? 'رسمی',
+        badgeEn: (json['badgeEn'] as String?) ?? 'Official',
+        sourceName: (json['sourceName'] as String?) ?? 'StarrIQ Dispatch',
+        url: (json['url'] as String?) ?? '',
+        imageUrl: (json['imageUrl'] as String?) ?? '',
+        publishedAt: (json['publishedAt'] as String?) ?? '',
+      );
 }
 
 class VisionSyncModel {
@@ -1282,7 +1602,7 @@ class DeepIntelligenceModel {
     required this.pushForecast,
   });
 
-  final String engineSource; // 'python_live' | 'python_kv_pipeline' | 'worker_fallback'
+  final String engineSource; // 'tactical_core' | 'edge_fallback'
   final String playerTag;
   final BattlePsychologyModel battlePsychology;
   final List<ModeMasteryModel> modeMastery;

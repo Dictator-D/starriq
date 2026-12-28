@@ -4,18 +4,20 @@ import '../../core/theme/obsidian_theme.dart';
 import '../../core/widgets/obsidian_primitives.dart';
 import '../../data/models/starriq_models.dart';
 
-/// Renders one of the 4 native Generative UI interactive cards inside AI chat bubbles.
+/// Renders native Generative UI interactive cards inside StarrIQ chat bubbles.
 class GenerativeChatWidgetCard extends StatelessWidget {
   const GenerativeChatWidgetCard({
     super.key,
     required this.widgetModel,
     required this.isFa,
     this.onOpenBrawler,
+    this.onOpenMap,
   });
 
   final ChatWidgetModel widgetModel;
   final bool isFa;
   final ValueChanged<int>? onOpenBrawler;
+  final ValueChanged<String>? onOpenMap;
 
   @override
   Widget build(BuildContext context) {
@@ -29,9 +31,125 @@ class GenerativeChatWidgetCard extends StatelessWidget {
               : null,
         ),
       BrawlerCompareChatWidget() => _BrawlerCompareView(data: model, isFa: isFa),
-      MapDraftChatWidget() => _MapDraftView(data: model, isFa: isFa),
+      MapDraftChatWidget() => GestureDetector(
+          onTap: onOpenMap != null ? () => onOpenMap!(model.mapName) : null,
+          child: _MapDraftView(data: model, isFa: isFa),
+        ),
       BattleStatsChatWidget() => _BattleStatsView(data: model, isFa: isFa),
+      RoadmapChatWidget() => _RoadmapCardView(data: model, isFa: isFa),
     };
+  }
+}
+
+class _RoadmapCardView extends StatelessWidget {
+  const _RoadmapCardView({required this.data, required this.isFa});
+
+  final RoadmapChatWidget data;
+  final bool isFa;
+
+  @override
+  Widget build(BuildContext context) {
+    final locale = Localizations.localeOf(context);
+    return Container(
+      margin: const EdgeInsets.only(top: 10),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: ObsidianColors.surfaceLevel2,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: ObsidianColors.matteGold.withValues(alpha: 0.35)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.route_rounded, size: 16, color: ObsidianColors.matteGold),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  data.headline,
+                  style: ObsidianTypography.labelSmall(locale, color: ObsidianColors.matteGold),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          ...data.steps.asMap().entries.map((entry) {
+            final idx = entry.key;
+            final step = entry.value;
+            return Container(
+              margin: EdgeInsets.only(top: idx == 0 ? 0 : 6),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              decoration: BoxDecoration(
+                color: ObsidianColors.canvasPrimary,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: ObsidianColors.borderSubtle),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    width: 22,
+                    height: 22,
+                    decoration: BoxDecoration(
+                      color: ObsidianColors.matteGold.withValues(alpha: 0.16),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    alignment: Alignment.center,
+                    child: LtrText(
+                      '${idx + 1}',
+                      style: ObsidianTypography.mono(
+                        fontSize: 11,
+                        color: ObsidianColors.matteGold,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                step.title,
+                                style: ObsidianTypography.microBadge(
+                                  locale,
+                                  color: ObsidianColors.textPrimary,
+                                ).copyWith(fontSize: 12),
+                              ),
+                            ),
+                            if (step.target.isNotEmpty)
+                              LtrText(
+                                step.target,
+                                style: ObsidianTypography.mono(
+                                  fontSize: 10,
+                                  color: ObsidianColors.matteCyan,
+                                ),
+                              ),
+                          ],
+                        ),
+                        if (step.detail.isNotEmpty) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            step.detail,
+                            style: ObsidianTypography.microBadge(
+                              locale,
+                              color: ObsidianColors.textSecondary,
+                            ).copyWith(fontSize: 11, height: 1.4),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            );
+          }),
+        ],
+      ),
+    );
   }
 }
 

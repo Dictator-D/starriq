@@ -10,12 +10,12 @@ import {
   sanitizePlayerTag,
 } from "./services/brawlstars.js";
 import { getCurrentSeason } from "./services/season_data.js";
+import { getLiveNewsFeed } from "./services/news_service.js";
 import { runGeminiCoachChat, runVisionSync } from "./services/gemini_agent.js";
 import { runDeepAnalyticsWithFallback } from "./services/python_bridge.js";
 
 const app = new Hono<{ Bindings: WorkerBindings }>();
 
-// Strict CORS configuration driven by wrangler.toml ALLOWED_ORIGINS
 app.use("*", async (c, next) => {
   const allowed = (c.env.ALLOWED_ORIGINS || "*").trim();
   const middleware = cors({
@@ -27,7 +27,6 @@ app.use("*", async (c, next) => {
   return middleware(c, next);
 });
 
-// Structured JSON request logging and baseline security headers
 app.use("*", async (c, next) => {
   const started = Date.now();
   await next();
@@ -44,7 +43,6 @@ app.use("*", async (c, next) => {
   );
 });
 
-// Lightweight edge rate limiting using Cloudflare Cache API per client IP (no mutable global state)
 async function checkRateLimit(
   request: Request,
   limitPerMin: number,
@@ -86,6 +84,7 @@ const AiChatBodySchema = z.object({
     rankedElo: z.number().int().min(0).nullable().optional(),
     rankedHighest: z.string().nullable().optional(),
     fameTier: z.string().nullable().optional(),
+    famePoints: z.number().int().min(0).nullable().optional(),
     prestigeCount: z.number().int().min(0).nullable().optional(),
     ownedBrawlers: z.number().int().min(0),
     totalBrawlers: z.number().int().min(1),
@@ -98,6 +97,23 @@ const AiChatBodySchema = z.object({
         powerPoints: z.number().int().min(0),
         bling: z.number().int().min(0),
         updatedAt: z.string().optional(),
+      })
+      .nullable()
+      .optional(),
+    personalMemory: z
+      .object({
+        pushGoal: z.string().max(240).optional(),
+        preferredModes: z.array(z.string().max(60)).max(10).optional(),
+        favoriteBrawlers: z.array(z.string().max(60)).max(12).optional(),
+        notes: z.string().max(600).optional(),
+      })
+      .nullable()
+      .optional(),
+    trophyRoadNext: z
+      .object({
+        target: z.number().int().min(0),
+        remaining: z.number().int().min(0),
+        rewardLabel: z.string().max(120),
       })
       .nullable()
       .optional(),
@@ -175,8 +191,11 @@ const AiChatBodySchema = z.object({
           power: z.number(),
           trophies: z.number(),
           hc: z.boolean(),
+          highest: z.number().optional(),
+          streak: z.number().optional(),
         })
       )
+      .max(150)
       .optional(),
   }),
   history: z
@@ -186,7 +205,7 @@ const AiChatBodySchema = z.object({
         content: z.string().max(4000),
       })
     )
-    .max(12)
+    .max(16)
     .optional(),
   imageBase64: z.string().max(6_500_000).optional(),
   imageMimeType: z.enum(["image/jpeg", "image/png", "image/webp"]).optional(),
@@ -200,10 +219,9 @@ const VisionSyncBodySchema = z.object({
 
 app.get("/", (c) =>
   c.json({
-    service: "StarrIQ Edge API Gateway",
-    version: "1.1.0",
-    author: "Hossein Hamidi",
-    model: c.env.GEMINI_MODEL || "gemini-3.1-flash-lite",
+    service: "StarrIQ Tactical Gateway",
+    version: "1.2.0",
+    engine: "StarrIQ Tactical Core",
     endpoints: [
       "/api/v1/health",
       "/api/v1/player/:tag",
@@ -211,6 +229,7 @@ app.get("/", (c) =>
       "/api/v1/brawlers",
       "/api/v1/events/active",
       "/api/v1/season/current",
+      "/api/v1/news",
       "/api/v1/analytics/deep",
       "/api/v1/ai/chat",
       "/api/v1/ai/vision-sync",
@@ -221,18 +240,27 @@ app.get("/", (c) =>
 app.get("/api/v1/health", (c) =>
   c.json({
     status: "ok",
+    version: "1.2.0",
+    engine: "StarrIQ Tactical Core",
     timestamp: new Date().toISOString(),
-    environment: c.env.ENVIRONMENT || "production",
-    geminiModel: c.env.GEMINI_MODEL || "gemini-3.1-flash-lite",
-    pythonEngineConfigured: Boolean(c.env.PYTHON_ENGINE_URL?.trim()),
-    brawlApiBaseUrl: c.env.BRAWL_API_BASE_URL || c.env.BRAWL_API_BASE || "https://api.brawlstars.com/v1",
-    secretsConfigured: {
-      geminiApiKey: Boolean(c.env.GEMINI_API_KEY?.trim()),
-      brawlStarsApiToken: Boolean(c.env.BRAWL_STARS_API_TOKEN?.trim()),
-      pythonEngineSecret: Boolean(c.env.PYTHON_ENGINE_SECRET?.trim()),
+    ready: {
+      tacticalCore: Boolean(c.env.GEMINI_API_KEY?.trim()),
+      gameApi: Boolean(c.env.BRAWL_STARS_API_TOKEN?.trim()),
+      liveFeeds: true,
     },
   })
 );
+
+app.get("/api/v1/news", async (c) => {
+  try {
+    const category = c.req.query("category");
+    const feed = await getLiveNewsFeed(c.env, c.executionCtx, category);
+    return c.json(feed);
+  } catch (error) {
+    console.error(JSON.stringify({ message: "news_fetch_failed", error: String(error) }));
+    return c.json({ error: "Failed to fetch live news feed." }, 502);
+  }
+});
 
 app.get("/api/v1/player/:tag/battlelog", async (c) => {
   const limit = Number(c.env.RATE_LIMIT_PER_MIN || "45");
@@ -249,10 +277,7 @@ app.get("/api/v1/player/:tag/battlelog", async (c) => {
   } catch (error) {
     const code = error instanceof Error ? error.message : "BATTLELOG_ERROR";
     if (code === "MISSING_BRAWL_STARS_API_TOKEN") {
-      return c.json(
-        { error: "BRAWL_STARS_API_TOKEN or static-IP BRAWL_API_BASE_URL is not configured." },
-        503
-      );
+      return c.json({ error: "Game API credentials are not configured." }, 503);
     }
     return c.json({ error: "Failed to fetch battle log.", code }, 502);
   }
@@ -268,7 +293,7 @@ const DeepAnalyticsBodySchema = z.object({
     soloVictories: z.number().int().min(0).default(0),
     duoVictories: z.number().int().min(0).default(0),
     rankedElo: z.number().int().min(0).default(0),
-    totalBrawlersInGame: z.number().int().min(1).default(109),
+    totalBrawlersInGame: z.number().int().min(1).default(110),
     brawlers: z.array(
       z.object({
         id: z.number(),
@@ -339,7 +364,7 @@ app.post("/api/v1/analytics/deep", async (c) => {
   const rawBody = await c.req.json().catch(() => null);
   const parsed = DeepAnalyticsBodySchema.safeParse(rawBody);
   if (!parsed.success) {
-    return c.json({ error: "Invalid deep analytics payload.", issues: parsed.error.issues }, 400);
+    return c.json({ error: "Invalid analytics payload.", issues: parsed.error.issues }, 400);
   }
   const intelligence = await runDeepAnalyticsWithFallback(parsed.data, c.env, c.executionCtx);
   return c.json(intelligence);
@@ -363,10 +388,7 @@ app.get("/api/v1/player/:tag", async (c) => {
       return c.json({ error: "Player tag not found." }, 404);
     }
     if (code === "MISSING_BRAWL_STARS_API_TOKEN") {
-      return c.json(
-        { error: "BRAWL_STARS_API_TOKEN secret is not configured on this Worker." },
-        503
-      );
+      return c.json({ error: "Game API credentials are not configured." }, 503);
     }
     return c.json({ error: "Failed to fetch live player profile.", code }, 502);
   }
@@ -415,12 +437,12 @@ app.post("/api/v1/ai/chat", async (c) => {
     );
     return c.json(response);
   } catch (error) {
-    const code = error instanceof Error ? error.message : "AI_ERROR";
-    if (code === "MISSING_GEMINI_API_KEY") {
-      return c.json({ error: "GEMINI_API_KEY secret is not configured on this Worker." }, 503);
+    const code = error instanceof Error ? error.message : "CORE_ERROR";
+    if (code === "MISSING_AI_KEY") {
+      return c.json({ error: "StarrIQ Tactical Core credentials are not configured." }, 503);
     }
     console.error(JSON.stringify({ message: "ai_chat_failed", error: code }));
-    return c.json({ error: "StarrIQ AI failed to generate a reply.", code }, 502);
+    return c.json({ error: "StarrIQ Tactical Core failed to generate a reply." }, 502);
   }
 });
 
@@ -439,11 +461,11 @@ app.post("/api/v1/ai/vision-sync", async (c) => {
     return c.json(result);
   } catch (error) {
     const code = error instanceof Error ? error.message : "VISION_ERROR";
-    if (code === "MISSING_GEMINI_API_KEY") {
-      return c.json({ error: "GEMINI_API_KEY secret is not configured on this Worker." }, 503);
+    if (code === "MISSING_AI_KEY") {
+      return c.json({ error: "StarrIQ Tactical Core credentials are not configured." }, 503);
     }
     console.error(JSON.stringify({ message: "vision_sync_failed", error: code }));
-    return c.json({ error: "Vision extraction failed.", code }, 502);
+    return c.json({ error: "Screenshot extraction failed." }, 502);
   }
 });
 

@@ -3,6 +3,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import '../motion/starr_motion.dart';
+import '../services/asset_preloader_service.dart';
 import '../theme/obsidian_theme.dart';
 
 /// Solid matte Obsidian canvas (#0B0E14) — zero neon radial haze.
@@ -202,6 +203,7 @@ class StarrNetworkImage extends StatelessWidget {
         ? _fallback()
         : CachedNetworkImage(
             imageUrl: url,
+            cacheManager: AssetPreloaderService.cacheManager,
             width: width,
             height: height,
             fit: fit,
@@ -211,7 +213,7 @@ class StarrNetworkImage extends StatelessWidget {
               borderRadius: borderRadius > 0 ? borderRadius : 10,
             ),
             errorWidget: (_, _, _) => _fallback(),
-            fadeInDuration: const Duration(milliseconds: 160),
+            fadeInDuration: const Duration(milliseconds: 120),
           );
 
     if (borderRadius > 0) {
@@ -317,8 +319,9 @@ class _PowerRingPainter extends CustomPainter {
   bool shouldRepaint(_PowerRingPainter old) => old.progress != progress;
 }
 
-/// Sleek matte bottom navigation bar integrated into Obsidian & Matte Gold theme.
-class StarrFloatingDock extends StatelessWidget {
+/// Matte Floating Pill Navigation Bar with spring-animated active pill slider
+/// and custom minimalist geometric SVG icon for the StarrIQ Coach tab.
+class StarrFloatingDock extends StatefulWidget {
   const StarrFloatingDock({
     super.key,
     required this.currentIndex,
@@ -328,121 +331,175 @@ class StarrFloatingDock extends StatelessWidget {
 
   final int currentIndex;
   final ValueChanged<int> onSelect;
-  final List<String> labels; // Dashboard, Brawlers, AI, Season, Settings
+  final List<String> labels; // Home, Explore, StarrIQ, News, Profile
+
+  @override
+  State<StarrFloatingDock> createState() => _StarrFloatingDockState();
+}
+
+class _StarrFloatingDockState extends State<StarrFloatingDock>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  late Animation<double> _positionAnim;
+  double _fromIndex = 0;
 
   static const List<IconData> _icons = [
-    Icons.dashboard_rounded,
-    Icons.grid_view_rounded,
-    Icons.auto_awesome_rounded,
-    Icons.local_fire_department_rounded,
-    Icons.tune_rounded,
+    Icons.home_rounded,
+    Icons.explore_rounded,
+    Icons.circle, // Unused — tab 2 uses custom starriq_coach.svg
+    Icons.newspaper_rounded,
+    Icons.person_rounded,
   ];
+
+  @override
+  void initState() {
+    super.initState();
+    _fromIndex = widget.currentIndex.toDouble();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 340),
+    );
+    _positionAnim = AlwaysStoppedAnimation<double>(_fromIndex);
+  }
+
+  @override
+  void didUpdateWidget(covariant StarrFloatingDock oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.currentIndex != widget.currentIndex) {
+      final start = _positionAnim.value;
+      final end = widget.currentIndex.toDouble();
+      _positionAnim = Tween<double>(begin: start, end: end).animate(
+        CurvedAnimation(parent: _controller, curve: Curves.easeOutBack),
+      );
+      _controller.forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final bottomPadding = MediaQuery.of(context).padding.bottom;
     final locale = Localizations.localeOf(context);
+    final isRtl = Directionality.of(context) == TextDirection.rtl;
+
     return Positioned(
-      left: 14,
-      right: 14,
-      bottom: bottomPadding + 10,
+      left: 16,
+      right: 16,
+      bottom: bottomPadding + 12,
       child: Container(
         height: 62,
-        padding: const EdgeInsets.symmetric(horizontal: 6),
+        padding: const EdgeInsets.all(5),
         decoration: BoxDecoration(
-          color: ObsidianColors.surfaceLevel1,
-          borderRadius: BorderRadius.circular(ObsidianRadii.dock),
+          color: ObsidianColors.surfaceLevel1.withValues(alpha: 0.96),
+          borderRadius: BorderRadius.circular(999),
           border: Border.all(
             color: ObsidianColors.borderSubtle,
             width: 1.0,
           ),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x66000000),
+              blurRadius: 18,
+              offset: Offset(0, 8),
+            ),
+          ],
         ),
-        child: Row(
-          children: List.generate(5, (index) {
-            final active = currentIndex == index;
-            if (index == 2) {
-              // Sleek, matte integrated center AI button (no glowing purple/blue orb!)
-              return Expanded(
-                child: StarrPressable(
-                  borderRadius: 16,
-                  hapticStyle: 'medium',
-                  onTap: () => onSelect(2),
-                  child: Center(
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 180),
-                      height: 44,
-                      width: 48,
-                      decoration: BoxDecoration(
-                        color: active
-                            ? ObsidianColors.matteGold
-                            : ObsidianColors.surfaceLevel2,
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(
-                          color: active
-                              ? ObsidianColors.matteGold
-                              : ObsidianColors.borderHighlight,
-                          width: 1.0,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final slotWidth = constraints.maxWidth / 5;
+            return AnimatedBuilder(
+              animation: _controller,
+              builder: (context, _) {
+                final visualIndex = _positionAnim.value.clamp(0.0, 4.0);
+                final pillLeft = isRtl
+                    ? constraints.maxWidth - (visualIndex + 1) * slotWidth
+                    : visualIndex * slotWidth;
+                return Stack(
+                  children: [
+                    Positioned(
+                      left: pillLeft,
+                      top: 0,
+                      bottom: 0,
+                      width: slotWidth,
+                      child: Container(
+                        margin: const EdgeInsets.symmetric(horizontal: 2, vertical: 1),
+                        decoration: BoxDecoration(
+                          color: ObsidianColors.matteGold.withValues(alpha: 0.16),
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(
+                            color: ObsidianColors.matteGold.withValues(alpha: 0.45),
+                            width: 1.0,
+                          ),
                         ),
-                      ),
-                      child: Icon(
-                        _icons[2],
-                        size: 21,
-                        color: active
-                            ? ObsidianColors.canvasPrimary
-                            : ObsidianColors.matteGold,
                       ),
                     ),
-                  ),
-                ),
-              );
-            }
-            return Expanded(
-              child: StarrPressable(
-                borderRadius: 14,
-                hapticStyle: 'light',
-                onTap: () => onSelect(index),
-                child: SizedBox(
-                  height: 54,
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(
-                        _icons[index],
-                        size: 20,
-                        color: active
+                    Row(
+                      children: List.generate(5, (index) {
+                        final active = widget.currentIndex == index;
+                        final iconColor = active
                             ? ObsidianColors.matteGold
-                            : ObsidianColors.textMuted,
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        labels[index],
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontFamily: ObsidianTypography.fontForLocale(locale),
-                          fontSize: 10,
-                          fontWeight: active ? FontWeight.w800 : FontWeight.w600,
-                          color: active
-                              ? ObsidianColors.textPrimary
-                              : ObsidianColors.textMuted,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      AnimatedContainer(
-                        duration: const Duration(milliseconds: 180),
-                        width: active ? 16 : 0,
-                        height: 2.2,
-                        decoration: BoxDecoration(
-                          color: ObsidianColors.matteGold,
-                          borderRadius: BorderRadius.circular(99),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
+                            : ObsidianColors.textMuted;
+                        return Expanded(
+                          child: StarrPressable(
+                            borderRadius: 999,
+                            hapticStyle: index == 2 ? 'medium' : 'light',
+                            onTap: () => widget.onSelect(index),
+                            child: SizedBox(
+                              height: double.infinity,
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  AnimatedScale(
+                                    scale: active ? 1.08 : 0.96,
+                                    duration: const Duration(milliseconds: 200),
+                                    curve: Curves.easeOutCubic,
+                                    child: index == 2
+                                        ? SvgPicture.asset(
+                                            'assets/icons/starriq_coach.svg',
+                                            width: 22,
+                                            height: 22,
+                                            colorFilter: ColorFilter.mode(
+                                              iconColor,
+                                              BlendMode.srcIn,
+                                            ),
+                                          )
+                                        : Icon(
+                                            _icons[index],
+                                            size: 20,
+                                            color: iconColor,
+                                          ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    widget.labels[index],
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontFamily: ObsidianTypography.fontForLocale(locale),
+                                      fontSize: 9.5,
+                                      fontWeight: active ? FontWeight.w800 : FontWeight.w600,
+                                      color: active
+                                          ? ObsidianColors.textPrimary
+                                          : ObsidianColors.textMuted,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        );
+                      }),
+                    ),
+                  ],
+                );
+              },
             );
-          }),
+          },
         ),
       ),
     );

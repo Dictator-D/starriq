@@ -9,147 +9,149 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
-  String get appName => 'StarrIQ';
+  String get appTitle => 'StarrIQ';
 
   @override
-  String get onboardingHeadline => 'Brawl Stars Companion & Smart Coach';
+  String get onboardingHeadline => 'Tactical Brawl Stars Companion';
 
   @override
   String get onboardingSubtitle =>
-      'Enter your Player Tag to unlock live stats, real battle history, upgrade priorities, and smart coaching.';
+      'Enter your Player Tag to unlock live stats, match telemetry, progression tracking, and the StarrIQ Tactical Core.';
 
   @override
   String get playerTagLabel => 'Player Tag';
 
   @override
-  String get playerTagPlaceholder => 'e.g. QVCY99CCJ';
+  String get playerTagPlaceholder => 'Enter your Player Tag';
 
   @override
-  String get playerTagInvalid =>
-      'Invalid tag (allowed characters: 0289PYLQGRJCUV)';
+  String get connectAccount => 'Connect Account';
 
   @override
-  String get playerTagHintO =>
-      'Letter O is automatically normalized to digit 0.';
+  String get previewDemoMode => 'Explore Preview Mode';
 
   @override
-  String get connectAccount => 'Connect Live Account';
+  String get syncStepProfile => 'Loading live player profile';
 
   @override
-  String get previewDemoMode => 'Open Preview Mode';
+  String get syncStepRoster => 'Syncing matches & brawler roster';
 
   @override
-  String get syncStepProfile => 'Fetching live profile';
+  String get syncStepCoach => 'Preparing StarrIQ Tactical Core';
 
   @override
-  String get syncStepRust => 'Syncing matches & brawlers';
+  String get navDashboard => 'Home';
 
   @override
-  String get syncStepAi => 'Preparing smart coach';
-
-  @override
-  String get navDashboard => 'Dashboard';
+  String get navHub => 'Roster';
 
   @override
   String get navBrawlers => 'Brawlers';
 
   @override
-  String get navAiCoach => 'AI Coach';
+  String get navCoach => 'StarrIQ';
 
   @override
-  String get navSeason => 'Season';
+  String get navNews => 'News';
 
   @override
-  String get navSettings => 'Settings';
+  String get navProfile => 'Profile';
 
   @override
-  String get battleCardTitle => 'Player Profile';
-
-  @override
-  String get battleCardEditHint => 'Live stats from official game API';
-
-  @override
-  String get trophyRoad => 'Trophy Road';
-
-  @override
-  String get highestTrophies => 'Highest';
-
-  @override
-  String trophiesToNextReward(String count) {
-    return '$count trophies to next milestone';
-  }
-
-  @override
-  String trophiesTo100k(String count) {
-    return '$count to 100,000';
-  }
+  String get navSettings => 'Profile';
 
   @override
   String get rankedTitle => 'Ranked';
 
   @override
-  String get rankedHighest => 'Peak';
+  String get rankedCurrent => 'Current';
 
   @override
-  String get prestigeTitle => 'Victories';
+  String get rankedPeak => 'Peak';
 
   @override
-  String get powerIndexLabel => 'Account Score';
+  String get fameTitle => 'Fame';
 
   @override
-  String get wins3v3 => '3v3 Wins';
+  String get prestigeTitle => 'Prestige';
 
   @override
-  String get winsSolo => 'Solo';
+  String get victories3v3 => '3v3';
 
   @override
-  String get winsDuo => 'Duo';
+  String get victoriesSolo => 'Solo';
 
   @override
-  String get vaultTitle => 'Resources';
+  String get victoriesDuo => 'Duo';
 
   @override
-  String get gemsLabel => 'Gems';
+  String get powerIndexTitle => 'Account Power Index';
 
   @override
-  String get coinsLabel => 'Coins';
+  String get resourcesButton => 'Resources';
 
   @override
-  String get powerPointsLabel => 'Power Pts';
+  String get resourcesSheetTitle => 'Account Resources';
 
   @override
-  String get blingLabel => 'Bling';
+  String get resourcesSubtitle =>
+      'Log your real Coins, Gems, Power Points, and Bling manually or scan a lobby screenshot.';
 
   @override
-  String get syncVault => 'Sync';
+  String get resourcesEmptyHint => 'No resources recorded yet.';
 
   @override
-  String get syncVaultTitle => 'Sync';
+  String get resourcesScanScreenshot => 'Scan Screenshot';
 
   @override
-  String get syncVaultDesc =>
-      'Live statistics are synced directly from the official game API.';
+  String get resourcesSave => 'Save Resources';
 
   @override
-  String get scanScreenshot => 'Scan Screenshot';
+  String get resourcesAnalyzeWithCoach => 'Analyze Upgrade Budget';
 
   @override
-  String get saveResources => 'Save';
+  String get trophyRoadTitle => 'Trophy Road';
 
   @override
-  String get rustAiInsightTitle => 'Next Upgrade Priority';
+  String get trophyRoadNext => 'Next Reward';
 
   @override
-  String get easyPushLabel => 'Easiest Trophy Push';
+  String trophyRoadLeft(String count) {
+    return '$count trophies left';
+  }
 
   @override
-  String get topUpgradeLabel => 'Top Max Candidate';
+  String get starrRoadTitle => 'Starr Road';
 
   @override
-  String get openFullAiAnalysis => 'Analyze with Smart Coach';
+  String get mapsTitle => 'Active Maps';
 
   @override
-  String get searchBrawlersHint => 'Search brawlers (EN or FA)...';
+  String get nextUpgradeTitle => 'Next Upgrade Priority';
+
+  @override
+  String get recentPerformanceTitle => 'Recent Performance';
+
+  @override
+  String get sendToCoach => 'Send to StarrIQ Coach';
+
+  @override
+  String get analyzeWithCoach => 'Analyze with StarrIQ';
+
+  @override
+  String get chartTrophyTrend => 'Trophy Trend';
+
+  @override
+  String get chartPowerDist => 'Power Distribution';
+
+  @override
+  String get chartModeWinRate => 'Mode Win Rates';
+
+  @override
+  String get chartPrestigeProx => 'Closest to 1,000';
+
+  @override
+  String get searchBrawlersHint => 'Search brawlers...';
 
   @override
   String get filterAll => 'All';
@@ -170,242 +172,176 @@ class AppLocalizationsEn extends AppLocalizations {
   String get filterEasyPush => 'Easy Push';
 
   @override
-  String get starPowersLabel => 'Star Powers';
+  String get equipmentStarPowers => 'Star Powers';
 
   @override
-  String get gadgetsLabel => 'Gadgets';
+  String get equipmentGadgets => 'Gadgets';
 
   @override
-  String get gearsLabel => 'Gears';
+  String get equipmentGears => 'Gears';
 
   @override
-  String get hyperchargeLabel => 'Hypercharge';
+  String get upgradeScoreLabel => 'Upgrade Priority Score';
 
   @override
-  String get ownedLabel => 'Owned';
+  String get coinsNeeded => 'Coins Needed';
 
   @override
-  String get missingLabel => 'Locked';
+  String get ppNeeded => 'Power Points Needed';
 
   @override
-  String get rustUpgradeScore => 'Upgrade Priority Score';
+  String get seasonActiveBadge => 'Active Season';
 
   @override
-  String get costToPower11 => 'Cost to Power 11';
+  String get seasonCountdownLabel => 'Time Remaining';
 
   @override
-  String get pushPotential => 'Push Potential';
+  String get newsTitle => 'News & Community';
 
   @override
-  String get askAiAboutBrawler => 'Analyze this brawler with AI';
+  String get newsFilterAll => 'All';
 
   @override
-  String get activeSeasonBadge => 'Active Season';
+  String get newsFilterOfficial => 'Official';
 
   @override
-  String get seasonEndsIn => 'Time remaining until season end';
+  String get newsFilterBalance => 'Balance';
 
   @override
-  String get seasonRewardsTitle => 'Key Season Rewards';
+  String get newsFilterEarlyAccess => 'Early Access';
 
   @override
-  String get newAndUpcomingTitle => 'Newest & Upcoming Brawlers';
+  String get newsFilterRumor => 'Rumor & Leak';
 
   @override
-  String get activeMapsMetaTitle => 'Live Maps & Meta Rotation';
+  String get newsImpactPrompt => 'Analyze how this news impacts my account';
 
   @override
-  String get brawlerNewBadge => 'NEW';
+  String get clubHubTitle => 'Club & Teammates';
 
   @override
-  String get brawlerUpcomingBadge => 'UPCOMING';
+  String get communityFeedTitle => 'Community Feed & Chat';
 
   @override
-  String get brawlerOwnedP11 => 'Owned at Power 11';
+  String get comingSoonBadge => 'Coming Soon';
 
   @override
-  String get aiCoachTitle => 'Brawl Stars Smart Coach';
+  String get comingSoonDesc =>
+      'This hub will connect to dedicated StarrIQ social servers in a future release.';
 
   @override
-  String aiConnectedStatus(String tag, String trophies) {
-    return '$tag • $trophies Trophies';
-  }
+  String get coachTitle => 'StarrIQ Tactical Core';
 
   @override
-  String get aiWelcomeMessage =>
-      'Hey! Your live account stats and real match history are synced. Tap a quick action below or ask about your battle log, active maps, builds, or next Power 11 upgrade.';
+  String get coachWelcome =>
+      'Ready to strategize. I see your live roster, exact trophy gaps, active maps, and saved memory. Ask anything for inline interactive tactics.';
 
   @override
-  String get aiPromptAudit => 'Compare my top 2 brawlers';
+  String get coachInputPlaceholder => 'Ask a tactical question or request...';
 
   @override
-  String get aiPromptGems => 'Check my trophy pace';
+  String get coachQuickToggle => 'Prompts';
 
   @override
-  String get aiPromptPower11 => 'Which brawler should I max next?';
+  String get coachHistoryTitle => 'Chat History';
 
   @override
-  String get aiPromptSeason => 'Best team for active maps';
+  String get coachNewChat => 'New Chat';
 
   @override
-  String get aiPromptBattleLog => 'Analyze my real battle log';
+  String get coachReasoningTitle => 'Tactical Reasoning';
 
   @override
-  String get aiPromptPushForecast => 'Best brawlers for easy push';
+  String get chipPrestigePath => 'Fastest brawler to Prestige 1?';
 
   @override
-  String get aiInputHint => 'Ask your coach anything...';
+  String get chipBattleLog => 'Analyze my real battle log';
 
   @override
-  String get aiToolExecuting => 'Checking live data...';
+  String get chipActiveMaps => 'Best team for active maps';
 
   @override
-  String get aiOfflineNotice =>
-      'Could not reach server. Please check your connection.';
+  String get chipNextMax => 'Who should I max next?';
 
   @override
-  String get settingsTitle => 'Settings & About';
+  String get profileTitle => 'Player Profile';
 
   @override
-  String get preferencesGroup => 'Preferences';
+  String get shareStatCard => 'Share Stat Card';
 
   @override
-  String get languageLabel => 'App Language';
+  String get memoryTitle => 'Personal Memory';
 
   @override
-  String get persianLabel => 'فارسی (RTL)';
+  String get memorySubtitle =>
+      'Your push goals, favorite modes, and notes are factored into every StarrIQ analysis.';
 
   @override
-  String get englishLabel => 'English (LTR)';
+  String get memoryGoalLabel => 'Current push / prestige goal';
 
   @override
-  String get hapticsAndRefreshLabel => 'Precision Haptics & 120Hz';
+  String get memoryModesLabel => 'Preferred modes (comma-separated)';
 
   @override
-  String get hapticsAndRefreshSub =>
-      'Smoother touch feedback and high refresh rate support';
+  String get memoryBrawlersLabel => 'Favorite brawlers (comma-separated)';
 
   @override
-  String get playerTagManagerLabel => 'Player Tag Manager';
+  String get memoryNotesLabel => 'Personal tactical notes';
 
   @override
-  String get switchTagAction => 'Switch Tag';
+  String get memorySave => 'Save Memory';
 
   @override
-  String get clearCacheAction => 'Clear Local Cache';
+  String get preferencesTitle => 'Preferences';
 
   @override
-  String get cacheClearedToast => 'Cache cleared successfully.';
+  String get languageSetting => 'App Language';
 
   @override
-  String get aboutDeveloperTitle => 'Lead Developer & Architect';
+  String get hapticsSetting => 'Tactile Haptics & 120Hz Display';
 
   @override
-  String get developerName => 'Hossein Hamidi';
+  String get switchTag => 'Switch Player Tag';
 
   @override
-  String get developerRole => 'Lead Developer & Architect';
+  String get clearCache => 'Clear Cache & History';
 
   @override
-  String get developerBio =>
-      '16-year-old Android developer and AI enthusiast from Iran building next-generation utilities and intelligent mobile apps.';
+  String get cacheCleared => 'Cache and history cleared.';
 
   @override
-  String get techStackTitle => 'Built With';
+  String get versionLabel => 'v1.2.0';
 
   @override
-  String get viewGithubButton => 'GitHub Profile';
+  String get coins => 'Coins';
 
   @override
-  String get refreshAction => 'Refresh';
+  String get gems => 'Gems';
 
   @override
-  String get closeAction => 'Close';
+  String get powerPoints => 'Power Points';
 
   @override
-  String get daysShort => 'D';
+  String get bling => 'Bling';
 
   @override
-  String get hoursShort => 'H';
+  String get statusOwned => 'Owned';
 
   @override
-  String get minutesShort => 'M';
+  String get statusMissing => 'Missing';
 
   @override
-  String get secondsShort => 'S';
+  String get newBadge => 'NEW';
 
   @override
-  String get demoDataBadge => 'Preview';
+  String get upcomingBadge => 'UPCOMING';
 
   @override
-  String get liveApiBadge => 'Live';
+  String get earlyAccessBadge => 'EARLY ACCESS';
 
   @override
-  String get visionAnalyzing => 'Analyzing image...';
+  String get cancel => 'Cancel';
 
   @override
-  String get pyIntelTitle => 'Recent Performance';
-
-  @override
-  String get pySourceLive => 'Live Data';
-
-  @override
-  String get pySourceKv => 'Stored History';
-
-  @override
-  String get pySourceFallback => 'Live Stats';
-
-  @override
-  String get pyRecentWr => 'Recent WR';
-
-  @override
-  String get pyStreakLabel => 'Streak';
-
-  @override
-  String get pyTiltLockedIn => 'Locked In';
-
-  @override
-  String get pyTiltStable => 'Stable';
-
-  @override
-  String get pyTiltWarning => 'Tilt Warning';
-
-  @override
-  String get pyTiltHigh => 'High Tilt';
-
-  @override
-  String get pyNemesisAlert => 'Toughest Opponent';
-
-  @override
-  String get pyCounterPick => 'P11 Counter';
-
-  @override
-  String pyPushForecastLabel(String matches, String target, String hours) {
-    return '~$matches matches to $target (${hours}h)';
-  }
-
-  @override
-  String get pySheetTitle => 'Recent Match Performance';
-
-  @override
-  String get pyModeMasteryTitle => 'Mode Breakdown';
-
-  @override
-  String get pyTopNemesisTitle => 'Toughest Enemy Brawlers';
-
-  @override
-  String get pyHighVelocityTitle => 'Fastest Trophy Push Picks';
-
-  @override
-  String get pyEconomyRoiTitle => 'Key Highlights';
-
-  @override
-  String get techStackTitle5 => 'Architecture Stack';
-
-  @override
-  String get pythonStackTitle => 'Analytics';
-
-  @override
-  String get pythonStackDesc =>
-      'Real battle log insights and tactical draft scoring';
+  String get close => 'Close';
 }

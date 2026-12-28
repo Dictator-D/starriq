@@ -9,146 +9,149 @@ class AppLocalizationsFa extends AppLocalizations {
   AppLocalizationsFa([String locale = 'fa']) : super(locale);
 
   @override
-  String get appName => 'StarrIQ';
+  String get appTitle => 'StarrIQ';
 
   @override
-  String get onboardingHeadline => 'تحلیل‌گر و مربی هوشمند براول استارز';
+  String get onboardingHeadline => 'همراه تاکتیکی براول استارز';
 
   @override
   String get onboardingSubtitle =>
-      'تگ اکانت خود را وارد کنید تا آمار زنده، تاریخچه واقعی مسابقات، اولویت ارتقا و مربی هوشمند آماده شوند.';
+      'پلیر آیدی خود را وارد کنید تا آمار زنده، تحلیل مسابقات، مسیر پیشرفت و مربی هوشمند StarrIQ آماده شوند.';
 
   @override
-  String get playerTagLabel => 'تگ بازیکن';
+  String get playerTagLabel => 'پلیر آیدی';
 
   @override
-  String get playerTagPlaceholder => 'مثلاً QVCY99CCJ';
+  String get playerTagPlaceholder => 'پلیر آیدی خود را وارد کنید';
 
   @override
-  String get playerTagInvalid =>
-      'تگ معتبر نیست (فقط کاراکترهای 0289PYLQGRJCUV مجازند)';
+  String get connectAccount => 'اتصال به اکانت';
 
   @override
-  String get playerTagHintO => 'حرف O به‌صورت خودکار به عدد 0 تبدیل می‌شود.';
-
-  @override
-  String get connectAccount => 'اتصال زنده به اکانت';
-
-  @override
-  String get previewDemoMode => 'مشاهده نسخه پیش‌نمایش';
+  String get previewDemoMode => 'ورود آزمایشی با داده‌های نمونه';
 
   @override
   String get syncStepProfile => 'دریافت آمار زنده پروفایل';
 
   @override
-  String get syncStepRust => 'بررسی تاریخچه مسابقات و براولرها';
+  String get syncStepRoster => 'بررسی تاریخچه مسابقات و براولرها';
 
   @override
-  String get syncStepAi => 'آماده‌سازی مربی هوشمند';
+  String get syncStepCoach => 'آماده‌سازی هوش تاکتیکی StarrIQ';
 
   @override
-  String get navDashboard => 'داشبورد';
+  String get navDashboard => 'خانه';
+
+  @override
+  String get navHub => 'کاوش';
 
   @override
   String get navBrawlers => 'براولرها';
 
   @override
-  String get navAiCoach => 'مربی AI';
+  String get navCoach => 'StarrIQ';
 
   @override
-  String get navSeason => 'سیزن';
+  String get navNews => 'اخبار';
 
   @override
-  String get navSettings => 'تنظیمات';
+  String get navProfile => 'پروفایل';
 
   @override
-  String get battleCardTitle => 'پروفایل بازیکن';
-
-  @override
-  String get battleCardEditHint => 'آمار زنده از سرور رسمی بازی';
-
-  @override
-  String get trophyRoad => 'مسیر کاپ';
-
-  @override
-  String get highestTrophies => 'بیشترین کاپ';
-
-  @override
-  String trophiesToNextReward(String count) {
-    return '$count کاپ تا هدف بعدی';
-  }
-
-  @override
-  String trophiesTo100k(String count) {
-    return '$count کاپ تا ۱۰۰,۰۰۰';
-  }
+  String get navSettings => 'پروفایل';
 
   @override
   String get rankedTitle => 'رنکد';
 
   @override
-  String get rankedHighest => 'بالاترین';
+  String get rankedCurrent => 'فعلی';
 
   @override
-  String get prestigeTitle => 'آمار بردها';
+  String get rankedPeak => 'اوج';
 
   @override
-  String get powerIndexLabel => 'امتیاز اکانت';
+  String get fameTitle => 'فیم (Fame)';
 
   @override
-  String get wins3v3 => 'برد ۳v۳';
+  String get prestigeTitle => 'پرستیژ';
 
   @override
-  String get winsSolo => 'سولو';
+  String get victories3v3 => '۳v۳';
 
   @override
-  String get winsDuo => 'دوئو';
+  String get victoriesSolo => 'سولو';
 
   @override
-  String get vaultTitle => 'منابع';
+  String get victoriesDuo => 'دوئو';
 
   @override
-  String get gemsLabel => 'جم';
+  String get powerIndexTitle => 'قدرت کلی اکانت';
 
   @override
-  String get coinsLabel => 'سکه';
+  String get resourcesButton => 'منابع';
 
   @override
-  String get powerPointsLabel => 'پاور پوینت';
+  String get resourcesSheetTitle => 'مدیریت منابع اکانت';
 
   @override
-  String get blingLabel => 'بلینگ';
+  String get resourcesSubtitle =>
+      'مقادیر واقعی سکه، جم، پاور پوینت و بلینگ را وارد یا با اسکرین‌شات ثبت کنید.';
 
   @override
-  String get syncVault => 'همگام‌سازی';
+  String get resourcesEmptyHint => 'هنوز منبعی ثبت نشده است.';
 
   @override
-  String get syncVaultTitle => 'همگام‌سازی';
+  String get resourcesScanScreenshot => 'خواندن از اسکرین‌شات';
 
   @override
-  String get syncVaultDesc =>
-      'اطلاعات زنده مستقیماً از API رسمی دریافت می‌شوند.';
+  String get resourcesSave => 'ذخیره منابع';
 
   @override
-  String get scanScreenshot => 'اسکن اسکرین‌شات';
+  String get resourcesAnalyzeWithCoach => 'تحلیل بودجه آپگرید با StarrIQ';
 
   @override
-  String get saveResources => 'ذخیره';
+  String get trophyRoadTitle => 'تروفی رود';
 
   @override
-  String get rustAiInsightTitle => 'اولویت بعدی آپگرید';
+  String get trophyRoadNext => 'جایزه بعدی';
 
   @override
-  String get easyPushLabel => 'آسان‌ترین پوش کاپ';
+  String trophyRoadLeft(String count) {
+    return '$count کاپ باقی‌مانده';
+  }
 
   @override
-  String get topUpgradeLabel => 'اولویت مکس کردن';
+  String get starrRoadTitle => 'استار رود';
 
   @override
-  String get openFullAiAnalysis => 'تحلیل کامل با مربی هوشمند';
+  String get mapsTitle => 'مپ‌های فعال';
 
   @override
-  String get searchBrawlersHint => 'جستجوی براولر (فارسی یا انگلیسی)...';
+  String get nextUpgradeTitle => 'اولویت بعدی آپگرید';
+
+  @override
+  String get recentPerformanceTitle => 'تحلیل عملکرد اخیر';
+
+  @override
+  String get sendToCoach => 'ارسال به مربی StarrIQ';
+
+  @override
+  String get analyzeWithCoach => 'تحلیل با StarrIQ';
+
+  @override
+  String get chartTrophyTrend => 'روند کاپ';
+
+  @override
+  String get chartPowerDist => 'توزیع پاور';
+
+  @override
+  String get chartModeWinRate => 'وین‌ریت مودها';
+
+  @override
+  String get chartPrestigeProx => 'نزدیک‌ترین‌ها به ۱,۰۰۰';
+
+  @override
+  String get searchBrawlersHint => 'جستجوی براولر...';
 
   @override
   String get filterAll => 'همه';
@@ -166,245 +169,180 @@ class AppLocalizationsFa extends AppLocalizations {
   String get filterHighestTrophies => 'بیشترین کاپ';
 
   @override
-  String get filterEasyPush => 'پوش آسان';
+  String get filterEasyPush => 'پوش سریع';
 
   @override
-  String get starPowersLabel => 'استار پاورها';
+  String get equipmentStarPowers => 'استار پاورها';
 
   @override
-  String get gadgetsLabel => 'گجت‌ها';
+  String get equipmentGadgets => 'گجت‌ها';
 
   @override
-  String get gearsLabel => 'گیرها';
+  String get equipmentGears => 'گیرها';
 
   @override
-  String get hyperchargeLabel => 'هایپرشارژ';
+  String get upgradeScoreLabel => 'امتیاز اولویت ارتقا';
 
   @override
-  String get ownedLabel => 'فعال';
+  String get coinsNeeded => 'سکه موردنیاز';
 
   @override
-  String get missingLabel => 'قفل';
+  String get ppNeeded => 'پاورپوینت موردنیاز';
 
   @override
-  String get rustUpgradeScore => 'امتیاز اولویت ارتقا';
+  String get seasonActiveBadge => 'سیزن فعال';
 
   @override
-  String get costToPower11 => 'هزینه تا پاور ۱۱';
+  String get seasonCountdownLabel => 'زمان باقی‌مانده';
 
   @override
-  String get pushPotential => 'پتانسیل پوش کاپ';
+  String get newsTitle => 'اخبار و کامیونیتی';
 
   @override
-  String get askAiAboutBrawler => 'تحلیل این براولر با مربی هوشمند';
+  String get newsFilterAll => 'همه';
 
   @override
-  String get activeSeasonBadge => 'سیزن فعال';
+  String get newsFilterOfficial => 'رسمی';
 
   @override
-  String get seasonEndsIn => 'زمان باقی‌مانده تا پایان سیزن';
+  String get newsFilterBalance => 'متا و بالانس';
 
   @override
-  String get seasonRewardsTitle => 'جوایز کلیدی سیزن';
+  String get newsFilterEarlyAccess => 'زودهنگام';
 
   @override
-  String get newAndUpcomingTitle => 'براولرهای جدید و آینده';
+  String get newsFilterRumor => 'شایعه و لیک';
 
   @override
-  String get activeMapsMetaTitle => 'مپ‌های فعال و متای زنده';
+  String get newsImpactPrompt => 'تحلیل تاثیر این خبر روی اکانت من';
 
   @override
-  String get brawlerNewBadge => 'جدید';
+  String get clubHubTitle => 'کلاب و هم‌تیمی‌ها';
 
   @override
-  String get brawlerUpcomingBadge => 'به‌زودی';
+  String get communityFeedTitle => 'چت و شبکه اجتماعی کامیونیتی';
 
   @override
-  String get brawlerOwnedP11 => 'آماده در اکانت (پاور ۱۱)';
+  String get comingSoonBadge => 'به‌زودی';
 
   @override
-  String get aiCoachTitle => 'مربی هوشمند براول استارز';
+  String get comingSoonDesc =>
+      'این بخش در نسخه‌های بعدی به سرور اختصاصی StarrIQ متصل خواهد شد.';
 
   @override
-  String aiConnectedStatus(String tag, String trophies) {
-    return '$tag • $trophies کاپ';
-  }
+  String get coachTitle => 'هوش تاکتیکی StarrIQ';
 
   @override
-  String get aiWelcomeMessage =>
-      'سلام! آمار زنده اکانت و تاریخچه بازی‌های اخیرت آماده‌ست. از دکمه‌های سریع پایین استفاده کن یا هر سوالی درباره بتل‌لاگ، مپ‌های الان، بیلد براولرها و اولویت مکس کردن داری بپرس.';
+  String get coachWelcome =>
+      'سلام! آمار زنده اکانت، فاصله براولرها تا هدف، مپ‌های فعال و حافظه شخصی‌ات را در اختیار دارم. هر سوال تاکتیکی داری بپرس تا با کارت‌ها و دکمه‌های تعاملی جواب بدهم.';
 
   @override
-  String get aiPromptAudit => 'مقایسه دو براولر برتر من';
+  String get coachInputPlaceholder =>
+      'سوال تاکتیکی یا درخواست خود را بنویسید...';
 
   @override
-  String get aiPromptGems => 'بررسی وضعیت کاپ من';
+  String get coachQuickToggle => 'پیشنهادها';
 
   @override
-  String get aiPromptPower11 => 'کدوم براولر رو بعدی مکس کنم؟';
+  String get coachHistoryTitle => 'تاریخچه گفتگوها';
 
   @override
-  String get aiPromptSeason => 'بهترین تیم برای مپ‌های الان';
+  String get coachNewChat => 'گفتگوی جدید';
 
   @override
-  String get aiPromptBattleLog => 'تحلیل بتل‌لاگ واقعی من';
+  String get coachReasoningTitle => 'مسیر بررسی تاکتیکی';
 
   @override
-  String get aiPromptPushForecast => 'بهترین گزینه برای پوش سریع';
+  String get chipPrestigePath => 'کدوم براولر سریع‌تر به پرستیژ ۱ می‌رسه؟';
 
   @override
-  String get aiInputHint => 'سوال خود را بنویسید...';
+  String get chipBattleLog => 'تحلیل بتل‌لاگ واقعی من';
 
   @override
-  String get aiToolExecuting => 'در حال بررسی آمار زنده...';
+  String get chipActiveMaps => 'بهترین تیم برای مپ‌های الان';
 
   @override
-  String get aiOfflineNotice =>
-      'خطا در ارتباط با سرور. اتصال اینترنت را بررسی کنید.';
+  String get chipNextMax => 'کدوم براولر رو بعدی مکس کنم؟';
 
   @override
-  String get settingsTitle => 'تنظیمات و درباره';
+  String get profileTitle => 'پروفایل بازیکن';
 
   @override
-  String get preferencesGroup => 'ترجیحات اپلیکیشن';
+  String get shareStatCard => 'ساخت کارت آمار قابل اشتراک';
 
   @override
-  String get languageLabel => 'زبان اپلیکیشن';
+  String get memoryTitle => 'حافظه شخصی StarrIQ';
 
   @override
-  String get persianLabel => 'فارسی (RTL)';
+  String get memorySubtitle =>
+      'اهداف پوش، مودهای محبوب و یادداشت‌های تاکتیکی شما همیشه در تحلیل‌ها لحاظ می‌شوند.';
 
   @override
-  String get englishLabel => 'English (LTR)';
+  String get memoryGoalLabel => 'هدف فعلی کاپ یا پرستیژ';
 
   @override
-  String get hapticsAndRefreshLabel => 'لرزش دقیق و نرخ ۱۲۰ هرتز';
+  String get memoryModesLabel => 'مودهای موردعلاقه (با ویرگول)';
 
   @override
-  String get hapticsAndRefreshSub =>
-      'تجربه روان‌تر و حداکثر نرخ نوسازی نمایشگر';
+  String get memoryBrawlersLabel => 'براولرهای محبوب (با ویرگول)';
 
   @override
-  String get playerTagManagerLabel => 'مدیریت تگ اکانت';
+  String get memoryNotesLabel => 'یادداشت شخصی';
 
   @override
-  String get switchTagAction => 'تغییر تگ';
+  String get memorySave => 'ذخیره حافظه';
 
   @override
-  String get clearCacheAction => 'پاک‌سازی حافظه موقت';
+  String get preferencesTitle => 'تنظیمات';
 
   @override
-  String get cacheClearedToast => 'حافظه موقت پاک شد.';
+  String get languageSetting => 'زبان برنامه';
 
   @override
-  String get aboutDeveloperTitle => 'توسعه‌دهنده و معمار اصلی';
+  String get hapticsSetting => 'بازخورد لمسی و نمایشگر ۱۲۰ هرتز';
 
   @override
-  String get developerName => 'حسین حمیدی';
+  String get switchTag => 'تغییر پلیر آیدی';
 
   @override
-  String get developerRole => 'Lead Developer & Architect';
+  String get clearCache => 'پاک‌سازی کش و تاریخچه';
 
   @override
-  String get developerBio =>
-      'توسعه‌دهنده ۱۶ ساله اندروید و علاقه‌مند به هوش مصنوعی از ایران؛ سازنده ابزارها و اپلیکیشن‌های هوشمند نسل جدید.';
+  String get cacheCleared => 'کش و تاریخچه با موفقیت پاک شد.';
 
   @override
-  String get techStackTitle => 'فناوری‌های به‌کاررفته';
+  String get versionLabel => 'نسخه 1.2.0';
 
   @override
-  String get viewGithubButton => 'پروفایل GitHub';
+  String get coins => 'سکه';
 
   @override
-  String get refreshAction => 'به‌روزرسانی';
+  String get gems => 'جم';
 
   @override
-  String get closeAction => 'بستن';
+  String get powerPoints => 'پاورپوینت';
 
   @override
-  String get daysShort => 'روز';
+  String get bling => 'بلینگ';
 
   @override
-  String get hoursShort => 'ساعت';
+  String get statusOwned => 'دارید';
 
   @override
-  String get minutesShort => 'دقیقه';
+  String get statusMissing => 'ندارید';
 
   @override
-  String get secondsShort => 'ثانیه';
+  String get newBadge => 'جدید';
 
   @override
-  String get demoDataBadge => 'پیش‌نمایش';
+  String get upcomingBadge => 'به‌زودی';
 
   @override
-  String get liveApiBadge => 'زنده';
+  String get earlyAccessBadge => 'زودهنگام';
 
   @override
-  String get visionAnalyzing => 'در حال بررسی تصویر...';
+  String get cancel => 'انصراف';
 
   @override
-  String get pyIntelTitle => 'تحلیل عملکرد اخیر';
-
-  @override
-  String get pySourceLive => 'داده زنده';
-
-  @override
-  String get pySourceKv => 'آمار واقعی ذخیره';
-
-  @override
-  String get pySourceFallback => 'تحلیل زنده';
-
-  @override
-  String get pyRecentWr => 'وین‌ریت اخیر';
-
-  @override
-  String get pyStreakLabel => 'روند فعلی';
-
-  @override
-  String get pyTiltLockedIn => 'آماده';
-
-  @override
-  String get pyTiltStable => 'متعادل';
-
-  @override
-  String get pyTiltWarning => 'هشدار افت';
-
-  @override
-  String get pyTiltHigh => 'ریسک تیلت';
-
-  @override
-  String get pyNemesisAlert => 'سخت‌ترین حریف اخیر';
-
-  @override
-  String get pyCounterPick => 'پیشنهاد مقابله P11';
-
-  @override
-  String pyPushForecastLabel(String matches, String target, String hours) {
-    return '$matches بازی تا $target کاپ (~$hours ساعت)';
-  }
-
-  @override
-  String get pySheetTitle => 'گزارش عملکرد واقعی اخیر';
-
-  @override
-  String get pyModeMasteryTitle => 'عملکرد بر اساس مود';
-
-  @override
-  String get pyTopNemesisTitle => 'براولرهایی که بیشترین باخت مقابلشان داشتی';
-
-  @override
-  String get pyHighVelocityTitle => 'بهترین براولرها برای پوش سریع';
-
-  @override
-  String get pyEconomyRoiTitle => 'پیشنهادهای کلیدی';
-
-  @override
-  String get techStackTitle5 => 'زیرساخت اپلیکیشن';
-
-  @override
-  String get pythonStackTitle => 'تحلیل پیشرفته';
-
-  @override
-  String get pythonStackDesc =>
-      'بررسی آماری تاریخچه واقعی مسابقات و پیشنهاد ترکیب تیم';
+  String get close => 'بستن';
 }

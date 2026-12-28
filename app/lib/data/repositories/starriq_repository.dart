@@ -5,11 +5,13 @@ import '../../core/rust/starriq_engine_bridge.dart';
 import '../models/starriq_models.dart';
 import 'demo_fixtures.dart';
 import 'history_store.dart';
+import 'progression_data.dart';
 
 class AiChatReplyBundle {
   const AiChatReplyBundle({
     required this.reply,
-    required this.model,
+    required this.thinkingSteps,
+    required this.engine,
     required this.toolEvents,
     required this.brawlerRefs,
     required this.widgets,
@@ -17,15 +19,15 @@ class AiChatReplyBundle {
   });
 
   final String reply;
-  final String model;
+  final List<String> thinkingSteps;
+  final String engine;
   final List<ToolEventModel> toolEvents;
   final List<BrawlerInlineRefModel> brawlerRefs;
   final List<ChatWidgetModel> widgets;
   final List<Map<String, dynamic>> clientActions;
 }
 
-/// Offline-first repository combining SharedPreferences persistence with
-/// the live StarrIQ Cloudflare Workers API (`--dart-define=API_BASE_URL=...`).
+/// Offline-first repository combining local persistence with the live StarrIQ edge API.
 class StarrIqRepository {
   StarrIqRepository({String? apiBaseUrl})
       : apiBaseUrl = (apiBaseUrl ??
@@ -134,7 +136,7 @@ class StarrIqRepository {
     final uri = Uri.parse('$apiBaseUrl/api/v1/player/$tag');
     final res = await http.get(uri, headers: {
       'Accept': 'application/json',
-      'X-StarrIQ-Client': 'flutter-android/1.1.0',
+      'X-StarrIQ-Client': 'flutter-android/1.2.0',
     }).timeout(const Duration(seconds: 15));
 
     if (res.statusCode != 200) {
@@ -196,9 +198,102 @@ class StarrIqRepository {
     return const [];
   }
 
+  Future<List<NewsArticleModel>> fetchNews({String? category}) async {
+    if (!hasConfiguredWorker) return _fallbackNews();
+    try {
+      final query = category != null && category.isNotEmpty
+          ? '?category=${Uri.encodeQueryComponent(category)}'
+          : '';
+      final res = await http
+          .get(Uri.parse('$apiBaseUrl/api/v1/news$query'))
+          .timeout(const Duration(seconds: 12));
+      if (res.statusCode == 200) {
+        final decoded = jsonDecode(res.body) as Map<String, dynamic>;
+        final items = ((decoded['items'] as List?) ?? const [])
+            .map((e) =>
+                NewsArticleModel.fromJson(Map<String, dynamic>.from(e as Map)))
+            .toList();
+        if (items.isNotEmpty) return items;
+      }
+    } catch (_) {}
+    return _fallbackNews();
+  }
+
+  List<NewsArticleModel> _fallbackNews() => const [
+        NewsArticleModel(
+          id: 's57-brawlidays',
+          title: 'Season 57 Brawlidays 2026 & Calendar Rewards',
+          titleFa: 'سیزن ۵۷ برالیدیز ۲۰۲۶ و جوایز تقویم زمستانی',
+          summary: 'Festive winter tracks, special skins, and daily calendar rewards running through January 7, 2027.',
+          summaryFa: 'سیزن برالیدیز با جوایز روزانه تقویم، اسکین‌های ویژه و چالش‌های زمستانی تا ۷ ژانویه ۲۰۲۷ فعال است.',
+          category: 'official',
+          badgeFa: 'رسمی',
+          badgeEn: 'Official',
+          sourceName: 'StarrIQ Dispatch',
+          url: 'https://supercell.com/brawlstars/en/blog/',
+          imageUrl: 'https://cdn.brawlify.com/boxes/regular/5.png',
+          publishedAt: '2026-12-03T08:00:00Z',
+        ),
+        NewsArticleModel(
+          id: 's57-balance-meta',
+          title: 'December 2026 Meta Shifts: Draco, Hank & Mandy',
+          titleFa: 'تغییرات متای دسامبر ۲۰۲۶: Draco، Hank و Mandy',
+          summary: 'Balance shifts boosted Hank in Hot Zone, lifted Draco Super output, and elevated Mandy across long-range maps.',
+          summaryFa: 'باف‌های جدید Hank را در Hot Zone و Mandy را در مپ‌های باز Bounty و Knockout بسیار قوی‌تر کرده است.',
+          category: 'balance',
+          badgeFa: 'متا و بالانس',
+          badgeEn: 'Balance',
+          sourceName: 'Meta Tracker',
+          url: 'https://brawlhub.gg/balance-changes/',
+          imageUrl: 'https://cdn.brawlify.com/brawlers/borderless/16000065.png',
+          publishedAt: '2026-12-24T09:00:00Z',
+        ),
+        NewsArticleModel(
+          id: 's57-early-access',
+          title: 'New Brawlers: Thunder Frogs, Rey & Ruby Boxes',
+          titleFa: 'براولرهای جدید: Thunder Frogs، Rey و Ruby',
+          summary: 'Legendary Artillery Thunder Frogs and Mythic duo Rey & Ruby enter the arena via Early Access event boxes.',
+          summaryFa: 'براولر افسانه‌ای Thunder Frogs و زوج میتیک Rey و Ruby با باکس‌های زودهنگام وارد بازی شدند.',
+          category: 'early_access',
+          badgeFa: 'زودهنگام',
+          badgeEn: 'Early Access',
+          sourceName: 'Starr Road Watch',
+          url: 'https://supercell.com/brawlstars/en/blog/',
+          imageUrl: 'https://cdn.brawlify.com/boxes/regular/4.png',
+          publishedAt: '2026-12-15T12:00:00Z',
+        ),
+      ];
+
+  Future<VisionSyncModel> scanResourcesWithVision({
+    required String imageBase64,
+    required String imageMimeType,
+    required String locale,
+  }) async {
+    if (!hasConfiguredWorker) {
+      throw Exception('WORKER_URL_MISSING');
+    }
+    final res = await http
+        .post(
+          Uri.parse('$apiBaseUrl/api/v1/ai/vision-sync'),
+          headers: {'Content-Type': 'application/json'},
+          body: jsonEncode({
+            'imageBase64': imageBase64,
+            'imageMimeType': imageMimeType,
+            'locale': locale,
+          }),
+        )
+        .timeout(const Duration(seconds: 28));
+
+    if (res.statusCode != 200) {
+      throw Exception('VISION_${res.statusCode}');
+    }
+    return VisionSyncModel.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
+  }
+
   Future<DeepIntelligenceModel?> fetchDeepIntelligence({
     required PlayerProfileModel player,
     required List<BattleLogEntryModel> battleLog,
+    required ResourcesModel resources,
   }) async {
     if (!hasConfiguredWorker || player.isDemo) {
       return null;
@@ -234,7 +329,7 @@ class StarrIqRepository {
                     .toList(),
               },
               'battleLog': battleLog.map((b) => b.toJson()).toList(),
-              'resources': ResourcesModel.empty.toJson(),
+              'resources': resources.toJson(),
             }),
           )
           .timeout(const Duration(seconds: 12));
@@ -255,6 +350,8 @@ class StarrIqRepository {
     required FullAnalysisReport analysis,
     required SeasonModel season,
     required RealHistoryStats historyStats,
+    required ResourcesModel resources,
+    required PersonalMemoryModel memory,
     required List<ChatMessageModel> history,
     BrawlerModel? focusedBrawler,
     String? imageBase64,
@@ -264,6 +361,7 @@ class StarrIqRepository {
       throw Exception('WORKER_URL_MISSING');
     }
 
+    final trWindow = ProgressionData.getWindowForTrophies(player.trophies);
     final payload = {
       'message': message,
       'locale': locale,
@@ -282,21 +380,31 @@ class StarrIqRepository {
         if (player.rankedHighestTier.isNotEmpty)
           'rankedHighest': player.rankedHighestTier,
         if (player.fameTier.isNotEmpty) 'fameTier': player.fameTier,
+        if (player.famePoints > 0) 'famePoints': player.famePoints,
         if (player.prestigeCount > 0) 'prestigeCount': player.prestigeCount,
         'ownedBrawlers': player.ownedBrawlersCount,
-        'totalBrawlers':
-            player.totalBrawlersInGame > 0 ? player.totalBrawlersInGame : player.brawlers.length,
+        'totalBrawlers': player.totalBrawlersInGame > 0
+            ? player.totalBrawlersInGame
+            : player.brawlers.length,
         'power11Count': player.power11Count,
         'hyperchargeCount': player.hyperchargeCount,
+        if (resources.hasValues) 'resources': resources.toJson(),
+        if (memory.hasContent) 'personalMemory': memory.toJson(),
+        'trophyRoadNext': {
+          'target': trWindow.next.trophies,
+          'remaining': (trWindow.next.trophies - player.trophies).clamp(0, 200000),
+          'rewardLabel':
+              locale == 'fa' ? trWindow.next.rewardLabelFa : trWindow.next.rewardLabelEn,
+        },
         if (historyStats.totalStoredMatches > 0)
           'battleLogSummary': historyStats.toSummaryJson(),
         'powerIndex': analysis.powerIndex.toJson(),
         'topUpgradeCandidates': analysis.upgradePriorities
-            .take(5)
+            .take(6)
             .map((u) => u.toJson())
             .toList(),
         'easyPushBrawlers': analysis.milestones.easyPushBrawlers
-            .take(5)
+            .take(6)
             .map((e) => e.toJson())
             .toList(),
         'seasonEndsAtUtc': season.endsAtUtc.toUtc().toIso8601String(),
@@ -327,14 +435,16 @@ class StarrIqRepository {
                 .map((g) => g.name)
                 .toList(),
           },
+        // Full owned roster for exact proximity & goal math
         'brawlerRosterCompact': player.brawlers
-            .take(50)
             .map((b) => {
                   'id': b.id,
                   'name': b.name,
                   'power': b.power,
                   'trophies': b.trophies,
+                  'highest': b.highestTrophies,
                   'hc': b.hasHypercharge,
+                  'streak': b.currentWinStreak,
                 })
             .toList(),
       },
@@ -342,13 +452,13 @@ class StarrIqRepository {
           .where((m) => !m.isError)
           .toList()
           .reversed
-          .take(6)
+          .take(8)
           .toList()
           .reversed
           .map((m) => {'role': m.role, 'content': m.text})
           .toList(),
-      'imageBase64': ?imageBase64,
-      'imageMimeType': ?imageMimeType,
+      if (imageBase64 != null) 'imageBase64': imageBase64,
+      if (imageMimeType != null) 'imageMimeType': imageMimeType,
     };
 
     final res = await http
@@ -357,7 +467,7 @@ class StarrIqRepository {
           headers: {'Content-Type': 'application/json'},
           body: jsonEncode(payload),
         )
-        .timeout(const Duration(seconds: 38));
+        .timeout(const Duration(seconds: 40));
 
     if (res.statusCode != 200) {
       throw Exception('AI_CHAT_${res.statusCode}');
@@ -372,7 +482,10 @@ class StarrIqRepository {
 
     return AiChatReplyBundle(
       reply: (decoded['reply'] as String?) ?? '',
-      model: (decoded['model'] as String?) ?? 'gemini-3.1-flash-lite',
+      thinkingSteps: ((decoded['thinkingSteps'] as List?) ?? const [])
+          .map((e) => e.toString())
+          .toList(),
+      engine: (decoded['engine'] as String?) ?? 'StarrIQ Tactical Core',
       toolEvents: ((decoded['toolEvents'] as List?) ?? const [])
           .map((e) => ToolEventModel.fromJson(Map<String, dynamic>.from(e as Map)))
           .toList(),

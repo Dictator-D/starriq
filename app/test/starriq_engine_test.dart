@@ -152,7 +152,7 @@ void main() {
     expect(ChatWidgetModel.tryParse({'type': 'unknown_widget'}), isNull);
   });
 
-  testWidgets('StarrIQ boots in Persian RTL Onboarding screen (v1.1.0 copy)', (tester) async {
+  testWidgets('StarrIQ boots in Persian RTL Onboarding screen (v1.2.0 white-label)', (tester) async {
     SharedPreferences.setMockInitialValues({});
     final state = StarrAppState(repository: StarrIqRepository());
     await state.bootstrap();
@@ -162,6 +162,7 @@ void main() {
 
     expect(state.locale, const Locale('fa'));
     expect(find.text('StarrIQ'), findsOneWidget);
-    expect(find.text('اتصال زنده به اکانت'), findsOneWidget);
+    expect(find.text('پلیر آیدی خود را وارد کنید'), findsOneWidget);
+    expect(find.text('اتصال به اکانت'), findsOneWidget);
   });
 }

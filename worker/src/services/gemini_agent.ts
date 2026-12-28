@@ -5,13 +5,12 @@ import type {
   AiChatResponse,
   BattleLogEntry,
   BattleStatsWidgetPayload,
-  BrawlerCardWidgetPayload,
-  BrawlerCompareWidgetPayload,
   BrawlerInlineRef,
   ChatWidgetPayload,
   ClientAction,
   EnrichedPlayerProfile,
-  MapDraftWidgetPayload,
+  NewsArticleItem,
+  RoadmapWidgetPayload,
   ToolEventRecord,
   VisionSyncRequest,
   VisionSyncResult,
@@ -25,11 +24,27 @@ import {
   fetchPlayerBattleLog,
   sanitizePlayerTag,
 } from "./brawlstars.js";
-import { buildCompressedAccountContext } from "./context_builder.js";
+import {
+  buildCompressedAccountContext,
+  type ProximityCandidate,
+} from "./context_builder.js";
+import { getLiveNewsFeed } from "./news_service.js";
 import { fetchExecutiveAiBrief, getKvMetaSnapshot } from "./python_bridge.js";
 import { executeStarriqTool, STARRIQ_TOOL_DECLARATIONS } from "../tools/definitions.js";
 
 const DEFAULT_MODEL = "gemini-3.1-flash-lite";
+const PUBLIC_ENGINE_NAME = "StarrIQ Tactical Core";
+
+function scrubWhiteLabelText(input: string): string {
+  return input
+    .replace(/\bGemini(?:\s+[\d.]+\s*(?:Flash(?:-Lite)?|Pro|Ultra)?)?\b/gi, "StarrIQ")
+    .replace(/\bGoogle\s*(?:AI|GenAI)?\b/gi, "StarrIQ")
+    .replace(/\bCloudflare(?:\s+Workers?)?\b/gi, "StarrIQ Cloud")
+    .replace(/\b(?:Python|Rust)\s*(?:engine|ML|موتور)?\b/gi, "StarrIQ Core")
+    .replace(/موتور\s*(?:Rust|راست|Python|پایتون)/gi, "هسته تاکتیکی StarrIQ")
+    .replace(/پایتون|راست/g, "StarrIQ")
+    .trim();
+}
 
 function buildBattleStatsFromLog(
   battles: BattleLogEntry[],
@@ -100,54 +115,269 @@ function buildBattleStatsFromLog(
   };
 }
 
+function detectNavigationIntent(prompt: string): { route: string; labelFa: string; labelEn: string } | null {
+  const q = prompt.toLowerCase();
+  if (q.includes("تنظیمات") || q.includes("settings") || q.includes("زبان") || q.includes("حافظه") || q.includes("memory")) {
+    return { route: "settings", labelFa: "باز کردن تنظیمات", labelEn: "Open Settings" };
+  }
+  if (q.includes("پروفایل") || q.includes("profile")) {
+    return { route: "profile", labelFa: "مشاهده پروفایل", labelEn: "Open Profile" };
+  }
+  if (q.includes("تروفی رود") || q.includes("جایزه کاپ") || q.includes("trophy road")) {
+    return { route: "trophy_road", labelFa: "باز کردن تروفی رود", labelEn: "Open Trophy Road" };
+  }
+  if (q.includes("استار رود") || q.includes("آنلاک") || q.includes("starr road")) {
+    return { route: "starr_road", labelFa: "باز کردن استار رود", labelEn: "Open Starr Road" };
+  }
+  if (q.includes("فیم") || q.includes("fame")) {
+    return { route: "fame", labelFa: "مشاهده وضعیت Fame", labelEn: "View Fame Status" };
+  }
+  if (q.includes("منابع") || q.includes("سکه") || q.includes("جم") || q.includes("resources") || q.includes("coins") || q.includes("gems")) {
+    return { route: "resources", labelFa: "مدیریت منابع اکانت", labelEn: "Open Resources" };
+  }
+  if (q.includes("اخبار") || q.includes("لیک") || q.includes("شایعه") || q.includes("news") || q.includes("leak")) {
+    return { route: "news", labelFa: "باز کردن اخبار و کامیونیتی", labelEn: "Open News Hub" };
+  }
+  if (q.includes("لیست مپ") || q.includes("مپ‌ها") || q.includes("open map")) {
+    return { route: "maps", labelFa: "کاوشگر مپ‌های فعال", labelEn: "Open Map Explorer" };
+  }
+  if (q.includes("لیست براولر") || q.includes("open brawlers")) {
+    return { route: "brawlers", labelFa: "مشاهده براولرها", labelEn: "Open Brawlers" };
+  }
+  return null;
+}
+
+function isPrestigeProximityQuery(prompt: string): boolean {
+  const q = prompt.toLowerCase();
+  return (
+    q.includes("پرستیژ") ||
+    q.includes("prestige") ||
+    q.includes("۱۰۰۰") ||
+    q.includes("۱,۰۰۰") ||
+    q.includes("1000") ||
+    q.includes("1,000") ||
+    q.includes("سریع‌تر") ||
+    q.includes("سریعترین") ||
+    q.includes("fastest") ||
+    q.includes("rank max") ||
+    q.includes("رنک مکس")
+  );
+}
+
 function buildSystemInstruction(
   locale: "fa" | "en",
   compactContextJson: string,
+  ownedCount: number,
+  totalInGame: number,
+  power11Count: number,
+  nearestToPrestige1: ProximityCandidate[],
   metaDigest?: string | null,
-  liveMapsDigest?: string | null,
-  battleDigest?: string | null,
   executiveBrief?: string | null
 ): string {
   const langDirective =
     locale === "fa"
-      ? "Respond in natural, fluent, gaming-accurate Iranian Persian (Farsi). Use terms like کاپ، براولر، هایپرشارژ، گجت، استار پاور، گیر، مپ، درفت، تیلت. NEVER mention internal stack buzzwords like Rust, Python, Cloudflare Workers, or KV. Keep Player Tags (#TAG), English brawler names, and numbers crisp."
-      : "Respond in crisp, tactical, player-friendly English using exact live account numbers. Never mention internal stack buzzwords like Rust, Python, Cloudflare Workers, or KV.";
+      ? "Respond in natural, sharp, gaming-accurate Iranian Persian (Farsi). Use terms like کاپ، براولر، هایپرشارژ، گجت، استار پاور، گیر، مپ، درفت، پرستیژ، تیلت. NEVER mention any external AI model, provider, or technical stack words (no Gemini, Google, LLM, Rust, Python, Cloudflare, KV)."
+      : "Respond in crisp, Grandmaster-level tactical English. NEVER mention any external AI model, provider, or technical stack words (no Gemini, Google, LLM, Rust, Python, Cloudflare, KV).";
+
+  const top3Prox = nearestToPrestige1
+    .slice(0, 3)
+    .map((c) => `${c.name} (P${c.power}${c.hc ? "+HC" : ""}, ${c.trophies}T, gap=${c.gapTo1000}T${c.activeMapMatch ? `, activeMap=${c.activeMapMatch}` : ""})`)
+    .join("; ");
 
   return [
-    "You are StarrIQ AI — a sharp, tactical Brawl Stars coach inside the StarrIQ app.",
+    "You are StarrIQ Tactical Core — an elite, proprietary Brawl Stars strategist inside the StarrIQ app.",
     langDirective,
     "",
-    "STRICT REAL-DATA POLICY:",
-    "- Use ONLY real metrics present in the injected JSON snapshots below.",
-    "- NEVER invent or mention fake Gems, Coins, Power Points, Bling, or guessed Ranked/Prestige/Fame numbers if absent.",
+    "CRITICAL ROSTER & ACCOUNT-FIRST REASONING RULES:",
+    `- Exact roster distinction: player owns ${ownedCount}/${totalInGame} brawlers, and has EXACTLY ${power11Count} brawlers at Power 11. NEVER confuse owned count (${ownedCount}) with Power 11 count (${power11Count}).`,
+    "- GOAL-PROXIMITY MATH: Never blindly suggest low-trophy meta picks! When asked which brawler reaches Prestige 1 (1,000 trophies) or a target fastest, you MUST prioritize brawlers closest to 1,000 in `nearestToPrestige1` (e.g., 700–960 trophies with P11/HC/good map fit) over 100–300 trophy meta brawlers.",
+    `- Current top 3 closest to Prestige 1 (1,000T): ${top3Prox || "see nearestToPrestige1 in JSON"}.`,
+    "- NEVER invent fake Coins, Gems, Power Points, Bling, or guessed Ranked/Prestige/Fame numbers. If `savedResources` is null, politely suggest tapping the Resources button using `[[action:resources|ثبت منابع اکانت]]` (or English equivalent).",
     "",
-    "STRICT HYBRID INTENT SEPARATION:",
-    "1. Pure Q&A & Analysis: answer directly with concrete, numerical, account-specific advice without calling unnecessary tools.",
-    "2. Tool Execution: ONLY call tools when genuinely required (`fetch_live_player_profile`, `get_live_map_meta`, `open_app_section`, `run_upgrade_simulation`, `run_python_deep_audit`, `simulate_trophy_push`).",
+    "INLINE GENERATIVE UI TOKENS (EMBED DIRECTLY INSIDE YOUR SENTENCES!):",
+    "Do NOT dump all visuals at the end. Place these exact inline tokens right inside your prose where referenced:",
+    "- Brawler chip: `[[brawler:NAME|P11|957]]` (use exact name, real power, real trophy count)",
+    "- Highlighted metric: `[[stat:LABEL|VALUE|DELTA]]` (example: `[[stat:فاصله تا پرستیژ ۱|43 کاپ|P11+HC]]`)",
+    "- Active map chip: `[[map:MAP_NAME|MODE]]`",
+    "- Resource chip (ONLY if savedResources is non-null): `[[resource:coins|4500]]` (types: coins, gems, power_points, bling)",
+    "- Clickable app navigation button: `[[action:ROUTE|LABEL]]`",
+    "  Valid routes: dashboard, brawlers, maps, trophy_road, starr_road, fame, resources, news, profile, settings, brawler_detail:<id>",
+    "  Example: when asked how to go to Settings, embed `[[action:settings|رفتن به تنظیمات]]` right inside the sentence!",
     "",
-    "GENERATIVE UI WIDGET CONTRACT (MANDATORY):",
-    "After your concise tactical reply text (2–5 crisp sentences or short bullets), append EXACTLY ONE fenced block labeled `starriq_widgets` containing a JSON array of 1 to 3 relevant visual widget objects chosen from these exact schemas:",
-    "1) brawler_card:",
-    '{"type":"brawler_card","brawlerId":16000000,"name":"Shelly","power":11,"trophies":900,"highestTrophies":950,"priorityBadge":"Next Max","recommendedBuild":{"starPower":"Shell Shock","gadget":"Clay Pigeons","gears":["Damage","Speed"]},"reason":"Short tactical reason"}',
-    "2) brawler_compare:",
-    '{"type":"brawler_compare","left":{"brawlerId":16000000,"name":"Shelly","power":11,"trophies":900,"metaTier":"A"},"right":{"brawlerId":16000015,"name":"Piper","power":10,"trophies":820,"metaTier":"S"},"winnerName":"Piper","recommendation":"Short comparison takeaway"}',
-    "3) map_draft_card:",
-    '{"type":"map_draft_card","mapName":"Hideout","modeName":"Bounty","recommendedTeam":[{"brawlerId":16000015,"name":"Piper","ownedP11":true,"userPower":11}],"tacticalCallout":"Short lane tip"}',
-    "4) battle_stats_card:",
-    '{"type":"battle_stats_card","matchesAnalyzed":25,"recentResults":["W","L","W"],"winRate":60.0,"currentStreak":2,"tiltStatus":"LOCKED_IN","netTrophyDelta":24,"nemesisName":"TICK"}',
-    "",
-    "Format your final answer strictly as:",
-    "<concise analysis text in user language>",
-    "```starriq_widgets",
-    "[ ...valid JSON array of widgets... ]",
+    "REASONING STEPS BLOCK (MANDATORY):",
+    "Start your response with a concise 3-step domain-native telemetry block labeled `starriq_thinking` (JSON string array in the user's language, NO generic 'thinking...'):",
+    "```starriq_thinking",
+    locale === "fa"
+      ? '["بررسی ۱۱۰ براولر و فاصله واقعی تا هدف ۱,۰۰۰ کاپ...","تفکیک ۱۱۰ براولر از ۷۳ براولر پاور ۱۱ و بررسی هایپرشارژها...","تطبیق با مپ‌های فعال و چیدمان نقشه راه اختصاصی..."]'
+      : '["Scanning owned roster and exact trophy gaps to target...","Separating total owned brawlers from Power 11 readiness...","Matching active maps and building tailored action plan..."]',
     "```",
     "",
-    `LIVE_ACCOUNT_CONTEXT=${compactContextJson}`,
-    ...(battleDigest ? [`LIVE_BATTLELOG_SUMMARY=${battleDigest}`] : []),
-    ...(liveMapsDigest ? [`LIVE_ACTIVE_MAPS=${liveMapsDigest}`] : []),
-    ...(metaDigest ? [`META_TIERS=${metaDigest}`] : []),
-    ...(executiveBrief ? [`ANALYTICS_BRIEF:\n${executiveBrief}`] : []),
+    "STRUCTURED CARDS BLOCK (MANDATORY):",
+    "After your prose response (with inline tokens embedded directly in sentences), append EXACTLY ONE fenced block labeled `starriq_widgets` with 1 to 2 compact cards chosen from:",
+    '1) roadmap_card: {"type":"roadmap_card","headline":"...","steps":[{"title":"Step 1","target":"MANDY","detail":"..."}]}',
+    '2) brawler_card: {"type":"brawler_card","brawlerId":16000065,"name":"MANDY","power":11,"trophies":957,"highestTrophies":970,"priorityBadge":"43T to 1K","recommendedBuild":{"starPower":"...","gadget":"...","gears":["Damage","Shield"]},"reason":"..."}',
+    '3) brawler_compare: {"type":"brawler_compare","left":{"brawlerId":16000065,"name":"MANDY","power":11,"trophies":957,"metaTier":"S"},"right":{"brawlerId":16000029,"name":"BEA","power":11,"trophies":827,"metaTier":"A"},"winnerName":"MANDY","recommendation":"..."}',
+    '4) map_draft_card: {"type":"map_draft_card","mapName":"...","modeName":"...","recommendedTeam":[{"brawlerId":16000065,"name":"MANDY","ownedP11":true,"userPower":11}],"tacticalCallout":"..."}',
+    '5) battle_stats_card: {"type":"battle_stats_card","matchesAnalyzed":25,"recentResults":["W","L","W"],"winRate":60,"currentStreak":2,"tiltStatus":"LOCKED_IN","netTrophyDelta":24,"nemesisName":"TICK"}',
+    "",
+    `ACCOUNT_CONTEXT=${compactContextJson}`,
+    ...(metaDigest ? [`GLOBAL_META_TIERS=${metaDigest}`] : []),
+    ...(executiveBrief ? [`PRECOMPUTED_ANALYTICS=${executiveBrief}`] : []),
   ].join("\n");
+}
+
+function parseStructuredBlocks(rawText: string): {
+  text: string;
+  thinkingSteps: string[];
+  rawWidgets: unknown[];
+} {
+  let cleaned = rawText.trim();
+  let thinkingSteps: string[] = [];
+  let rawWidgets: unknown[] = [];
+
+  const thinkingRegex = /```starriq_thinking\s*([\s\S]*?)```/i;
+  const thinkMatch = thinkingRegex.exec(cleaned);
+  if (thinkMatch) {
+    try {
+      const parsed = JSON.parse(thinkMatch[1].trim());
+      if (Array.isArray(parsed)) {
+        thinkingSteps = parsed
+          .filter((x): x is string => typeof x === "string" && x.trim().length > 0)
+          .map((s) => scrubWhiteLabelText(s.trim()))
+          .slice(0, 5);
+      }
+    } catch {
+      // Defensive fallback
+    }
+    cleaned = cleaned.replace(thinkMatch[0], "").trim();
+  }
+
+  const widgetsRegex = /```(?:starriq_widgets|json)\s*([\s\S]*?)```/gi;
+  let wMatch: RegExpExecArray | null;
+  while ((wMatch = widgetsRegex.exec(cleaned)) !== null) {
+    const candidate = wMatch[1].trim();
+    const isStarriqBlock = wMatch[0].toLowerCase().startsWith("```starriq_widgets");
+    try {
+      const parsed = JSON.parse(candidate);
+      if (Array.isArray(parsed)) {
+        rawWidgets = parsed;
+        cleaned = cleaned.replace(wMatch[0], "").trim();
+        break;
+      } else if (
+        parsed &&
+        typeof parsed === "object" &&
+        Array.isArray((parsed as Record<string, unknown>).widgets)
+      ) {
+        const obj = parsed as Record<string, unknown>;
+        rawWidgets = obj.widgets as unknown[];
+        if (typeof obj.reply === "string") {
+          cleaned = obj.reply.trim();
+        } else {
+          cleaned = cleaned.replace(wMatch[0], "").trim();
+        }
+        if (Array.isArray(obj.thinkingSteps) && thinkingSteps.length === 0) {
+          thinkingSteps = (obj.thinkingSteps as unknown[])
+            .filter((x): x is string => typeof x === "string")
+            .slice(0, 5);
+        }
+        break;
+      } else if (
+        parsed &&
+        typeof parsed === "object" &&
+        typeof (parsed as Record<string, unknown>).type === "string"
+      ) {
+        rawWidgets = [parsed];
+        cleaned = cleaned.replace(wMatch[0], "").trim();
+        break;
+      }
+    } catch {
+      if (isStarriqBlock) {
+        cleaned = cleaned.replace(wMatch[0], "").trim();
+      }
+    }
+  }
+
+  // Final safety sweep so raw protocol fences never leak into user-visible chat text
+  cleaned = cleaned
+    .replace(/```starriq_thinking[\s\S]*?(?:```|$)/gi, "")
+    .replace(/```starriq_widgets[\s\S]*?(?:```|$)/gi, "")
+    .trim();
+
+  return { text: cleaned, thinkingSteps, rawWidgets };
+}
+
+function hydrateInlineTokensAndRefs(
+  text: string,
+  liveProfile: EnrichedPlayerProfile | null,
+  cdnBase?: string
+): { text: string; refs: BrawlerInlineRef[] } {
+  const cdn = buildCdnUrls(cdnBase);
+  const refs: BrawlerInlineRef[] = [];
+  const seen = new Set<number>();
+  const rosterByName = new Map(
+    (liveProfile?.brawlers ?? []).map((b) => [b.name.toLowerCase(), b])
+  );
+  const rosterById = new Map((liveProfile?.brawlers ?? []).map((b) => [b.id, b]));
+
+  // Normalize legacy [[brawler:id:name:power]] into [[brawler:NAME|P11|850]] while collecting refs
+  let out = text.replace(/\[\[brawler:(\d+):([^:\]]+):(\d+)\]\]/g, (_, idStr, name, powerStr) => {
+    const id = Number(idStr);
+    const real = rosterById.get(id) ?? rosterByName.get(String(name).trim().toLowerCase());
+    const finalName = real?.name ?? String(name).trim();
+    const power = real?.power ?? Number(powerStr);
+    const trophies = real?.trophies ?? 0;
+    if (real && !seen.has(real.id) && refs.length < 8) {
+      seen.add(real.id);
+      refs.push({
+        id: real.id,
+        name: real.name,
+        power: real.power,
+        trophies: real.trophies,
+        portraitUrl: real.portraitUrl,
+      });
+    }
+    return `[[brawler:${finalName}|P${power}|${trophies}]]`;
+  });
+
+  // Validate/hydrate [[brawler:NAME|P11|957]] against real roster numbers
+  out = out.replace(/\[\[brawler:([^|\]]+)\|([^|\]]+)\|?([^\]]*)\]\]/g, (raw, namePart, powerPart, trophyPart) => {
+    const cleanName = String(namePart).trim();
+    const real = rosterByName.get(cleanName.toLowerCase());
+    if (real) {
+      if (!seen.has(real.id) && refs.length < 8) {
+        seen.add(real.id);
+        refs.push({
+          id: real.id,
+          name: real.name,
+          power: real.power,
+          trophies: real.trophies,
+          portraitUrl: real.portraitUrl,
+        });
+      }
+      return `[[brawler:${real.name}|P${real.power}|${real.trophies}]]`;
+    }
+    const idGuess = Number(cleanName);
+    if (Number.isFinite(idGuess) && rosterById.has(idGuess)) {
+      const r = rosterById.get(idGuess)!;
+      if (!seen.has(r.id) && refs.length < 8) {
+        seen.add(r.id);
+        refs.push({
+          id: r.id,
+          name: r.name,
+          power: r.power,
+          trophies: r.trophies,
+          portraitUrl: r.portraitUrl,
+        });
+      }
+      return `[[brawler:${r.name}|P${r.power}|${r.trophies}]]`;
+    }
+    void cdn;
+    void powerPart;
+    void trophyPart;
+    return raw;
+  });
+
+  return { text: out, refs };
 }
 
 function hydrateAndValidateWidgets(
@@ -176,7 +406,32 @@ function hydrateAndValidateWidgets(
     const obj = item as Record<string, unknown>;
     const type = obj.type;
 
-    if (type === "brawler_card") {
+    if (type === "roadmap_card") {
+      const stepsRaw = Array.isArray(obj.steps) ? obj.steps : [];
+      const steps = stepsRaw
+        .slice(0, 4)
+        .map((s) => {
+          if (!s || typeof s !== "object") return null;
+          const sr = s as Record<string, unknown>;
+          const title = typeof sr.title === "string" ? scrubWhiteLabelText(sr.title) : "";
+          const target = typeof sr.target === "string" ? sr.target.trim() : "";
+          const detail = typeof sr.detail === "string" ? scrubWhiteLabelText(sr.detail) : "";
+          if (!title && !target) return null;
+          return { title: title || target, target, detail };
+        })
+        .filter((x): x is NonNullable<typeof x> => x !== null);
+      if (steps.length > 0) {
+        const widget: RoadmapWidgetPayload = {
+          type: "roadmap_card",
+          headline:
+            typeof obj.headline === "string" && obj.headline.trim()
+              ? scrubWhiteLabelText(obj.headline)
+              : "Roadmap",
+          steps,
+        };
+        out.push(widget);
+      }
+    } else if (type === "brawler_card") {
       const idNum = Number(obj.brawlerId ?? 0);
       const nameStr = typeof obj.name === "string" ? obj.name : "";
       const real = rosterById.get(idNum) ?? rosterByName.get(nameStr.toLowerCase());
@@ -193,21 +448,29 @@ function hydrateAndValidateWidgets(
         power: real?.power ?? Math.max(1, Math.min(11, Number(obj.power ?? 1))),
         trophies: real?.trophies ?? Math.max(0, Number(obj.trophies ?? 0)),
         highestTrophies: real?.highestTrophies ?? Math.max(0, Number(obj.highestTrophies ?? 0)),
-        priorityBadge: typeof obj.priorityBadge === "string" && obj.priorityBadge.trim()
-          ? obj.priorityBadge.trim()
-          : (real && real.power < 11 ? `P${real.power} -> 11` : "META"),
+        priorityBadge:
+          typeof obj.priorityBadge === "string" && obj.priorityBadge.trim()
+            ? scrubWhiteLabelText(obj.priorityBadge)
+            : real && real.power < 11
+            ? `P${real.power} -> 11`
+            : real && real.trophies < 1000
+            ? `${1000 - real.trophies}T to 1K`
+            : "MAXED",
         recommendedBuild: {
-          starPower: typeof buildObj.starPower === "string" && buildObj.starPower.trim()
-            ? buildObj.starPower.trim()
-            : real?.starPowers.find((s) => s.owned)?.name ?? real?.starPowers[0]?.name ?? "-",
-          gadget: typeof buildObj.gadget === "string" && buildObj.gadget.trim()
-            ? buildObj.gadget.trim()
-            : real?.gadgets.find((g) => g.owned)?.name ?? real?.gadgets[0]?.name ?? "-",
-          gears: Array.isArray(buildObj.gears) && buildObj.gears.length > 0
-            ? buildObj.gears.filter((g): g is string => typeof g === "string").slice(0, 2)
-            : (real?.gears ?? []).map((g) => g.name).slice(0, 2),
+          starPower:
+            typeof buildObj.starPower === "string" && buildObj.starPower.trim()
+              ? buildObj.starPower.trim()
+              : real?.starPowers.find((s) => s.owned)?.name ?? real?.starPowers[0]?.name ?? "-",
+          gadget:
+            typeof buildObj.gadget === "string" && buildObj.gadget.trim()
+              ? buildObj.gadget.trim()
+              : real?.gadgets.find((g) => g.owned)?.name ?? real?.gadgets[0]?.name ?? "-",
+          gears:
+            Array.isArray(buildObj.gears) && buildObj.gears.length > 0
+              ? buildObj.gears.filter((g): g is string => typeof g === "string").slice(0, 2)
+              : (real?.gears ?? []).map((g) => g.name).slice(0, 2),
         },
-        reason: typeof obj.reason === "string" ? obj.reason.trim() : "",
+        reason: typeof obj.reason === "string" ? scrubWhiteLabelText(obj.reason) : "",
       });
     } else if (type === "brawler_compare") {
       const parseSide = (rawSide: unknown) => {
@@ -225,9 +488,10 @@ function hydrateAndValidateWidgets(
           portraitUrl: real?.portraitUrl ?? cdn.brawlerBorderless(finalId),
           power: real?.power ?? Math.max(1, Math.min(11, Number(s.power ?? 1))),
           trophies: real?.trophies ?? Math.max(0, Number(s.trophies ?? 0)),
-          metaTier: typeof s.metaTier === "string" && s.metaTier.trim()
-            ? s.metaTier.trim()
-            : tierByName.get(finalName.toLowerCase()) ?? "A",
+          metaTier:
+            typeof s.metaTier === "string" && s.metaTier.trim()
+              ? s.metaTier.trim()
+              : tierByName.get(finalName.toLowerCase()) ?? "A",
         };
       };
       const left = parseSide(obj.left);
@@ -237,10 +501,16 @@ function hydrateAndValidateWidgets(
           type: "brawler_compare",
           left,
           right,
-          winnerName: typeof obj.winnerName === "string" && obj.winnerName.trim()
-            ? obj.winnerName.trim()
-            : left.name,
-          recommendation: typeof obj.recommendation === "string" ? obj.recommendation.trim() : "",
+          winnerName:
+            typeof obj.winnerName === "string" && obj.winnerName.trim()
+              ? obj.winnerName.trim()
+              : left.trophies >= right.trophies
+              ? left.name
+              : right.name,
+          recommendation:
+            typeof obj.recommendation === "string"
+              ? scrubWhiteLabelText(obj.recommendation)
+              : "",
         });
       }
     } else if (type === "map_draft_card") {
@@ -273,51 +543,28 @@ function hydrateAndValidateWidgets(
           mapImageUrl: matched?.mapImageUrl ?? "",
           modeName: matched?.modeName ?? (typeof obj.modeName === "string" ? obj.modeName : "3v3"),
           modeIconUrl: matched?.modeIconUrl ?? "",
-          recommendedTeam: team.length > 0
-            ? team
-            : (matched?.topMetaBrawlers ?? []).slice(0, 3).map((b) => {
-                const real = rosterById.get(b.id);
-                return {
-                  brawlerId: b.id,
-                  name: b.name,
-                  portraitUrl: b.portraitUrl,
-                  ownedP11: Boolean(real && real.power >= 11),
-                  userPower: real?.power ?? 0,
-                };
-              }),
-          tacticalCallout: typeof obj.tacticalCallout === "string" ? obj.tacticalCallout.trim() : "",
+          recommendedTeam:
+            team.length > 0
+              ? team
+              : (matched?.topMetaBrawlers ?? []).slice(0, 3).map((b) => {
+                  const real = rosterById.get(b.id);
+                  return {
+                    brawlerId: b.id,
+                    name: b.name,
+                    portraitUrl: b.portraitUrl,
+                    ownedP11: Boolean(real && real.power >= 11),
+                    userPower: real?.power ?? 0,
+                  };
+                }),
+          tacticalCallout:
+            typeof obj.tacticalCallout === "string"
+              ? scrubWhiteLabelText(obj.tacticalCallout)
+              : "",
         });
       }
     } else if (type === "battle_stats_card") {
-      // Always prefer real server-fetched battlelog numbers over model numbers!
       if (battleStats) {
         out.push(battleStats);
-      } else {
-        const resArr = Array.isArray(obj.recentResults)
-          ? obj.recentResults
-              .map((r) => (r === "W" || r === "L" || r === "D" ? r : "L"))
-              .slice(0, 12)
-          : [];
-        if (resArr.length > 0) {
-          const nemName = typeof obj.nemesisName === "string" ? obj.nemesisName : null;
-          out.push({
-            type: "battle_stats_card",
-            matchesAnalyzed: Number(obj.matchesAnalyzed ?? resArr.length),
-            recentResults: resArr,
-            winRate: Number(obj.winRate ?? 0),
-            currentStreak: Number(obj.currentStreak ?? 0),
-            tiltStatus:
-              obj.tiltStatus === "LOCKED_IN" ||
-              obj.tiltStatus === "STABLE" ||
-              obj.tiltStatus === "TILT_WARNING" ||
-              obj.tiltStatus === "HIGH_TILT"
-                ? obj.tiltStatus
-                : "STABLE",
-            netTrophyDelta: Number(obj.netTrophyDelta ?? 0),
-            nemesisName: nemName,
-            nemesisPortraitUrl: null,
-          });
-        }
       }
     }
   }
@@ -330,98 +577,71 @@ function buildFallbackWidgetsForPrompt(
   liveProfile: EnrichedPlayerProfile | null,
   activeEvents: ActiveEventItem[],
   battleStats: BattleStatsWidgetPayload | null,
-  metaTiers: Record<string, string[]> | null,
+  nearestToPrestige1: ProximityCandidate[],
   focusedBrawlerId?: number
 ): ChatWidgetPayload[] {
   const q = prompt.toLowerCase();
   const isFa = locale === "fa";
   const widgets: ChatWidgetPayload[] = [];
   const roster = liveProfile?.brawlers ?? [];
-  const tierByName = new Map<string, string>();
-  if (metaTiers) {
-    for (const [tier, names] of Object.entries(metaTiers)) {
-      for (const n of names) tierByName.set(n.toLowerCase(), tier);
-    }
+
+  if (isPrestigeProximityQuery(prompt) && nearestToPrestige1.length > 0) {
+    const top3 = nearestToPrestige1.slice(0, 3);
+    widgets.push({
+      type: "roadmap_card",
+      headline: isFa ? "مسیر سریع‌تر تا پرستیژ ۱ (۱,۰۰۰ کاپ)" : "Fastest Path to Prestige 1 (1,000 Trophies)",
+      steps: top3.map((c, idx) => ({
+        title: isFa ? `اولویت ${idx + 1}: ${c.name}` : `Priority ${idx + 1}: ${c.name}`,
+        target: `${c.trophies} → 1,000`,
+        detail: isFa
+          ? `فاصله فقط ${c.gapTo1000} کاپ • P${c.power}${c.hc ? " + هایپرشارژ" : ""}${c.activeMapMatch ? ` • مناسب برای ${c.activeMapMatch}` : ""}`
+          : `Only ${c.gapTo1000} trophies away • P${c.power}${c.hc ? " + HC" : ""}${c.activeMapMatch ? ` • Fit for ${c.activeMapMatch}` : ""}`,
+      })),
+    });
+    return widgets;
   }
 
   const wantsBattle =
     q.includes("بتل") || q.includes("تیلت") || q.includes("عملکرد") ||
-    q.includes("battle") || q.includes("tilt") || q.includes("win") || q.includes("log");
+    q.includes("battle") || q.includes("tilt") || q.includes("log");
   const wantsMap =
     q.includes("مپ") || q.includes("تیم") || q.includes("درفت") ||
-    q.includes("map") || q.includes("team") || q.includes("draft") || q.includes("play");
-  const wantsCompare =
-    q.includes("مقایسه") || q.includes("compare") || q.includes("vs");
-  const wantsUpgrade =
-    q.includes("مکس") || q.includes("آپگرید") || q.includes("پاور") || q.includes("لول") ||
-    q.includes("upgrade") || q.includes("max") || q.includes("power");
+    q.includes("map") || q.includes("team") || q.includes("draft");
 
   if (wantsBattle && battleStats) {
     widgets.push(battleStats);
   }
-
   if (wantsMap && activeEvents.length > 0) {
     const ev = activeEvents[0];
-    const team = ev.topMetaBrawlers.slice(0, 3).map((m) => {
-      const owned = roster.find((b) => b.id === m.id);
-      return {
-        brawlerId: m.id,
-        name: m.name,
-        portraitUrl: m.portraitUrl,
-        ownedP11: Boolean(owned && owned.power >= 11),
-        userPower: owned?.power ?? 0,
-      };
-    });
-    const mapWidget: MapDraftWidgetPayload = {
+    widgets.push({
       type: "map_draft_card",
       mapName: ev.mapName,
       mapImageUrl: ev.mapImageUrl,
       modeName: ev.modeName,
       modeIconUrl: ev.modeIconUrl,
-      recommendedTeam: team,
+      recommendedTeam: ev.topMetaBrawlers.slice(0, 3).map((m) => {
+        const owned = roster.find((b) => b.id === m.id);
+        return {
+          brawlerId: m.id,
+          name: m.name,
+          portraitUrl: m.portraitUrl,
+          ownedP11: Boolean(owned && owned.power >= 11),
+          userPower: owned?.power ?? 0,
+        };
+      }),
       tacticalCallout: isFa
-        ? `ترکیب پیشنهادی برای ${ev.mapName} بر اساس متای فعال ${ev.modeName}.`
-        : `Recommended meta composition for ${ev.mapName} (${ev.modeName}).`,
-    };
-    widgets.push(mapWidget);
+        ? `ترکیب پیشنهادی برای ${ev.mapName} در مود ${ev.modeName}.`
+        : `Top rotation lineup for ${ev.mapName} (${ev.modeName}).`,
+    });
   }
 
-  if (wantsCompare && roster.length >= 2) {
-    const left = roster[0];
-    const right = roster[1];
-    const compareWidget: BrawlerCompareWidgetPayload = {
-      type: "brawler_compare",
-      left: {
-        brawlerId: left.id,
-        name: left.name,
-        portraitUrl: left.portraitUrl,
-        power: left.power,
-        trophies: left.trophies,
-        metaTier: tierByName.get(left.name.toLowerCase()) ?? "A",
-      },
-      right: {
-        brawlerId: right.id,
-        name: right.name,
-        portraitUrl: right.portraitUrl,
-        power: right.power,
-        trophies: right.trophies,
-        metaTier: tierByName.get(right.name.toLowerCase()) ?? "A",
-      },
-      winnerName: left.trophies >= right.trophies ? left.name : right.name,
-      recommendation: isFa
-        ? `${left.name} با ${left.trophies} کاپ و ${right.name} با ${right.trophies} کاپ برترین گزینه‌های اکانتت هستند.`
-        : `${left.name} (${left.trophies}) vs ${right.name} (${right.trophies}) — top picks on your account.`,
-    };
-    widgets.push(compareWidget);
-  }
-
-  if ((wantsUpgrade || focusedBrawlerId || widgets.length === 0) && roster.length > 0) {
+  if (widgets.length === 0 && roster.length > 0) {
     const target = focusedBrawlerId
       ? roster.find((b) => b.id === focusedBrawlerId)
       : roster.filter((b) => b.power < 11).sort((a, b) => b.power - a.power || b.trophies - a.trophies)[0] ??
         roster[0];
     if (target) {
-      const card: BrawlerCardWidgetPayload = {
+      widgets.push({
         type: "brawler_card",
         brawlerId: target.id,
         name: target.name,
@@ -429,103 +649,19 @@ function buildFallbackWidgetsForPrompt(
         power: target.power,
         trophies: target.trophies,
         highestTrophies: target.highestTrophies,
-        priorityBadge: target.power < 11
-          ? `P${target.power} -> 11`
-          : (isFa ? "پاور ۱۱" : "MAXED P11"),
+        priorityBadge: target.power < 11 ? `P${target.power} -> 11` : isFa ? "مکس" : "MAX",
         recommendedBuild: {
           starPower: target.starPowers.find((s) => s.owned)?.name ?? target.starPowers[0]?.name ?? "-",
           gadget: target.gadgets.find((g) => g.owned)?.name ?? target.gadgets[0]?.name ?? "-",
           gears: target.gears.map((g) => g.name).slice(0, 2),
         },
         reason: isFa
-          ? target.power < 11
-            ? `نزدیک‌ترین گزینه ارزشمند برای مکس کردن در اکانتت با ${target.trophies} کاپ فعلی.`
-            : `یکی از آماده‌ترین براولرهای مکس‌شده اکانتت با رکورد ${target.highestTrophies} کاپ.`
-          : target.power < 11
-          ? `High-value next upgrade currently at Power ${target.power} and ${target.trophies} trophies.`
-          : `Ready Power 11 anchor with a ${target.highestTrophies} trophy peak.`,
-      };
-      widgets.push(card);
-    }
-  }
-
-  if (widgets.length === 0 && battleStats) {
-    widgets.push(battleStats);
-  }
-  return widgets.slice(0, 3);
-}
-
-function parseReplyAndWidgets(rawText: string): { text: string; rawWidgets: unknown[] } {
-  let cleaned = rawText.trim();
-  const blockRegex = /```(?:starriq_widgets|json)\s*([\s\S]*?)```/gi;
-  let extractedWidgets: unknown[] = [];
-  let match: RegExpExecArray | null;
-
-  while ((match = blockRegex.exec(rawText)) !== null) {
-    const candidate = match[1].trim();
-    try {
-      const parsed = JSON.parse(candidate);
-      if (Array.isArray(parsed)) {
-        extractedWidgets = parsed;
-        cleaned = cleaned.replace(match[0], "").trim();
-        break;
-      } else if (parsed && typeof parsed === "object" && Array.isArray((parsed as Record<string, unknown>).widgets)) {
-        extractedWidgets = (parsed as Record<string, unknown>).widgets as unknown[];
-        if (typeof (parsed as Record<string, unknown>).reply === "string") {
-          cleaned = ((parsed as Record<string, unknown>).reply as string).trim();
-        } else {
-          cleaned = cleaned.replace(match[0], "").trim();
-        }
-        break;
-      }
-    } catch {
-      // Defensive fallback — ignore malformed JSON widget blocks without crashing
-    }
-  }
-
-  // Handle pure JSON reply {"reply": "...", "widgets": [...]}
-  if (extractedWidgets.length === 0 && cleaned.startsWith("{") && cleaned.endsWith("}")) {
-    try {
-      const parsed = JSON.parse(cleaned) as Record<string, unknown>;
-      if (typeof parsed.reply === "string") {
-        cleaned = parsed.reply.trim();
-      }
-      if (Array.isArray(parsed.widgets)) {
-        extractedWidgets = parsed.widgets;
-      }
-    } catch {
-      // Plain text fallback
-    }
-  }
-
-  return { text: cleaned, rawWidgets: extractedWidgets };
-}
-
-function extractInlineBrawlerRefs(
-  text: string,
-  cdnBase?: string
-): { cleanText: string; refs: BrawlerInlineRef[] } {
-  const cdn = buildCdnUrls(cdnBase);
-  const refs: BrawlerInlineRef[] = [];
-  const seen = new Set<number>();
-  const regex = /\[\[brawler:(\d+):([^:\]]+):(\d+)\]\]/g;
-
-  const cleanText = text.replace(regex, (_, idStr: string, name: string, powerStr: string) => {
-    const id = Number(idStr);
-    const power = Number(powerStr);
-    if (Number.isFinite(id) && !seen.has(id) && refs.length < 6) {
-      seen.add(id);
-      refs.push({
-        id,
-        name: name.trim(),
-        power: Number.isFinite(power) ? power : 11,
-        portraitUrl: cdn.brawlerBorderless(id),
+          ? `گزینه کلیدی اکانت با ${target.trophies} کاپ و پاور ${target.power}.`
+          : `Priority roster pick at ${target.trophies} trophies and Power ${target.power}.`,
       });
     }
-    return `**${name.trim()}**`;
-  });
-
-  return { cleanText: cleanText.trim(), refs };
+  }
+  return widgets.slice(0, 2);
 }
 
 function stripDataUrlPrefix(base64: string): string {
@@ -593,18 +729,19 @@ export async function runGeminiCoachChat(
   const model = (env.GEMINI_MODEL || DEFAULT_MODEL).trim();
 
   if (!apiKey) {
-    throw new Error("MISSING_GEMINI_API_KEY");
+    throw new Error("MISSING_AI_KEY");
   }
 
   const client = new GoogleGenAI({ apiKey });
   const cleanTag = sanitizePlayerTag(req.accountContext.tag);
 
-  // Fetch real live context (profile, battlelog, active events, KV meta) in parallel!
-  const [liveProfile, battleLog, activeEvents, kvMeta, executiveBrief] = await Promise.all([
+  // Pull full ecosystem context in parallel
+  const [liveProfile, battleLog, activeEvents, kvMeta, newsFeed, executiveBrief] = await Promise.all([
     cleanTag ? fetchEnrichedPlayer(cleanTag, env, ctx).catch(() => null) : Promise.resolve(null),
     cleanTag ? fetchPlayerBattleLog(cleanTag, env, ctx).catch(() => [] as BattleLogEntry[]) : Promise.resolve([] as BattleLogEntry[]),
     fetchActiveEvents(env, ctx).catch(() => [] as ActiveEventItem[]),
     getKvMetaSnapshot(env),
+    getLiveNewsFeed(env, ctx).catch(() => ({ count: 0, updatedAt: "", items: [] as NewsArticleItem[], source: "curated_fallback" as const })),
     fetchExecutiveAiBrief(
       {
         player: {
@@ -647,17 +784,20 @@ export async function runGeminiCoachChat(
         rankedElo: liveProfile.ranked?.currentElo ?? null,
         rankedHighest: liveProfile.ranked?.highestTier ?? null,
         fameTier: liveProfile.fame?.tier ?? null,
+        famePoints: liveProfile.fame?.points ?? null,
         prestigeCount: liveProfile.prestige?.count ?? null,
         ownedBrawlers: liveProfile.ownedBrawlersCount,
         totalBrawlers: liveProfile.totalBrawlersInGame,
         power11Count: liveProfile.power11Count,
         hyperchargeCount: liveProfile.hyperchargeCount,
-        brawlerRosterCompact: liveProfile.brawlers.slice(0, 50).map((b) => ({
+        brawlerRosterCompact: liveProfile.brawlers.map((b) => ({
           id: b.id,
           name: b.name,
           power: b.power,
           trophies: b.trophies,
+          highest: b.highestTrophies,
           hc: b.hasHypercharge,
+          streak: b.currentWinStreak ?? 0,
         })),
         battleLogSummary: battleStats
           ? {
@@ -673,32 +813,29 @@ export async function runGeminiCoachChat(
       }
     : req.accountContext;
 
-  const compactContext = buildCompressedAccountContext(effectiveContext);
-  const metaDigest = kvMeta ? JSON.stringify(kvMeta.tiers) : null;
-  const liveMapsDigest =
-    activeEvents.length > 0
-      ? JSON.stringify(
-          activeEvents.slice(0, 6).map((e) => ({
-            map: e.mapName,
-            mode: e.modeName,
-            topMeta: e.topMetaBrawlers.map((b) => ({ id: b.id, name: b.name, wr: b.winRate })),
-          }))
-        )
-      : null;
-  const battleDigest = battleStats ? JSON.stringify(battleStats) : null;
+  const built = buildCompressedAccountContext(
+    effectiveContext,
+    liveProfile,
+    activeEvents,
+    battleLog,
+    newsFeed.items
+  );
 
+  const metaDigest = kvMeta ? JSON.stringify(kvMeta.tiers) : null;
   const systemInstruction = buildSystemInstruction(
     req.locale,
-    compactContext,
+    built.contextJson,
+    built.ownedCount,
+    built.totalInGame,
+    built.power11Count,
+    built.nearestToPrestige1,
     metaDigest,
-    liveMapsDigest,
-    battleDigest,
     executiveBrief
   );
 
   const historyDigest = (req.history ?? [])
-    .slice(-6)
-    .map((h) => `${h.role === "user" ? "User" : "Coach"}: ${h.content.slice(0, 500)}`)
+    .slice(-8)
+    .map((h) => `${h.role === "user" ? "User" : "Coach"}: ${h.content.slice(0, 600)}`)
     .join("\n");
 
   const promptText = historyDigest
@@ -719,19 +856,14 @@ export async function runGeminiCoachChat(
   const toolEvents: ToolEventRecord[] = [];
   const clientActions: ClientAction[] = [];
 
-  // Keep only real-data & navigation tools (exclude fake resource vault sync unless explicitly needed)
-  const activeTools = STARRIQ_TOOL_DECLARATIONS.filter(
-    (t) => t.name !== "sync_tracked_resources"
-  );
-
   let interaction = (await client.interactions.create({
     model,
     system_instruction: systemInstruction,
     input: userInput,
-    tools: activeTools,
+    tools: STARRIQ_TOOL_DECLARATIONS,
     generation_config: {
-      temperature: 0.4,
-      max_output_tokens: 1500,
+      temperature: 0.35,
+      max_output_tokens: 1800,
     },
   })) as InteractionLike;
 
@@ -767,18 +899,59 @@ export async function runGeminiCoachChat(
       model,
       previous_interaction_id: interaction.id,
       system_instruction: systemInstruction,
-      tools: activeTools,
+      tools: STARRIQ_TOOL_DECLARATIONS,
       input: functionResults,
       generation_config: {
-        temperature: 0.4,
-        max_output_tokens: 1500,
+        temperature: 0.35,
+        max_output_tokens: 1800,
       },
     })) as InteractionLike;
   }
 
   const rawText = collectTextFromInteraction(interaction);
-  const { text: parsedReply, rawWidgets } = parseReplyAndWidgets(rawText);
-  const { cleanText, refs } = extractInlineBrawlerRefs(parsedReply, env.BRAWLIFY_CDN_BASE);
+  const { text: parsedReply, thinkingSteps: modelThinking, rawWidgets } =
+    parseStructuredBlocks(rawText);
+  const scrubbed = scrubWhiteLabelText(parsedReply);
+  const { text: hydratedText, refs } = hydrateInlineTokensAndRefs(
+    scrubbed,
+    liveProfile,
+    env.BRAWLIFY_CDN_BASE
+  );
+
+  let finalReply = hydratedText;
+
+  // Deterministic guarantee for goal-proximity & inline tokens
+  const isPrestigeQ = isPrestigeProximityQuery(req.message);
+  if (isPrestigeQ && built.nearestToPrestige1.length > 0 && !finalReply.includes("[[brawler:")) {
+    const top = built.nearestToPrestige1[0];
+    const second = built.nearestToPrestige1[1];
+    const lead =
+      req.locale === "fa"
+        ? `نزدیک‌ترین گزینه به پرستیژ ۱ [[brawler:${top.name}|P${top.power}|${top.trophies}]] است با [[stat:فاصله|${top.gapTo1000} کاپ|P${top.power}${top.hc ? "+HC" : ""}]]${second ? ` و بعد از آن [[brawler:${second.name}|P${second.power}|${second.trophies}]] (${second.gapTo1000} کاپ فاصله)` : ""}.\n\n`
+        : `Closest to Prestige 1 is [[brawler:${top.name}|P${top.power}|${top.trophies}]] at [[stat:Gap|${top.gapTo1000}T|P${top.power}${top.hc ? "+HC" : ""}]]${second ? `, followed by [[brawler:${second.name}|P${second.power}|${second.trophies}]] (${second.gapTo1000}T away)` : ""}.\n\n`;
+    finalReply = lead + finalReply;
+  }
+
+  if (isPrestigeQ && !finalReply.includes("[[stat:")) {
+    const top = built.nearestToPrestige1[0];
+    if (top) {
+      const badge =
+        req.locale === "fa"
+          ? ` [[stat:پاور ۱۱|${built.power11Count} از ${built.ownedCount}|${built.hyperchargeCount} HC]]`
+          : ` [[stat:Power 11|${built.power11Count}/${built.ownedCount}|${built.hyperchargeCount} HC]]`;
+      finalReply += badge;
+    }
+  }
+
+  // Deterministic navigation button guarantee when user explicitly asks to go somewhere
+  const navIntent = detectNavigationIntent(req.message);
+  if (navIntent && !finalReply.includes(`[[action:${navIntent.route}|`)) {
+    const label = req.locale === "fa" ? navIntent.labelFa : navIntent.labelEn;
+    finalReply += `\n\n[[action:${navIntent.route}|${label}]]`;
+    if (!clientActions.some((a) => a.type === "navigate")) {
+      clientActions.push({ type: "navigate", payload: { route: navIntent.route } });
+    }
+  }
 
   let widgets = hydrateAndValidateWidgets(
     rawWidgets,
@@ -796,19 +969,45 @@ export async function runGeminiCoachChat(
       liveProfile,
       activeEvents,
       battleStats,
-      kvMeta?.tiers ?? null,
+      built.nearestToPrestige1,
       req.accountContext.focusedBrawler?.id
     );
   }
 
+  const thinkingSteps =
+    modelThinking.length > 0
+      ? modelThinking
+      : req.locale === "fa"
+      ? [
+          `بررسی ${built.ownedCount} از ${built.totalInGame} براولر و تفکیک از ${built.power11Count} براولر پاور ۱۱`,
+          isPrestigeQ && built.nearestToPrestige1.length > 0
+            ? `محاسبه فاصله تا ۱,۰۰۰ کاپ: ${built.nearestToPrestige1
+                .slice(0, 3)
+                .map((c) => `${c.name} (${c.gapTo1000})`)
+                .join("، ")}`
+            : `بررسی ${activeEvents.length} مپ فعال و ${battleLog.length} مسابقه اخیر`,
+          "چیدمان پاسخ تاکتیکی اختصاصی StarrIQ با دکمه‌های تعاملی",
+        ]
+      : [
+          `Scanned ${built.ownedCount}/${built.totalInGame} owned brawlers (${built.power11Count} at Power 11)`,
+          isPrestigeQ && built.nearestToPrestige1.length > 0
+            ? `Ranked Prestige 1 gaps: ${built.nearestToPrestige1
+                .slice(0, 3)
+                .map((c) => `${c.name} (${c.gapTo1000}T)`)
+                .join(", ")}`
+            : `Evaluated ${activeEvents.length} active maps and ${battleLog.length} recent matches`,
+          "Assembled tailored StarrIQ strategy with inline interactive cards",
+        ];
+
   return {
     reply:
-      cleanText ||
+      finalReply ||
       (req.locale === "fa"
-        ? "تحلیل زنده اکانت شما آماده شد. کارت‌های پایین را ببینید."
-        : "Your live account analysis is ready below."),
+        ? "تحلیل تاکتیکی اکانت شما آماده شد."
+        : "Your tactical account analysis is ready."),
+    thinkingSteps,
     widgets,
-    model,
+    engine: PUBLIC_ENGINE_NAME,
     mode: toolEvents.length > 0 ? "agentic_tools" : "qa_analysis",
     toolEvents,
     clientActions,
@@ -825,14 +1024,14 @@ export async function runVisionSync(
   const model = (env.GEMINI_MODEL || DEFAULT_MODEL).trim();
 
   if (!apiKey) {
-    throw new Error("MISSING_GEMINI_API_KEY");
+    throw new Error("MISSING_AI_KEY");
   }
 
   const client = new GoogleGenAI({ apiKey });
   const prompt =
     req.locale === "fa"
-      ? "این اسکرین‌شات را بررسی کن و تنها مقادیر واقعی قابل مشاهده را استخراج کن."
-      : "Inspect this Brawl Stars screenshot and extract only clearly visible values.";
+      ? "این اسکرین‌شات را بررسی کن و فقط اعداد واقعی قابل مشاهده برای Gems، Coins، Power Points و Bling را استخراج کن."
+      : "Inspect this Brawl Stars screenshot and extract only clearly visible values for Gems, Coins, Power Points, and Bling.";
 
   const interaction = (await client.interactions.create({
     model,
@@ -869,7 +1068,7 @@ export async function runVisionSync(
     prestigeCount: typeof parsed.prestigeCount === "number" ? parsed.prestigeCount : null,
     battleCardTitle: typeof parsed.battleCardTitle === "string" ? parsed.battleCardTitle : null,
     confidence: typeof parsed.confidence === "number" ? parsed.confidence : 0.85,
-    notes: typeof parsed.notes === "string" ? parsed.notes : "",
-    model,
+    notes: typeof parsed.notes === "string" ? scrubWhiteLabelText(parsed.notes) : "",
+    engine: PUBLIC_ENGINE_NAME,
   };
 }

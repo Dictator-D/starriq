@@ -1,6 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
-import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import '../../core/l10n/generated/app_localizations.dart';
 import '../../core/motion/starr_motion.dart';
 import '../../core/native/starr_native_bridge.dart';
@@ -9,6 +9,7 @@ import '../../core/theme/obsidian_theme.dart';
 import '../../core/widgets/obsidian_primitives.dart';
 import '../../data/models/starriq_models.dart';
 import 'ai_coach_widgets.dart';
+import 'inline_token_parser.dart';
 
 class AiCoachScreen extends StatefulWidget {
   const AiCoachScreen({super.key, required this.appState});
@@ -23,16 +24,25 @@ class _AiCoachScreenState extends State<AiCoachScreen> {
   final TextEditingController _inputCtrl = TextEditingController();
   final ScrollController _scrollCtrl = ScrollController();
   OptimizedScreenshotResult? _attachment;
+  bool _showPromptsTray = false;
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final prefilled = widget.appState.consumePendingAiPrompt();
-      if (prefilled != null && prefilled.isNotEmpty) {
-        _sendPrompt(prefilled);
-      }
-    });
+    WidgetsBinding.instance.addPostFrameCallback((_) => _consumePendingPrompt());
+  }
+
+  @override
+  void didUpdateWidget(covariant AiCoachScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _consumePendingPrompt());
+  }
+
+  void _consumePendingPrompt() {
+    final pending = widget.appState.consumePendingAiPrompt();
+    if (pending != null && pending.isNotEmpty && mounted) {
+      _send(pending);
+    }
   }
 
   @override
@@ -42,29 +52,47 @@ class _AiCoachScreenState extends State<AiCoachScreen> {
     super.dispose();
   }
 
-  Future<void> _attachScreenshot() async {
-    final result = await StarrNativeBridge.instance.pickAndOptimizeScreenshot();
-    if (result != null && mounted) {
-      setState(() => _attachment = result);
+  Future<void> _pickImage() async {
+    final res = await StarrNativeBridge.instance.pickAndOptimizeScreenshot();
+    if (res != null && mounted) {
+      setState(() => _attachment = res);
+      StarrNativeBridge.instance.triggerHaptic('light');
     }
   }
 
-  Future<void> _sendPrompt([String? quickText]) async {
-    final text = quickText ?? _inputCtrl.text;
-    if (text.trim().isEmpty && _attachment == null) return;
-    final attach = _attachment;
+  Future<void> _send([String? overrideText]) async {
+    final txt = overrideText ?? _inputCtrl.text.trim();
+    if (txt.isEmpty && _attachment == null) return;
+    final att = _attachment;
     _inputCtrl.clear();
-    setState(() => _attachment = null);
+    setState(() {
+      _attachment = null;
+      _showPromptsTray = false;
+    });
     FocusScope.of(context).unfocus();
+    await widget.appState.sendChatMessage(text: txt, attachment: att);
+    _scrollToBottom();
+  }
 
-    await widget.appState.sendChatMessage(text: text, attachment: attach);
-    if (_scrollCtrl.hasClients) {
-      _scrollCtrl.animateTo(
-        _scrollCtrl.position.maxScrollExtent + 280,
-        duration: const Duration(milliseconds: 260),
-        curve: Curves.easeOutQuart,
-      );
-    }
+  void _scrollToBottom() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_scrollCtrl.hasClients) {
+        _scrollCtrl.animateTo(
+          _scrollCtrl.position.maxScrollExtent,
+          duration: const Duration(milliseconds: 280),
+          curve: Curves.easeOutCubic,
+        );
+      }
+    });
+  }
+
+  void _openHistorySheet() {
+    final state = widget.appState;
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _ChatHistorySheet(appState: state),
+    );
   }
 
   @override
@@ -73,326 +101,344 @@ class _AiCoachScreenState extends State<AiCoachScreen> {
     final locale = Localizations.localeOf(context);
     final state = widget.appState;
     final player = state.player;
-    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
+    final keyboardInset = MediaQuery.of(context).viewInsets.bottom;
+    final safeBottom = MediaQuery.of(context).padding.bottom;
+    final composerBottomOffset =
+        keyboardInset > 0 ? keyboardInset + 8 : safeBottom + 86;
 
-    final prompts = [
-      l10n.aiPromptBattleLog,
-      l10n.aiPromptSeason,
-      l10n.aiPromptPower11,
-      l10n.aiPromptAudit,
-      l10n.aiPromptPushForecast,
+    final prompts = <String>[
+      l10n.chipPrestigePath,
+      l10n.chipBattleLog,
+      l10n.chipActiveMaps,
+      l10n.chipNextMax,
     ];
 
-    return SafeArea(
-      bottom: false,
-      child: Padding(
-        padding: EdgeInsets.only(bottom: bottomInset > 0 ? bottomInset + 8 : 88),
-        child: Column(
-          children: [
-            // Clean Matte Header: real tag & live trophies only (zero fake gem count)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
-              child: GlassCard(
-                height: 54,
-                borderRadius: 16,
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 34,
-                      height: 34,
-                      decoration: BoxDecoration(
-                        color: ObsidianColors.matteGold.withValues(alpha: 0.14),
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(
-                          color: ObsidianColors.matteGold.withValues(alpha: 0.4),
+    return Stack(
+      children: [
+        SafeArea(
+          bottom: false,
+          child: Column(
+            children: [
+              // Clean white-label Tactical Core Header
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
+                child: GlassCard(
+                  borderRadius: 16,
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 36,
+                        height: 36,
+                        decoration: BoxDecoration(
+                          color: ObsidianColors.matteGold.withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(11),
+                          border: Border.all(
+                            color: ObsidianColors.matteGold.withValues(alpha: 0.4),
+                          ),
+                        ),
+                        padding: const EdgeInsets.all(7),
+                        child: SvgPicture.asset(
+                          'assets/icons/starriq_coach.svg',
+                          colorFilter: const ColorFilter.mode(
+                            ObsidianColors.matteGold,
+                            BlendMode.srcIn,
+                          ),
                         ),
                       ),
-                      child: const Icon(
-                        Icons.auto_awesome_rounded,
-                        size: 18,
-                        color: ObsidianColors.matteGold,
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            l10n.aiCoachTitle,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: ObsidianTypography.bodyMedium(locale).copyWith(
-                              fontWeight: FontWeight.w800,
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              l10n.coachTitle,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: ObsidianTypography.titleMedium(locale).copyWith(fontSize: 14.5),
                             ),
-                          ),
-                          if (player != null)
-                            Directionality(
-                              textDirection: TextDirection.ltr,
-                              child: Row(
+                            if (player != null)
+                              Row(
                                 children: [
-                                  Container(
-                                    width: 6,
-                                    height: 6,
-                                    decoration: BoxDecoration(
-                                      shape: BoxShape.circle,
-                                      color: player.isDemo
-                                          ? ObsidianColors.matteGold
-                                          : ObsidianColors.matteGreen,
-                                    ),
-                                  ),
+                                  const Icon(Icons.circle, size: 7, color: ObsidianColors.matteGreen),
                                   const SizedBox(width: 5),
                                   Flexible(
-                                    child: Text(
-                                      '${player.tag}  •  ${StarrAnimatedCounter.formatComma(player.trophies)} 🏆',
+                                    child: LtrText(
+                                      '${player.tag}  •  ${player.trophies}',
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                       style: ObsidianTypography.mono(
-                                        fontSize: 10.5,
+                                        fontSize: 11,
                                         color: ObsidianColors.textSecondary,
                                       ),
                                     ),
                                   ),
                                 ],
                               ),
-                            ),
-                        ],
-                      ),
-                    ),
-                    StarrPressable(
-                      borderRadius: 10,
-                      onTap: () => state.clearChat(),
-                      child: Container(
-                        width: 34,
-                        height: 34,
-                        decoration: BoxDecoration(
-                          color: ObsidianColors.surfaceLevel2,
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: ObsidianColors.borderSubtle),
-                        ),
-                        child: const Icon(
-                          Icons.delete_outline_rounded,
-                          size: 18,
-                          color: ObsidianColors.textSecondary,
+                          ],
                         ),
                       ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-
-            // Focused Brawler Scope Banner
-            if (state.focusedBrawlerForAi != null)
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
-                child: GlassCard(
-                  borderRadius: 12,
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                  child: Row(
-                    children: [
-                      StarrNetworkImage(
-                        url: state.focusedBrawlerForAi!.portraitUrl,
-                        width: 24,
-                        height: 24,
+                      StarrPressable(
+                        borderRadius: 10,
+                        onTap: _openHistorySheet,
+                        child: Container(
+                          width: 34,
+                          height: 34,
+                          decoration: BoxDecoration(
+                            color: ObsidianColors.surfaceLevel2,
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: ObsidianColors.borderSubtle),
+                          ),
+                          child: const Icon(
+                            Icons.history_rounded,
+                            size: 18,
+                            color: ObsidianColors.textSecondary,
+                          ),
+                        ),
                       ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: LtrText(
-                          '${state.focusedBrawlerForAi!.name} (P${state.focusedBrawlerForAi!.power} • ${state.focusedBrawlerForAi!.trophies})',
-                          style: ObsidianTypography.labelSmall(
-                            locale,
+                      const SizedBox(width: 6),
+                      StarrPressable(
+                        borderRadius: 10,
+                        onTap: state.startNewThread,
+                        child: Container(
+                          width: 34,
+                          height: 34,
+                          decoration: BoxDecoration(
+                            color: ObsidianColors.surfaceLevel2,
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: ObsidianColors.borderSubtle),
+                          ),
+                          child: const Icon(
+                            Icons.add_comment_outlined,
+                            size: 17,
                             color: ObsidianColors.matteGold,
                           ),
                         ),
                       ),
-                      StarrPressable(
-                        borderRadius: 99,
-                        onTap: () => state.clearFocusedBrawler(),
-                        child: const Icon(Icons.close_rounded,
-                            size: 16, color: ObsidianColors.textMuted),
-                      ),
                     ],
                   ),
                 ),
               ),
 
-            // Chat Message Stream
-            Expanded(
-              child: ListView.builder(
-                controller: _scrollCtrl,
-                physics: const BouncingScrollPhysics(),
-                padding: const EdgeInsets.fromLTRB(16, 6, 16, 14),
-                itemCount: state.messages.length + 1 + (state.isAiTyping ? 1 : 0),
-                itemBuilder: (_, idx) {
-                  if (idx == 0) {
-                    return _AiBubble(
-                      text: l10n.aiWelcomeMessage,
-                      toolEvents: const [],
-                      brawlerRefs: const [],
-                      widgets: const [],
-                      isFa: state.isRtl,
+              if (state.focusedBrawlerForAi != null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: ObsidianColors.surfaceLevel2,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: ObsidianColors.matteGold.withValues(alpha: 0.35)),
+                    ),
+                    child: Row(
+                      children: [
+                        StarrNetworkImage(
+                          url: state.focusedBrawlerForAi!.portraitUrl,
+                          width: 24,
+                          height: 24,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: LtrText(
+                            '${state.focusedBrawlerForAi!.name} (P${state.focusedBrawlerForAi!.power} • ${state.focusedBrawlerForAi!.trophies})',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: ObsidianTypography.mono(
+                              fontSize: 11,
+                              color: ObsidianColors.matteGold,
+                            ),
+                          ),
+                        ),
+                        GestureDetector(
+                          onTap: state.clearFocusedBrawler,
+                          child: const Icon(Icons.close_rounded, size: 16, color: ObsidianColors.textMuted),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+
+              // Chat stream
+              Expanded(
+                child: ListView.builder(
+                  controller: _scrollCtrl,
+                  physics: const BouncingScrollPhysics(),
+                  padding: EdgeInsets.fromLTRB(
+                    16,
+                    4,
+                    16,
+                    composerBottomOffset + 125,
+                  ),
+                  itemCount: state.messages.isEmpty
+                      ? (state.isAiTyping ? 2 : 1)
+                      : state.messages.length + (state.isAiTyping ? 1 : 0),
+                  itemBuilder: (context, idx) {
+                    if (state.messages.isEmpty && idx == 0) {
+                      return _WelcomeCard(
+                        text: l10n.coachWelcome,
+                        prompts: prompts,
+                        onPickPrompt: (p) => _send(p),
+                      );
+                    }
+                    final msgIdx = state.messages.isEmpty ? idx - 1 : idx;
+                    if (msgIdx >= state.messages.length) {
+                      return _LiveThinkingBanner(
+                        isFa: state.isRtl,
+                        ownedCount: player?.ownedBrawlersCount ?? 0,
+                        power11Count: player?.power11Count ?? 0,
+                      );
+                    }
+                    final msg = state.messages[msgIdx];
+                    if (msg.role == 'user') {
+                      return _UserBubble(message: msg);
+                    }
+                    return _AssistantBubble(
+                      message: msg,
+                      state: state,
                     );
-                  }
-                  final msgIdx = idx - 1;
-                  if (msgIdx >= state.messages.length) {
-                    return Padding(
-                      padding: const EdgeInsets.only(top: 10),
-                      child: Align(
-                        alignment: AlignmentDirectional.centerStart,
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+
+        // Floating composer + wrapped Quick Prompts tray (never overflows!)
+        Positioned(
+          left: 14,
+          right: 14,
+          bottom: composerBottomOffset,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (_showPromptsTray)
+                Container(
+                  margin: const EdgeInsets.only(bottom: 8),
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: ObsidianColors.surfaceLevel1,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: ObsidianColors.borderHighlight),
+                  ),
+                  child: Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: prompts.map((p) {
+                      return StarrPressable(
+                        borderRadius: 10,
+                        onTap: () => _send(p),
                         child: Container(
-                          height: 30,
-                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
                           decoration: BoxDecoration(
-                            color: ObsidianColors.surfaceLevel1,
+                            color: ObsidianColors.surfaceLevel2,
                             borderRadius: BorderRadius.circular(10),
                             border: Border.all(color: ObsidianColors.borderSubtle),
                           ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const SizedBox(
-                                width: 12,
-                                height: 12,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: ObsidianColors.matteGold,
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              Text(
-                                l10n.aiToolExecuting,
-                                style: ObsidianTypography.microBadge(
-                                  locale,
-                                  color: ObsidianColors.matteGold,
-                                ),
-                              ),
-                            ],
+                          child: Text(
+                            p,
+                            style: ObsidianTypography.microBadge(
+                              locale,
+                              color: ObsidianColors.textPrimary,
+                            ).copyWith(fontSize: 11.5),
                           ),
                         ),
-                      ),
-                    );
-                  }
-                  final msg = state.messages[msgIdx];
-                  if (msg.role == 'user') {
-                    return _UserBubble(message: msg);
-                  }
-                  return _AiBubble(
-                    text: msg.text,
-                    toolEvents: msg.toolEvents,
-                    brawlerRefs: msg.brawlerRefs,
-                    widgets: msg.widgets,
-                    isError: msg.isError,
-                    isFa: state.isRtl,
-                    onOpenBrawler: (id) {
-                      state.setTab(1);
-                    },
-                  );
-                },
-              ),
-            ),
-
-            // Localized Smart Action Chips
-            SizedBox(
-              height: 36,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                physics: const BouncingScrollPhysics(),
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                itemCount: prompts.length,
-                separatorBuilder: (_, _) => const SizedBox(width: 8),
-                itemBuilder: (_, idx) => StarrPressable(
-                  borderRadius: 10,
-                  onTap: state.isAiTyping ? null : () => _sendPrompt(prompts[idx]),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    decoration: BoxDecoration(
-                      color: ObsidianColors.surfaceLevel1,
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: ObsidianColors.borderSubtle),
-                    ),
-                    alignment: Alignment.center,
-                    child: Text(
-                      prompts[idx],
-                      style: ObsidianTypography.microBadge(
-                        locale,
-                        color: ObsidianColors.textPrimary,
-                      ).copyWith(fontSize: 11.5),
-                    ),
+                      );
+                    }).toList(),
                   ),
                 ),
-              ),
-            ),
-            const SizedBox(height: 8),
-
-            if (_attachment != null)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                child: Align(
+              if (_attachment != null)
+                Align(
                   alignment: AlignmentDirectional.centerStart,
-                  child: Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(10),
-                        child: Image.memory(
-                          base64Decode(_attachment!.base64),
-                          width: 52,
-                          height: 52,
-                          fit: BoxFit.cover,
-                        ),
-                      ),
-                      Positioned(
-                        top: -6,
-                        right: -6,
-                        child: StarrPressable(
-                          borderRadius: 99,
-                          onTap: () => setState(() => _attachment = null),
-                          child: Container(
-                            width: 20,
-                            height: 20,
-                            decoration: const BoxDecoration(
-                              color: ObsidianColors.softRed,
-                              shape: BoxShape.circle,
-                            ),
-                            child: const Icon(Icons.close, size: 12, color: Colors.white),
+                  child: Container(
+                    margin: const EdgeInsets.only(bottom: 8),
+                    width: 60,
+                    height: 60,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: ObsidianColors.matteGold),
+                    ),
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(11),
+                          child: Image.memory(
+                            base64Decode(_attachment!.base64),
+                            fit: BoxFit.cover,
                           ),
                         ),
-                      ),
-                    ],
+                        Positioned(
+                          top: 2,
+                          right: 2,
+                          child: GestureDetector(
+                            onTap: () => setState(() => _attachment = null),
+                            child: Container(
+                              width: 18,
+                              height: 18,
+                              decoration: const BoxDecoration(
+                                color: ObsidianColors.canvasPrimary,
+                                shape: BoxShape.circle,
+                              ),
+                              child: const Icon(Icons.close, size: 12, color: Colors.white),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-              ),
-
-            // Clean Matte Input Composer
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
                 decoration: BoxDecoration(
                   color: ObsidianColors.surfaceLevel1,
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: ObsidianColors.borderSubtle),
+                  borderRadius: BorderRadius.circular(24),
+                  border: Border.all(color: ObsidianColors.borderHighlight),
+                  boxShadow: const [
+                    BoxShadow(
+                      color: Color(0x55000000),
+                      blurRadius: 12,
+                      offset: Offset(0, 4),
+                    ),
+                  ],
                 ),
                 child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     StarrPressable(
-                      borderRadius: 12,
-                      onTap: _attachScreenshot,
+                      borderRadius: 99,
+                      onTap: () => setState(() => _showPromptsTray = !_showPromptsTray),
                       child: Container(
-                        width: 40,
-                        height: 40,
+                        width: 36,
+                        height: 36,
                         decoration: BoxDecoration(
+                          color: _showPromptsTray
+                              ? ObsidianColors.matteGold.withValues(alpha: 0.18)
+                              : ObsidianColors.surfaceLevel2,
+                          shape: BoxShape.circle,
+                        ),
+                        child: Icon(
+                          _showPromptsTray ? Icons.close_rounded : Icons.lightbulb_outline_rounded,
+                          size: 18,
+                          color: _showPromptsTray
+                              ? ObsidianColors.matteGold
+                              : ObsidianColors.textSecondary,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    StarrPressable(
+                      borderRadius: 99,
+                      onTap: _pickImage,
+                      child: Container(
+                        width: 36,
+                        height: 36,
+                        decoration: const BoxDecoration(
                           color: ObsidianColors.surfaceLevel2,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: ObsidianColors.borderSubtle),
+                          shape: BoxShape.circle,
                         ),
                         child: const Icon(
-                          Icons.add_photo_alternate_outlined,
-                          size: 19,
+                          Icons.image_outlined,
+                          size: 18,
                           color: ObsidianColors.textSecondary,
                         ),
                       ),
@@ -402,30 +448,32 @@ class _AiCoachScreenState extends State<AiCoachScreen> {
                       child: TextField(
                         controller: _inputCtrl,
                         minLines: 1,
-                        maxLines: 4,
+                        maxLines: 3,
+                        textInputAction: TextInputAction.send,
+                        onSubmitted: (_) => _send(),
                         style: ObsidianTypography.bodyMedium(locale),
                         decoration: InputDecoration(
+                          isDense: true,
                           border: InputBorder.none,
-                          hintText: l10n.aiInputHint,
-                          contentPadding: const EdgeInsets.symmetric(vertical: 9),
-                          hintStyle: ObsidianTypography.bodyMedium(
+                          hintText: l10n.coachInputPlaceholder,
+                          hintStyle: ObsidianTypography.microBadge(
                             locale,
                             color: ObsidianColors.textMuted,
-                          ),
+                          ).copyWith(fontSize: 12.5),
                         ),
                       ),
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: 6),
                     StarrPressable(
-                      borderRadius: 12,
+                      borderRadius: 99,
                       hapticStyle: 'medium',
-                      onTap: state.isAiTyping ? null : () => _sendPrompt(),
+                      onTap: state.isAiTyping ? null : () => _send(),
                       child: Container(
                         width: 40,
                         height: 40,
-                        decoration: BoxDecoration(
-                          color: ObsidianColors.matteCyan,
-                          borderRadius: BorderRadius.circular(12),
+                        decoration: const BoxDecoration(
+                          color: ObsidianColors.matteGold,
+                          shape: BoxShape.circle,
                         ),
                         child: const Icon(
                           Icons.arrow_upward_rounded,
@@ -437,9 +485,152 @@ class _AiCoachScreenState extends State<AiCoachScreen> {
                   ],
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
+      ],
+    );
+  }
+}
+
+class _WelcomeCard extends StatelessWidget {
+  const _WelcomeCard({
+    required this.text,
+    required this.prompts,
+    required this.onPickPrompt,
+  });
+
+  final String text;
+  final List<String> prompts;
+  final ValueChanged<String> onPickPrompt;
+
+  @override
+  Widget build(BuildContext context) {
+    final locale = Localizations.localeOf(context);
+    return GlassCard(
+      borderRadius: 18,
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            text,
+            style: ObsidianTypography.bodyMedium(
+              locale,
+              color: ObsidianColors.textPrimary,
+            ).copyWith(height: 1.55),
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 7,
+            runSpacing: 7,
+            children: prompts.map((p) {
+              return StarrPressable(
+                borderRadius: 10,
+                onTap: () => onPickPrompt(p),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: ObsidianColors.surfaceLevel2,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: ObsidianColors.borderHighlight),
+                  ),
+                  child: Text(
+                    p,
+                    style: ObsidianTypography.microBadge(
+                      locale,
+                      color: ObsidianColors.matteGold,
+                    ).copyWith(fontSize: 11.5),
+                  ),
+                ),
+              );
+            }).toList(),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _LiveThinkingBanner extends StatefulWidget {
+  const _LiveThinkingBanner({
+    required this.isFa,
+    required this.ownedCount,
+    required this.power11Count,
+  });
+
+  final bool isFa;
+  final int ownedCount;
+  final int power11Count;
+
+  @override
+  State<_LiveThinkingBanner> createState() => _LiveThinkingBannerState();
+}
+
+class _LiveThinkingBannerState extends State<_LiveThinkingBanner> {
+  int _step = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _cycle();
+  }
+
+  void _cycle() async {
+    for (var i = 1; i < 4; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 1150));
+      if (!mounted) return;
+      setState(() => _step = i % 3);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final locale = Localizations.localeOf(context);
+    final labels = widget.isFa
+        ? [
+            'بررسی ${widget.ownedCount} براولر و فاصله واقعی تا هدف...',
+            'تفکیک ${widget.power11Count} براولر پاور ۱۱ و تطبیق با مپ‌های فعال...',
+            'چیدمان استراتژی و دکمه‌های تعاملی StarrIQ...',
+          ]
+        : [
+            'Scanning ${widget.ownedCount} brawlers and exact trophy gaps...',
+            'Checking ${widget.power11Count} Power 11 picks against active maps...',
+            'Building inline StarrIQ strategy cards...',
+          ];
+    return Container(
+      margin: const EdgeInsets.only(top: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: ObsidianColors.surfaceLevel1,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: ObsidianColors.matteGold.withValues(alpha: 0.32)),
+      ),
+      child: Row(
+        children: [
+          const SizedBox(
+            width: 14,
+            height: 14,
+            child: CircularProgressIndicator(
+              strokeWidth: 2,
+              color: ObsidianColors.matteGold,
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 220),
+              child: Text(
+                labels[_step],
+                key: ValueKey<int>(_step),
+                style: ObsidianTypography.microBadge(
+                  locale,
+                  color: ObsidianColors.matteGold,
+                ).copyWith(fontSize: 11.5),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -447,37 +638,30 @@ class _AiCoachScreenState extends State<AiCoachScreen> {
 
 class _UserBubble extends StatelessWidget {
   const _UserBubble({required this.message});
-
   final ChatMessageModel message;
 
   @override
   Widget build(BuildContext context) {
     final locale = Localizations.localeOf(context);
-    final maxW = MediaQuery.of(context).size.width * 0.80;
     return Align(
       alignment: AlignmentDirectional.centerEnd,
       child: Container(
-        margin: const EdgeInsets.only(top: 10),
-        constraints: BoxConstraints(maxWidth: maxW),
+        margin: const EdgeInsets.only(top: 10, left: 40),
         padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
-        decoration: const BoxDecoration(
-          gradient: ObsidianColors.userBubbleGradient,
-          borderRadius: BorderRadiusDirectional.only(
-            topStart: Radius.circular(14),
-            topEnd: Radius.circular(14),
-            bottomStart: Radius.circular(14),
-            bottomEnd: Radius.circular(4),
-          ),
+        decoration: BoxDecoration(
+          color: const Color(0xFF1A3A5A),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: const Color(0xFF285580)),
         ),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.end,
           children: [
-            if (message.imageBase64 != null) ...[
+            if (message.imageBase64 != null && message.imageBase64!.isNotEmpty) ...[
               ClipRRect(
                 borderRadius: BorderRadius.circular(10),
                 child: Image.memory(
                   base64Decode(message.imageBase64!),
-                  height: 120,
+                  height: 130,
                   fit: BoxFit.cover,
                 ),
               ),
@@ -485,7 +669,7 @@ class _UserBubble extends StatelessWidget {
             ],
             Text(
               message.text,
-              style: ObsidianTypography.bodyMedium(locale, color: Colors.white),
+              style: ObsidianTypography.bodyMedium(locale, color: ObsidianColors.textPrimary),
             ),
           ],
         ),
@@ -494,152 +678,542 @@ class _UserBubble extends StatelessWidget {
   }
 }
 
-class _AiBubble extends StatelessWidget {
-  const _AiBubble({
-    required this.text,
-    required this.toolEvents,
-    required this.brawlerRefs,
-    required this.widgets,
-    required this.isFa,
-    this.isError = false,
-    this.onOpenBrawler,
-  });
+class _AssistantBubble extends StatefulWidget {
+  const _AssistantBubble({required this.message, required this.state});
+  final ChatMessageModel message;
+  final StarrAppState state;
 
-  final String text;
-  final List<ToolEventModel> toolEvents;
-  final List<BrawlerInlineRefModel> brawlerRefs;
-  final List<ChatWidgetModel> widgets;
-  final bool isFa;
-  final bool isError;
-  final ValueChanged<int>? onOpenBrawler;
+  @override
+  State<_AssistantBubble> createState() => _AssistantBubbleState();
+}
+
+class _AssistantBubbleState extends State<_AssistantBubble> {
+  bool _reasoningExpanded = false;
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final locale = Localizations.localeOf(context);
-    final maxW = MediaQuery.of(context).size.width * 0.92;
+    final msg = widget.message;
+    final state = widget.state;
 
     return Align(
       alignment: AlignmentDirectional.centerStart,
       child: Container(
-        margin: const EdgeInsets.only(top: 10),
-        constraints: BoxConstraints(maxWidth: maxW),
+        margin: const EdgeInsets.only(top: 10, right: 16),
         padding: const EdgeInsets.all(13),
         decoration: BoxDecoration(
           color: ObsidianColors.surfaceLevel1,
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(18),
           border: Border.all(
-            color: isError
-                ? ObsidianColors.softRed.withValues(alpha: 0.45)
+            color: msg.isError
+                ? ObsidianColors.softRed.withValues(alpha: 0.5)
                 : ObsidianColors.borderSubtle,
           ),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (toolEvents.isNotEmpty) ...[
+            // Expandable Domain-Native Reasoning Drawer
+            if (msg.thinkingSteps.isNotEmpty) ...[
+              GestureDetector(
+                onTap: () => setState(() => _reasoningExpanded = !_reasoningExpanded),
+                child: Container(
+                  margin: const EdgeInsets.only(bottom: 10),
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                  decoration: BoxDecoration(
+                    color: ObsidianColors.surfaceLevel2,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: ObsidianColors.borderSubtle),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          const Icon(
+                            Icons.insights_rounded,
+                            size: 14,
+                            color: ObsidianColors.matteCyan,
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              '${l10n.coachReasoningTitle} (${msg.thinkingSteps.length})',
+                              style: ObsidianTypography.microBadge(
+                                locale,
+                                color: ObsidianColors.matteCyan,
+                              ),
+                            ),
+                          ),
+                          Icon(
+                            _reasoningExpanded
+                                ? Icons.keyboard_arrow_up_rounded
+                                : Icons.keyboard_arrow_down_rounded,
+                            size: 16,
+                            color: ObsidianColors.textSecondary,
+                          ),
+                        ],
+                      ),
+                      if (_reasoningExpanded) ...[
+                        const SizedBox(height: 6),
+                        ...msg.thinkingSteps.map(
+                          (s) => Padding(
+                            padding: const EdgeInsets.only(top: 3),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Padding(
+                                  padding: EdgeInsets.only(top: 5),
+                                  child: Icon(
+                                    Icons.circle,
+                                    size: 5,
+                                    color: ObsidianColors.matteGold,
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                Expanded(
+                                  child: Text(
+                                    s,
+                                    style: ObsidianTypography.microBadge(
+                                      locale,
+                                      color: ObsidianColors.textSecondary,
+                                    ).copyWith(fontSize: 11, height: 1.4),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            ],
+
+            // Inline Generative UI Prose Flow (clickable chips embedded directly inside text!)
+            _InlineRichMessageBody(
+              text: msg.text,
+              state: state,
+            ),
+
+            // Tool execution summary pills (when invoked)
+            if (msg.toolEvents.isNotEmpty) ...[
+              const SizedBox(height: 8),
               Wrap(
                 spacing: 6,
-                runSpacing: 6,
-                children: toolEvents.map((ev) {
+                runSpacing: 5,
+                children: msg.toolEvents.map((t) {
                   return Container(
-                    height: 24,
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                     decoration: BoxDecoration(
-                      color: ObsidianColors.surfaceLevel2,
+                      color: ObsidianColors.canvasPrimary,
                       borderRadius: BorderRadius.circular(8),
                       border: Border.all(color: ObsidianColors.borderSubtle),
                     ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          ev.status == 'error'
-                              ? Icons.error_outline_rounded
-                              : Icons.check_circle_outline_rounded,
-                          size: 12,
-                          color: ev.status == 'error'
-                              ? ObsidianColors.softRed
-                              : ObsidianColors.matteGreen,
-                        ),
-                        const SizedBox(width: 5),
-                        Text(
-                          isFa ? ev.labelFa : ev.labelEn,
-                          style: ObsidianTypography.microBadge(
-                            locale,
-                            color: ObsidianColors.textSecondary,
-                          ),
-                        ),
-                      ],
+                    child: Text(
+                      state.isRtl ? t.labelFa : t.labelEn,
+                      style: ObsidianTypography.microBadge(
+                        locale,
+                        color: ObsidianColors.textSecondary,
+                      ),
                     ),
                   );
                 }).toList(),
               ),
-              const SizedBox(height: 8),
             ],
-            MarkdownBody(
-              data: text,
-              selectable: true,
-              styleSheet: MarkdownStyleSheet(
-                p: ObsidianTypography.bodyMedium(locale),
-                strong: ObsidianTypography.bodyMedium(
-                  locale,
-                  color: ObsidianColors.matteGold,
-                ).copyWith(fontWeight: FontWeight.w800),
-                code: ObsidianTypography.mono(
-                  fontSize: 12,
-                  color: ObsidianColors.matteCyan,
-                ),
-                codeblockDecoration: BoxDecoration(
-                  color: ObsidianColors.canvasPrimary,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-              ),
-            ),
-            // Native Generative UI interactive cards
-            ...widgets.map(
+
+            // Compact structured cards (roadmap_card, brawler_card, compare, map_draft, battle_stats)
+            ...msg.widgets.map(
               (w) => GenerativeChatWidgetCard(
                 widgetModel: w,
-                isFa: isFa,
-                onOpenBrawler: onOpenBrawler,
+                isFa: state.isRtl,
+                onOpenBrawler: (id) => state.navigateToRoute('brawler_detail:$id'),
+                onOpenMap: (mapName) => state.openMapByName(mapName),
               ),
             ),
-            if (brawlerRefs.isNotEmpty && widgets.isEmpty) ...[
-              const SizedBox(height: 10),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: brawlerRefs.map((ref) {
-                  return Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-                    decoration: BoxDecoration(
-                      color: ObsidianColors.surfaceLevel2,
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: ObsidianColors.borderSubtle),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _InlineRichMessageBody extends StatelessWidget {
+  const _InlineRichMessageBody({
+    required this.text,
+    required this.state,
+  });
+
+  final String text;
+  final StarrAppState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final locale = Localizations.localeOf(context);
+    final segments = InlineTokenParser.parse(text);
+    final baseStyle = ObsidianTypography.bodyMedium(
+      locale,
+      color: ObsidianColors.textPrimary,
+    ).copyWith(height: 1.65);
+
+    final spans = <InlineSpan>[];
+    final roster = state.player?.brawlers ?? const [];
+
+    for (final seg in segments) {
+      switch (seg) {
+        case TextSegment(:final text):
+          spans.add(TextSpan(text: text, style: baseStyle));
+          break;
+        case BrawlerToken(:final name, :final powerLabel, :final trophiesLabel):
+          final found = roster.where(
+            (b) => b.name.toLowerCase() == name.toLowerCase(),
+          );
+          final portraitUrl = found.isNotEmpty ? found.first.portraitUrl : '';
+          spans.add(
+            WidgetSpan(
+              alignment: PlaceholderAlignment.middle,
+              child: GestureDetector(
+                onTap: () => state.openBrawlerByName(name),
+                child: Container(
+                  margin: const EdgeInsets.symmetric(horizontal: 3, vertical: 1),
+                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: ObsidianColors.surfaceLevel2,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                      color: ObsidianColors.matteGold.withValues(alpha: 0.45),
                     ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        StarrNetworkImage(
-                          url: ref.portraitUrl,
-                          width: 26,
-                          height: 26,
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    textDirection: TextDirection.ltr,
+                    children: [
+                      if (portraitUrl.isNotEmpty) ...[
+                        StarrNetworkImage(url: portraitUrl, width: 17, height: 17),
+                        const SizedBox(width: 4),
+                      ],
+                      Text(
+                        name,
+                        style: ObsidianTypography.microBadge(
+                          locale,
+                          color: ObsidianColors.textPrimary,
                         ),
-                        const SizedBox(width: 6),
-                        LtrText(
-                          '${ref.name} P${ref.power}',
-                          style: ObsidianTypography.microBadge(
-                            locale,
-                            color: ObsidianColors.textPrimary,
+                      ),
+                      if (powerLabel.isNotEmpty || trophiesLabel.isNotEmpty) ...[
+                        const SizedBox(width: 4),
+                        Text(
+                          [
+                            if (powerLabel.isNotEmpty) powerLabel,
+                            if (trophiesLabel.isNotEmpty) trophiesLabel,
+                          ].join('•'),
+                          style: ObsidianTypography.mono(
+                            fontSize: 9.5,
+                            color: ObsidianColors.matteGold,
                           ),
                         ),
                       ],
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          );
+          break;
+        case StatToken(:final label, :final value, :final delta):
+          spans.add(
+            WidgetSpan(
+              alignment: PlaceholderAlignment.middle,
+              child: Container(
+                margin: const EdgeInsets.symmetric(horizontal: 3, vertical: 1),
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                decoration: BoxDecoration(
+                  color: ObsidianColors.matteGold.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(
+                    color: ObsidianColors.matteGold.withValues(alpha: 0.35),
+                  ),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      '$label: ',
+                      style: ObsidianTypography.microBadge(
+                        locale,
+                        color: ObsidianColors.textSecondary,
+                      ),
                     ),
-                  );
-                }).toList(),
+                    LtrText(
+                      value,
+                      style: ObsidianTypography.mono(
+                        fontSize: 10.5,
+                        color: ObsidianColors.matteGold,
+                      ),
+                    ),
+                    if (delta.isNotEmpty) ...[
+                      const SizedBox(width: 4),
+                      LtrText(
+                        delta,
+                        style: ObsidianTypography.mono(
+                          fontSize: 9.5,
+                          color: ObsidianColors.matteCyan,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          );
+          break;
+        case MapToken(:final mapName, :final modeName):
+          spans.add(
+            WidgetSpan(
+              alignment: PlaceholderAlignment.middle,
+              child: GestureDetector(
+                onTap: () => state.openMapByName(mapName),
+                child: Container(
+                  margin: const EdgeInsets.symmetric(horizontal: 3, vertical: 1),
+                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: ObsidianColors.surfaceLevel2,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: ObsidianColors.matteCyan.withValues(alpha: 0.4)),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    textDirection: TextDirection.ltr,
+                    children: [
+                      const Icon(Icons.map_rounded, size: 12, color: ObsidianColors.matteCyan),
+                      const SizedBox(width: 4),
+                      Text(
+                        modeName.isNotEmpty ? '$mapName ($modeName)' : mapName,
+                        style: ObsidianTypography.microBadge(
+                          locale,
+                          color: ObsidianColors.textPrimary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          );
+          break;
+        case ResourceToken(:final resourceType, :final amount):
+          final asset = switch (resourceType) {
+            'gems' || 'gem' => 'assets/icons/gem.svg',
+            'power_points' || 'pp' => 'assets/icons/power_point.svg',
+            'bling' => 'assets/icons/bling.svg',
+            _ => 'assets/icons/coin.svg',
+          };
+          spans.add(
+            WidgetSpan(
+              alignment: PlaceholderAlignment.middle,
+              child: Container(
+                margin: const EdgeInsets.symmetric(horizontal: 3, vertical: 1),
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  color: ObsidianColors.surfaceLevel2,
+                  borderRadius: BorderRadius.circular(7),
+                  border: Border.all(color: ObsidianColors.borderHighlight),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  textDirection: TextDirection.ltr,
+                  children: [
+                    SvgPicture.asset(asset, width: 13, height: 13),
+                    const SizedBox(width: 4),
+                    Text(
+                      amount,
+                      style: ObsidianTypography.mono(
+                        fontSize: 10.5,
+                        color: ObsidianColors.textPrimary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+          break;
+        case ActionToken(:final route, :final label):
+          spans.add(
+            WidgetSpan(
+              alignment: PlaceholderAlignment.middle,
+              child: GestureDetector(
+                onTap: () => state.navigateToRoute(route),
+                child: Container(
+                  margin: const EdgeInsets.symmetric(horizontal: 3, vertical: 2),
+                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: ObsidianColors.matteCyan.withValues(alpha: 0.16),
+                    borderRadius: BorderRadius.circular(9),
+                    border: Border.all(color: ObsidianColors.matteCyan.withValues(alpha: 0.55)),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        Icons.open_in_new_rounded,
+                        size: 12,
+                        color: ObsidianColors.matteCyan,
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        label,
+                        style: ObsidianTypography.microBadge(
+                          locale,
+                          color: ObsidianColors.matteCyan,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          );
+          break;
+      }
+    }
+
+    return Text.rich(TextSpan(children: spans));
+  }
+}
+
+class _ChatHistorySheet extends StatelessWidget {
+  const _ChatHistorySheet({required this.appState});
+  final StarrAppState appState;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final locale = Localizations.localeOf(context);
+    final threads = appState.threads;
+
+    return Container(
+      decoration: const BoxDecoration(
+        color: ObsidianColors.surfaceLevel1,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        border: Border(top: BorderSide(color: ObsidianColors.borderHighlight)),
+      ),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Center(
+            child: Container(
+              width: 38,
+              height: 4,
+              decoration: BoxDecoration(
+                color: ObsidianColors.borderHighlight,
+                borderRadius: BorderRadius.circular(99),
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  l10n.coachHistoryTitle,
+                  style: ObsidianTypography.titleMedium(locale),
+                ),
+              ),
+              TextButton.icon(
+                onPressed: () {
+                  appState.startNewThread();
+                  Navigator.pop(context);
+                },
+                icon: const Icon(Icons.add_rounded, size: 17, color: ObsidianColors.matteGold),
+                label: Text(
+                  l10n.coachNewChat,
+                  style: ObsidianTypography.labelSmall(locale, color: ObsidianColors.matteGold),
+                ),
               ),
             ],
-          ],
-        ),
+          ),
+          const SizedBox(height: 8),
+          if (threads.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 28),
+              child: Text(
+                appState.isRtl
+                    ? 'هنوز گفتگویی ذخیره نشده است.'
+                    : 'No saved conversations yet.',
+                textAlign: TextAlign.center,
+                style: ObsidianTypography.bodyMedium(locale, color: ObsidianColors.textMuted),
+              ),
+            )
+          else
+            Flexible(
+              child: ListView.separated(
+                shrinkWrap: true,
+                itemCount: threads.length,
+                separatorBuilder: (_, _) => const SizedBox(height: 8),
+                itemBuilder: (_, i) {
+                  final t = threads[i];
+                  final active = t.id == appState.activeThreadId;
+                  return StarrPressable(
+                    borderRadius: 12,
+                    onTap: () {
+                      appState.selectThread(t.id);
+                      Navigator.pop(context);
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                      decoration: BoxDecoration(
+                        color: ObsidianColors.surfaceLevel2,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: active ? ObsidianColors.matteGold : ObsidianColors.borderSubtle,
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  t.title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: ObsidianTypography.labelSmall(
+                                    locale,
+                                    color: ObsidianColors.textPrimary,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                LtrText(
+                                  '${t.messages.length} msgs',
+                                  style: ObsidianTypography.mono(
+                                    fontSize: 10,
+                                    color: ObsidianColors.textMuted,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          IconButton(
+                            icon: const Icon(Icons.delete_outline_rounded,
+                                size: 18, color: ObsidianColors.softRed),
+                            onPressed: () async {
+                              await appState.deleteThread(t.id);
+                              if (context.mounted) Navigator.pop(context);
+                            },
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+        ],
       ),
     );
   }

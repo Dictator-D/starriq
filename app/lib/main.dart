@@ -9,8 +9,8 @@ import 'data/repositories/starriq_repository.dart';
 import 'features/ai_coach/ai_coach_screen.dart';
 import 'features/brawlers/brawlers_screen.dart';
 import 'features/dashboard/dashboard_screen.dart';
+import 'features/news/news_community_screen.dart';
 import 'features/onboarding/onboarding_screen.dart';
-import 'features/season/season_screen.dart';
 import 'features/settings_about/settings_about_screen.dart';
 
 void main() async {
@@ -75,7 +75,7 @@ class _MainShell extends StatelessWidget {
       DashboardScreen(appState: appState),
       BrawlersScreen(appState: appState),
       AiCoachScreen(appState: appState),
-      SeasonScreen(appState: appState),
+      NewsCommunityScreen(appState: appState),
       SettingsAboutScreen(appState: appState),
     ];
 
@@ -107,10 +107,10 @@ class _MainShell extends StatelessWidget {
               onSelect: appState.setTab,
               labels: [
                 l10n.navDashboard,
-                l10n.navBrawlers,
-                l10n.navAiCoach,
-                l10n.navSeason,
-                l10n.navSettings,
+                l10n.navHub,
+                l10n.navCoach,
+                l10n.navNews,
+                l10n.navProfile,
               ],
             ),
           ],

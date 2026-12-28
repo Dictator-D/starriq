@@ -80,7 +80,7 @@ class DemoFixtures {
     );
   }
 
-  static PlayerProfileModel samplePlayer({String tag = '#2PP8Q9L'}) {
+  static PlayerProfileModel samplePlayer({String tag = '#STARRIQ'}) {
     final brawlers = <BrawlerModel>[
       _b(
         id: 16000085,
@@ -566,7 +566,7 @@ class DemoFixtures {
 
     return PlayerProfileModel(
       tag: tag.startsWith('#') ? tag : '#$tag',
-      name: 'Hossein | StarrIQ',
+      name: 'Preview Player',
       nameColor: '#00E5FF',
       iconUrl: '$_cdn/profile-icons/regular/28000593.png',
       trophies: 82334,
@@ -864,9 +864,9 @@ class DemoFixtures {
     'سیریوس': 'sirius',
   };
 
-  static DeepIntelligenceModel sampleDeepIntelligence({String tag = '#2PP8Q9L'}) {
+  static DeepIntelligenceModel sampleDeepIntelligence({String tag = '#STARRIQ'}) {
     return DeepIntelligenceModel(
-      engineSource: 'python_kv_pipeline',
+      engineSource: 'tactical_core',
       playerTag: tag,
       battlePsychology: const BattlePsychologyModel(
         matchesAnalyzed: 25,

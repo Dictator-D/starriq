@@ -98,58 +98,46 @@ abstract class AppLocalizations {
     Locale('en'),
   ];
 
-  /// No description provided for @appName.
+  /// No description provided for @appTitle.
   ///
   /// In fa, this message translates to:
   /// **'StarrIQ'**
-  String get appName;
+  String get appTitle;
 
   /// No description provided for @onboardingHeadline.
   ///
   /// In fa, this message translates to:
-  /// **'تحلیل‌گر و مربی هوشمند براول استارز'**
+  /// **'همراه تاکتیکی براول استارز'**
   String get onboardingHeadline;
 
   /// No description provided for @onboardingSubtitle.
   ///
   /// In fa, this message translates to:
-  /// **'تگ اکانت خود را وارد کنید تا آمار زنده، تاریخچه واقعی مسابقات، اولویت ارتقا و مربی هوشمند آماده شوند.'**
+  /// **'پلیر آیدی خود را وارد کنید تا آمار زنده، تحلیل مسابقات، مسیر پیشرفت و مربی هوشمند StarrIQ آماده شوند.'**
   String get onboardingSubtitle;
 
   /// No description provided for @playerTagLabel.
   ///
   /// In fa, this message translates to:
-  /// **'تگ بازیکن'**
+  /// **'پلیر آیدی'**
   String get playerTagLabel;
 
   /// No description provided for @playerTagPlaceholder.
   ///
   /// In fa, this message translates to:
-  /// **'مثلاً QVCY99CCJ'**
+  /// **'پلیر آیدی خود را وارد کنید'**
   String get playerTagPlaceholder;
-
-  /// No description provided for @playerTagInvalid.
-  ///
-  /// In fa, this message translates to:
-  /// **'تگ معتبر نیست (فقط کاراکترهای 0289PYLQGRJCUV مجازند)'**
-  String get playerTagInvalid;
-
-  /// No description provided for @playerTagHintO.
-  ///
-  /// In fa, this message translates to:
-  /// **'حرف O به‌صورت خودکار به عدد 0 تبدیل می‌شود.'**
-  String get playerTagHintO;
 
   /// No description provided for @connectAccount.
   ///
   /// In fa, this message translates to:
-  /// **'اتصال زنده به اکانت'**
+  /// **'اتصال به اکانت'**
   String get connectAccount;
 
   /// No description provided for @previewDemoMode.
   ///
   /// In fa, this message translates to:
-  /// **'مشاهده نسخه پیش‌نمایش'**
+  /// **'ورود آزمایشی با داده‌های نمونه'**
   String get previewDemoMode;
 
   /// No description provided for @syncStepProfile.
@@ -158,23 +146,29 @@ abstract class AppLocalizations {
   /// **'دریافت آمار زنده پروفایل'**
   String get syncStepProfile;
 
-  /// No description provided for @syncStepRust.
+  /// No description provided for @syncStepRoster.
   ///
   /// In fa, this message translates to:
   /// **'بررسی تاریخچه مسابقات و براولرها'**
-  String get syncStepRust;
+  String get syncStepRoster;
 
-  /// No description provided for @syncStepAi.
+  /// No description provided for @syncStepCoach.
   ///
   /// In fa, this message translates to:
-  /// **'آماده‌سازی مربی هوشمند'**
-  String get syncStepAi;
+  /// **'آماده‌سازی هوش تاکتیکی StarrIQ'**
+  String get syncStepCoach;
 
   /// No description provided for @navDashboard.
   ///
   /// In fa, this message translates to:
-  /// **'داشبورد'**
+  /// **'خانه'**
   String get navDashboard;
+
+  /// No description provided for @navHub.
+  ///
+  /// In fa, this message translates to:
+  /// **'کاوش'**
+  String get navHub;
 
   /// No description provided for @navBrawlers.
   ///
@@ -182,59 +176,29 @@ abstract class AppLocalizations {
   /// **'براولرها'**
   String get navBrawlers;
 
-  /// No description provided for @navAiCoach.
+  /// No description provided for @navCoach.
   ///
   /// In fa, this message translates to:
-  /// **'مربی AI'**
-  String get navAiCoach;
+  /// **'StarrIQ'**
+  String get navCoach;
 
-  /// No description provided for @navSeason.
+  /// No description provided for @navNews.
   ///
   /// In fa, this message translates to:
-  /// **'سیزن'**
-  String get navSeason;
+  /// **'اخبار'**
+  String get navNews;
+
+  /// No description provided for @navProfile.
+  ///
+  /// In fa, this message translates to:
+  /// **'پروفایل'**
+  String get navProfile;
 
   /// No description provided for @navSettings.
   ///
   /// In fa, this message translates to:
-  /// **'تنظیمات'**
+  /// **'پروفایل'**
   String get navSettings;
-
-  /// No description provided for @battleCardTitle.
-  ///
-  /// In fa, this message translates to:
-  /// **'پروفایل بازیکن'**
-  String get battleCardTitle;
-
-  /// No description provided for @battleCardEditHint.
-  ///
-  /// In fa, this message translates to:
-  /// **'آمار زنده از سرور رسمی بازی'**
-  String get battleCardEditHint;
-
-  /// No description provided for @trophyRoad.
-  ///
-  /// In fa, this message translates to:
-  /// **'مسیر کاپ'**
-  String get trophyRoad;
-
-  /// No description provided for @highestTrophies.
-  ///
-  /// In fa, this message translates to:
-  /// **'بیشترین کاپ'**
-  String get highestTrophies;
-
-  /// No description provided for @trophiesToNextReward.
-  ///
-  /// In fa, this message translates to:
-  /// **'{count} کاپ تا هدف بعدی'**
-  String trophiesToNextReward(String count);
-
-  /// No description provided for @trophiesTo100k.
-  ///
-  /// In fa, this message translates to:
-  /// **'{count} کاپ تا ۱۰۰,۰۰۰'**
-  String trophiesTo100k(String count);
 
   /// No description provided for @rankedTitle.
   ///
@@ -242,130 +206,178 @@ abstract class AppLocalizations {
   /// **'رنکد'**
   String get rankedTitle;
 
-  /// No description provided for @rankedHighest.
+  /// No description provided for @rankedCurrent.
   ///
   /// In fa, this message translates to:
-  /// **'بالاترین'**
-  String get rankedHighest;
+  /// **'فعلی'**
+  String get rankedCurrent;
+
+  /// No description provided for @rankedPeak.
+  ///
+  /// In fa, this message translates to:
+  /// **'اوج'**
+  String get rankedPeak;
+
+  /// No description provided for @fameTitle.
+  ///
+  /// In fa, this message translates to:
+  /// **'فیم (Fame)'**
+  String get fameTitle;
 
   /// No description provided for @prestigeTitle.
   ///
   /// In fa, this message translates to:
-  /// **'آمار بردها'**
+  /// **'پرستیژ'**
   String get prestigeTitle;
 
-  /// No description provided for @powerIndexLabel.
+  /// No description provided for @victories3v3.
   ///
   /// In fa, this message translates to:
-  /// **'امتیاز اکانت'**
-  String get powerIndexLabel;
+  /// **'۳v۳'**
+  String get victories3v3;
 
-  /// No description provided for @wins3v3.
-  ///
-  /// In fa, this message translates to:
-  /// **'برد ۳v۳'**
-  String get wins3v3;
-
-  /// No description provided for @winsSolo.
+  /// No description provided for @victoriesSolo.
   ///
   /// In fa, this message translates to:
   /// **'سولو'**
-  String get winsSolo;
+  String get victoriesSolo;
 
-  /// No description provided for @winsDuo.
+  /// No description provided for @victoriesDuo.
   ///
   /// In fa, this message translates to:
   /// **'دوئو'**
-  String get winsDuo;
+  String get victoriesDuo;
 
-  /// No description provided for @vaultTitle.
+  /// No description provided for @powerIndexTitle.
+  ///
+  /// In fa, this message translates to:
+  /// **'قدرت کلی اکانت'**
+  String get powerIndexTitle;
+
+  /// No description provided for @resourcesButton.
   ///
   /// In fa, this message translates to:
   /// **'منابع'**
-  String get vaultTitle;
+  String get resourcesButton;
 
-  /// No description provided for @gemsLabel.
+  /// No description provided for @resourcesSheetTitle.
   ///
   /// In fa, this message translates to:
-  /// **'جم'**
-  String get gemsLabel;
+  /// **'مدیریت منابع اکانت'**
+  String get resourcesSheetTitle;
 
-  /// No description provided for @coinsLabel.
+  /// No description provided for @resourcesSubtitle.
   ///
   /// In fa, this message translates to:
-  /// **'سکه'**
-  String get coinsLabel;
+  /// **'مقادیر واقعی سکه، جم، پاور پوینت و بلینگ را وارد یا با اسکرین‌شات ثبت کنید.'**
+  String get resourcesSubtitle;
 
-  /// No description provided for @powerPointsLabel.
+  /// No description provided for @resourcesEmptyHint.
   ///
   /// In fa, this message translates to:
-  /// **'پاور پوینت'**
-  String get powerPointsLabel;
+  /// **'هنوز منبعی ثبت نشده است.'**
+  String get resourcesEmptyHint;
 
-  /// No description provided for @blingLabel.
+  /// No description provided for @resourcesScanScreenshot.
   ///
   /// In fa, this message translates to:
-  /// **'بلینگ'**
-  String get blingLabel;
+  /// **'خواندن از اسکرین‌شات'**
+  String get resourcesScanScreenshot;
 
-  /// No description provided for @syncVault.
+  /// No description provided for @resourcesSave.
   ///
   /// In fa, this message translates to:
-  /// **'همگام‌سازی'**
-  String get syncVault;
+  /// **'ذخیره منابع'**
+  String get resourcesSave;
 
-  /// No description provided for @syncVaultTitle.
+  /// No description provided for @resourcesAnalyzeWithCoach.
   ///
   /// In fa, this message translates to:
-  /// **'همگام‌سازی'**
-  String get syncVaultTitle;
+  /// **'تحلیل بودجه آپگرید با StarrIQ'**
+  String get resourcesAnalyzeWithCoach;
 
-  /// No description provided for @syncVaultDesc.
+  /// No description provided for @trophyRoadTitle.
   ///
   /// In fa, this message translates to:
-  /// **'اطلاعات زنده مستقیماً از API رسمی دریافت می‌شوند.'**
-  String get syncVaultDesc;
+  /// **'تروفی رود'**
+  String get trophyRoadTitle;
 
-  /// No description provided for @scanScreenshot.
+  /// No description provided for @trophyRoadNext.
   ///
   /// In fa, this message translates to:
-  /// **'اسکن اسکرین‌شات'**
-  String get scanScreenshot;
+  /// **'جایزه بعدی'**
+  String get trophyRoadNext;
 
-  /// No description provided for @saveResources.
+  /// No description provided for @trophyRoadLeft.
   ///
   /// In fa, this message translates to:
-  /// **'ذخیره'**
-  String get saveResources;
+  /// **'{count} کاپ باقی‌مانده'**
+  String trophyRoadLeft(String count);
 
-  /// No description provided for @rustAiInsightTitle.
+  /// No description provided for @starrRoadTitle.
+  ///
+  /// In fa, this message translates to:
+  /// **'استار رود'**
+  String get starrRoadTitle;
+
+  /// No description provided for @mapsTitle.
+  ///
+  /// In fa, this message translates to:
+  /// **'مپ‌های فعال'**
+  String get mapsTitle;
+
+  /// No description provided for @nextUpgradeTitle.
   ///
   /// In fa, this message translates to:
   /// **'اولویت بعدی آپگرید'**
-  String get rustAiInsightTitle;
+  String get nextUpgradeTitle;
 
-  /// No description provided for @easyPushLabel.
+  /// No description provided for @recentPerformanceTitle.
   ///
   /// In fa, this message translates to:
-  /// **'آسان‌ترین پوش کاپ'**
-  String get easyPushLabel;
+  /// **'تحلیل عملکرد اخیر'**
+  String get recentPerformanceTitle;
 
-  /// No description provided for @topUpgradeLabel.
+  /// No description provided for @sendToCoach.
   ///
   /// In fa, this message translates to:
-  /// **'اولویت مکس کردن'**
-  String get topUpgradeLabel;
+  /// **'ارسال به مربی StarrIQ'**
+  String get sendToCoach;
 
-  /// No description provided for @openFullAiAnalysis.
+  /// No description provided for @analyzeWithCoach.
   ///
   /// In fa, this message translates to:
-  /// **'تحلیل کامل با مربی هوشمند'**
-  String get openFullAiAnalysis;
+  /// **'تحلیل با StarrIQ'**
+  String get analyzeWithCoach;
+
+  /// No description provided for @chartTrophyTrend.
+  ///
+  /// In fa, this message translates to:
+  /// **'روند کاپ'**
+  String get chartTrophyTrend;
+
+  /// No description provided for @chartPowerDist.
+  ///
+  /// In fa, this message translates to:
+  /// **'توزیع پاور'**
+  String get chartPowerDist;
+
+  /// No description provided for @chartModeWinRate.
+  ///
+  /// In fa, this message translates to:
+  /// **'وین‌ریت مودها'**
+  String get chartModeWinRate;
+
+  /// No description provided for @chartPrestigeProx.
+  ///
+  /// In fa, this message translates to:
+  /// **'نزدیک‌ترین‌ها به ۱,۰۰۰'**
+  String get chartPrestigeProx;
 
   /// No description provided for @searchBrawlersHint.
   ///
   /// In fa, this message translates to:
-  /// **'جستجوی براولر (فارسی یا انگلیسی)...'**
+  /// **'جستجوی براولر...'**
   String get searchBrawlersHint;
 
   /// No description provided for @filterAll.
@@ -401,470 +413,350 @@ abstract class AppLocalizations {
   /// No description provided for @filterEasyPush.
   ///
   /// In fa, this message translates to:
-  /// **'پوش آسان'**
+  /// **'پوش سریع'**
   String get filterEasyPush;
 
-  /// No description provided for @starPowersLabel.
+  /// No description provided for @equipmentStarPowers.
   ///
   /// In fa, this message translates to:
   /// **'استار پاورها'**
-  String get starPowersLabel;
+  String get equipmentStarPowers;
 
-  /// No description provided for @gadgetsLabel.
+  /// No description provided for @equipmentGadgets.
   ///
   /// In fa, this message translates to:
   /// **'گجت‌ها'**
-  String get gadgetsLabel;
+  String get equipmentGadgets;
 
-  /// No description provided for @gearsLabel.
+  /// No description provided for @equipmentGears.
   ///
   /// In fa, this message translates to:
   /// **'گیرها'**
-  String get gearsLabel;
+  String get equipmentGears;
 
-  /// No description provided for @hyperchargeLabel.
-  ///
-  /// In fa, this message translates to:
-  /// **'هایپرشارژ'**
-  String get hyperchargeLabel;
-
-  /// No description provided for @ownedLabel.
-  ///
-  /// In fa, this message translates to:
-  /// **'فعال'**
-  String get ownedLabel;
-
-  /// No description provided for @missingLabel.
-  ///
-  /// In fa, this message translates to:
-  /// **'قفل'**
-  String get missingLabel;
-
-  /// No description provided for @rustUpgradeScore.
+  /// No description provided for @upgradeScoreLabel.
   ///
   /// In fa, this message translates to:
   /// **'امتیاز اولویت ارتقا'**
-  String get rustUpgradeScore;
+  String get upgradeScoreLabel;
 
-  /// No description provided for @costToPower11.
+  /// No description provided for @coinsNeeded.
   ///
   /// In fa, this message translates to:
-  /// **'هزینه تا پاور ۱۱'**
-  String get costToPower11;
+  /// **'سکه موردنیاز'**
+  String get coinsNeeded;
 
-  /// No description provided for @pushPotential.
+  /// No description provided for @ppNeeded.
   ///
   /// In fa, this message translates to:
-  /// **'پتانسیل پوش کاپ'**
-  String get pushPotential;
+  /// **'پاورپوینت موردنیاز'**
+  String get ppNeeded;
 
-  /// No description provided for @askAiAboutBrawler.
-  ///
-  /// In fa, this message translates to:
-  /// **'تحلیل این براولر با مربی هوشمند'**
-  String get askAiAboutBrawler;
-
-  /// No description provided for @activeSeasonBadge.
+  /// No description provided for @seasonActiveBadge.
   ///
   /// In fa, this message translates to:
   /// **'سیزن فعال'**
-  String get activeSeasonBadge;
+  String get seasonActiveBadge;
 
-  /// No description provided for @seasonEndsIn.
+  /// No description provided for @seasonCountdownLabel.
   ///
   /// In fa, this message translates to:
-  /// **'زمان باقی‌مانده تا پایان سیزن'**
-  String get seasonEndsIn;
+  /// **'زمان باقی‌مانده'**
+  String get seasonCountdownLabel;
 
-  /// No description provided for @seasonRewardsTitle.
+  /// No description provided for @newsTitle.
   ///
   /// In fa, this message translates to:
-  /// **'جوایز کلیدی سیزن'**
-  String get seasonRewardsTitle;
+  /// **'اخبار و کامیونیتی'**
+  String get newsTitle;
 
-  /// No description provided for @newAndUpcomingTitle.
+  /// No description provided for @newsFilterAll.
   ///
   /// In fa, this message translates to:
-  /// **'براولرهای جدید و آینده'**
-  String get newAndUpcomingTitle;
+  /// **'همه'**
+  String get newsFilterAll;
 
-  /// No description provided for @activeMapsMetaTitle.
+  /// No description provided for @newsFilterOfficial.
   ///
   /// In fa, this message translates to:
-  /// **'مپ‌های فعال و متای زنده'**
-  String get activeMapsMetaTitle;
+  /// **'رسمی'**
+  String get newsFilterOfficial;
 
-  /// No description provided for @brawlerNewBadge.
+  /// No description provided for @newsFilterBalance.
   ///
   /// In fa, this message translates to:
-  /// **'جدید'**
-  String get brawlerNewBadge;
+  /// **'متا و بالانس'**
+  String get newsFilterBalance;
 
-  /// No description provided for @brawlerUpcomingBadge.
+  /// No description provided for @newsFilterEarlyAccess.
+  ///
+  /// In fa, this message translates to:
+  /// **'زودهنگام'**
+  String get newsFilterEarlyAccess;
+
+  /// No description provided for @newsFilterRumor.
+  ///
+  /// In fa, this message translates to:
+  /// **'شایعه و لیک'**
+  String get newsFilterRumor;
+
+  /// No description provided for @newsImpactPrompt.
+  ///
+  /// In fa, this message translates to:
+  /// **'تحلیل تاثیر این خبر روی اکانت من'**
+  String get newsImpactPrompt;
+
+  /// No description provided for @clubHubTitle.
+  ///
+  /// In fa, this message translates to:
+  /// **'کلاب و هم‌تیمی‌ها'**
+  String get clubHubTitle;
+
+  /// No description provided for @communityFeedTitle.
+  ///
+  /// In fa, this message translates to:
+  /// **'چت و شبکه اجتماعی کامیونیتی'**
+  String get communityFeedTitle;
+
+  /// No description provided for @comingSoonBadge.
   ///
   /// In fa, this message translates to:
   /// **'به‌زودی'**
-  String get brawlerUpcomingBadge;
+  String get comingSoonBadge;
 
-  /// No description provided for @brawlerOwnedP11.
+  /// No description provided for @comingSoonDesc.
   ///
   /// In fa, this message translates to:
-  /// **'آماده در اکانت (پاور ۱۱)'**
-  String get brawlerOwnedP11;
+  /// **'این بخش در نسخه‌های بعدی به سرور اختصاصی StarrIQ متصل خواهد شد.'**
+  String get comingSoonDesc;
 
-  /// No description provided for @aiCoachTitle.
+  /// No description provided for @coachTitle.
   ///
   /// In fa, this message translates to:
-  /// **'مربی هوشمند براول استارز'**
-  String get aiCoachTitle;
+  /// **'هوش تاکتیکی StarrIQ'**
+  String get coachTitle;
 
-  /// No description provided for @aiConnectedStatus.
+  /// No description provided for @coachWelcome.
   ///
   /// In fa, this message translates to:
-  /// **'{tag} • {trophies} کاپ'**
-  String aiConnectedStatus(String tag, String trophies);
+  /// **'سلام! آمار زنده اکانت، فاصله براولرها تا هدف، مپ‌های فعال و حافظه شخصی‌ات را در اختیار دارم. هر سوال تاکتیکی داری بپرس تا با کارت‌ها و دکمه‌های تعاملی جواب بدهم.'**
+  String get coachWelcome;
 
-  /// No description provided for @aiWelcomeMessage.
+  /// No description provided for @coachInputPlaceholder.
   ///
   /// In fa, this message translates to:
-  /// **'سلام! آمار زنده اکانت و تاریخچه بازی‌های اخیرت آماده‌ست. از دکمه‌های سریع پایین استفاده کن یا هر سوالی درباره بتل‌لاگ، مپ‌های الان، بیلد براولرها و اولویت مکس کردن داری بپرس.'**
-  String get aiWelcomeMessage;
+  /// **'سوال تاکتیکی یا درخواست خود را بنویسید...'**
+  String get coachInputPlaceholder;
 
-  /// No description provided for @aiPromptAudit.
+  /// No description provided for @coachQuickToggle.
   ///
   /// In fa, this message translates to:
-  /// **'مقایسه دو براولر برتر من'**
-  String get aiPromptAudit;
+  /// **'پیشنهادها'**
+  String get coachQuickToggle;
 
-  /// No description provided for @aiPromptGems.
+  /// No description provided for @coachHistoryTitle.
   ///
   /// In fa, this message translates to:
-  /// **'بررسی وضعیت کاپ من'**
-  String get aiPromptGems;
+  /// **'تاریخچه گفتگوها'**
+  String get coachHistoryTitle;
 
-  /// No description provided for @aiPromptPower11.
+  /// No description provided for @coachNewChat.
   ///
   /// In fa, this message translates to:
-  /// **'کدوم براولر رو بعدی مکس کنم؟'**
-  String get aiPromptPower11;
+  /// **'گفتگوی جدید'**
+  String get coachNewChat;
 
-  /// No description provided for @aiPromptSeason.
+  /// No description provided for @coachReasoningTitle.
   ///
   /// In fa, this message translates to:
-  /// **'بهترین تیم برای مپ‌های الان'**
-  String get aiPromptSeason;
+  /// **'مسیر بررسی تاکتیکی'**
+  String get coachReasoningTitle;
 
-  /// No description provided for @aiPromptBattleLog.
+  /// No description provided for @chipPrestigePath.
+  ///
+  /// In fa, this message translates to:
+  /// **'کدوم براولر سریع‌تر به پرستیژ ۱ می‌رسه؟'**
+  String get chipPrestigePath;
+
+  /// No description provided for @chipBattleLog.
   ///
   /// In fa, this message translates to:
   /// **'تحلیل بتل‌لاگ واقعی من'**
-  String get aiPromptBattleLog;
+  String get chipBattleLog;
 
-  /// No description provided for @aiPromptPushForecast.
+  /// No description provided for @chipActiveMaps.
   ///
   /// In fa, this message translates to:
-  /// **'بهترین گزینه برای پوش سریع'**
-  String get aiPromptPushForecast;
+  /// **'بهترین تیم برای مپ‌های الان'**
+  String get chipActiveMaps;
 
-  /// No description provided for @aiInputHint.
+  /// No description provided for @chipNextMax.
   ///
   /// In fa, this message translates to:
-  /// **'سوال خود را بنویسید...'**
-  String get aiInputHint;
+  /// **'کدوم براولر رو بعدی مکس کنم؟'**
+  String get chipNextMax;
 
-  /// No description provided for @aiToolExecuting.
+  /// No description provided for @profileTitle.
   ///
   /// In fa, this message translates to:
-  /// **'در حال بررسی آمار زنده...'**
-  String get aiToolExecuting;
+  /// **'پروفایل بازیکن'**
+  String get profileTitle;
 
-  /// No description provided for @aiOfflineNotice.
+  /// No description provided for @shareStatCard.
   ///
   /// In fa, this message translates to:
-  /// **'خطا در ارتباط با سرور. اتصال اینترنت را بررسی کنید.'**
-  String get aiOfflineNotice;
+  /// **'ساخت کارت آمار قابل اشتراک'**
+  String get shareStatCard;
 
-  /// No description provided for @settingsTitle.
+  /// No description provided for @memoryTitle.
   ///
   /// In fa, this message translates to:
-  /// **'تنظیمات و درباره'**
-  String get settingsTitle;
+  /// **'حافظه شخصی StarrIQ'**
+  String get memoryTitle;
 
-  /// No description provided for @preferencesGroup.
+  /// No description provided for @memorySubtitle.
   ///
   /// In fa, this message translates to:
-  /// **'ترجیحات اپلیکیشن'**
-  String get preferencesGroup;
+  /// **'اهداف پوش، مودهای محبوب و یادداشت‌های تاکتیکی شما همیشه در تحلیل‌ها لحاظ می‌شوند.'**
+  String get memorySubtitle;
 
-  /// No description provided for @languageLabel.
+  /// No description provided for @memoryGoalLabel.
   ///
   /// In fa, this message translates to:
-  /// **'زبان اپلیکیشن'**
-  String get languageLabel;
+  /// **'هدف فعلی کاپ یا پرستیژ'**
+  String get memoryGoalLabel;
 
-  /// No description provided for @persianLabel.
+  /// No description provided for @memoryModesLabel.
   ///
   /// In fa, this message translates to:
-  /// **'فارسی (RTL)'**
-  String get persianLabel;
+  /// **'مودهای موردعلاقه (با ویرگول)'**
+  String get memoryModesLabel;
 
-  /// No description provided for @englishLabel.
+  /// No description provided for @memoryBrawlersLabel.
   ///
   /// In fa, this message translates to:
-  /// **'English (LTR)'**
-  String get englishLabel;
+  /// **'براولرهای محبوب (با ویرگول)'**
+  String get memoryBrawlersLabel;
 
-  /// No description provided for @hapticsAndRefreshLabel.
+  /// No description provided for @memoryNotesLabel.
   ///
   /// In fa, this message translates to:
-  /// **'لرزش دقیق و نرخ ۱۲۰ هرتز'**
-  String get hapticsAndRefreshLabel;
+  /// **'یادداشت شخصی'**
+  String get memoryNotesLabel;
 
-  /// No description provided for @hapticsAndRefreshSub.
+  /// No description provided for @memorySave.
   ///
   /// In fa, this message translates to:
-  /// **'تجربه روان‌تر و حداکثر نرخ نوسازی نمایشگر'**
-  String get hapticsAndRefreshSub;
+  /// **'ذخیره حافظه'**
+  String get memorySave;
 
-  /// No description provided for @playerTagManagerLabel.
+  /// No description provided for @preferencesTitle.
   ///
   /// In fa, this message translates to:
-  /// **'مدیریت تگ اکانت'**
-  String get playerTagManagerLabel;
+  /// **'تنظیمات'**
+  String get preferencesTitle;
 
-  /// No description provided for @switchTagAction.
+  /// No description provided for @languageSetting.
   ///
   /// In fa, this message translates to:
-  /// **'تغییر تگ'**
-  String get switchTagAction;
+  /// **'زبان برنامه'**
+  String get languageSetting;
 
-  /// No description provided for @clearCacheAction.
+  /// No description provided for @hapticsSetting.
   ///
   /// In fa, this message translates to:
-  /// **'پاک‌سازی حافظه موقت'**
-  String get clearCacheAction;
+  /// **'بازخورد لمسی و نمایشگر ۱۲۰ هرتز'**
+  String get hapticsSetting;
 
-  /// No description provided for @cacheClearedToast.
+  /// No description provided for @switchTag.
   ///
   /// In fa, this message translates to:
-  /// **'حافظه موقت پاک شد.'**
-  String get cacheClearedToast;
+  /// **'تغییر پلیر آیدی'**
+  String get switchTag;
 
-  /// No description provided for @aboutDeveloperTitle.
+  /// No description provided for @clearCache.
   ///
   /// In fa, this message translates to:
-  /// **'توسعه‌دهنده و معمار اصلی'**
-  String get aboutDeveloperTitle;
+  /// **'پاک‌سازی کش و تاریخچه'**
+  String get clearCache;
 
-  /// No description provided for @developerName.
+  /// No description provided for @cacheCleared.
   ///
   /// In fa, this message translates to:
-  /// **'حسین حمیدی'**
-  String get developerName;
+  /// **'کش و تاریخچه با موفقیت پاک شد.'**
+  String get cacheCleared;
 
-  /// No description provided for @developerRole.
+  /// No description provided for @versionLabel.
   ///
   /// In fa, this message translates to:
-  /// **'Lead Developer & Architect'**
-  String get developerRole;
+  /// **'نسخه 1.2.0'**
+  String get versionLabel;
 
-  /// No description provided for @developerBio.
+  /// No description provided for @coins.
   ///
   /// In fa, this message translates to:
-  /// **'توسعه‌دهنده ۱۶ ساله اندروید و علاقه‌مند به هوش مصنوعی از ایران؛ سازنده ابزارها و اپلیکیشن‌های هوشمند نسل جدید.'**
-  String get developerBio;
+  /// **'سکه'**
+  String get coins;
 
-  /// No description provided for @techStackTitle.
+  /// No description provided for @gems.
   ///
   /// In fa, this message translates to:
-  /// **'فناوری‌های به‌کاررفته'**
-  String get techStackTitle;
+  /// **'جم'**
+  String get gems;
 
-  /// No description provided for @viewGithubButton.
+  /// No description provided for @powerPoints.
   ///
   /// In fa, this message translates to:
-  /// **'پروفایل GitHub'**
-  String get viewGithubButton;
+  /// **'پاورپوینت'**
+  String get powerPoints;
 
-  /// No description provided for @refreshAction.
+  /// No description provided for @bling.
   ///
   /// In fa, this message translates to:
-  /// **'به‌روزرسانی'**
-  String get refreshAction;
+  /// **'بلینگ'**
+  String get bling;
 
-  /// No description provided for @closeAction.
+  /// No description provided for @statusOwned.
+  ///
+  /// In fa, this message translates to:
+  /// **'دارید'**
+  String get statusOwned;
+
+  /// No description provided for @statusMissing.
+  ///
+  /// In fa, this message translates to:
+  /// **'ندارید'**
+  String get statusMissing;
+
+  /// No description provided for @newBadge.
+  ///
+  /// In fa, this message translates to:
+  /// **'جدید'**
+  String get newBadge;
+
+  /// No description provided for @upcomingBadge.
+  ///
+  /// In fa, this message translates to:
+  /// **'به‌زودی'**
+  String get upcomingBadge;
+
+  /// No description provided for @earlyAccessBadge.
+  ///
+  /// In fa, this message translates to:
+  /// **'زودهنگام'**
+  String get earlyAccessBadge;
+
+  /// No description provided for @cancel.
+  ///
+  /// In fa, this message translates to:
+  /// **'انصراف'**
+  String get cancel;
+
+  /// No description provided for @close.
   ///
   /// In fa, this message translates to:
   /// **'بستن'**
-  String get closeAction;
-
-  /// No description provided for @daysShort.
-  ///
-  /// In fa, this message translates to:
-  /// **'روز'**
-  String get daysShort;
-
-  /// No description provided for @hoursShort.
-  ///
-  /// In fa, this message translates to:
-  /// **'ساعت'**
-  String get hoursShort;
-
-  /// No description provided for @minutesShort.
-  ///
-  /// In fa, this message translates to:
-  /// **'دقیقه'**
-  String get minutesShort;
-
-  /// No description provided for @secondsShort.
-  ///
-  /// In fa, this message translates to:
-  /// **'ثانیه'**
-  String get secondsShort;
-
-  /// No description provided for @demoDataBadge.
-  ///
-  /// In fa, this message translates to:
-  /// **'پیش‌نمایش'**
-  String get demoDataBadge;
-
-  /// No description provided for @liveApiBadge.
-  ///
-  /// In fa, this message translates to:
-  /// **'زنده'**
-  String get liveApiBadge;
-
-  /// No description provided for @visionAnalyzing.
-  ///
-  /// In fa, this message translates to:
-  /// **'در حال بررسی تصویر...'**
-  String get visionAnalyzing;
-
-  /// No description provided for @pyIntelTitle.
-  ///
-  /// In fa, this message translates to:
-  /// **'تحلیل عملکرد اخیر'**
-  String get pyIntelTitle;
-
-  /// No description provided for @pySourceLive.
-  ///
-  /// In fa, this message translates to:
-  /// **'داده زنده'**
-  String get pySourceLive;
-
-  /// No description provided for @pySourceKv.
-  ///
-  /// In fa, this message translates to:
-  /// **'آمار واقعی ذخیره'**
-  String get pySourceKv;
-
-  /// No description provided for @pySourceFallback.
-  ///
-  /// In fa, this message translates to:
-  /// **'تحلیل زنده'**
-  String get pySourceFallback;
-
-  /// No description provided for @pyRecentWr.
-  ///
-  /// In fa, this message translates to:
-  /// **'وین‌ریت اخیر'**
-  String get pyRecentWr;
-
-  /// No description provided for @pyStreakLabel.
-  ///
-  /// In fa, this message translates to:
-  /// **'روند فعلی'**
-  String get pyStreakLabel;
-
-  /// No description provided for @pyTiltLockedIn.
-  ///
-  /// In fa, this message translates to:
-  /// **'آماده'**
-  String get pyTiltLockedIn;
-
-  /// No description provided for @pyTiltStable.
-  ///
-  /// In fa, this message translates to:
-  /// **'متعادل'**
-  String get pyTiltStable;
-
-  /// No description provided for @pyTiltWarning.
-  ///
-  /// In fa, this message translates to:
-  /// **'هشدار افت'**
-  String get pyTiltWarning;
-
-  /// No description provided for @pyTiltHigh.
-  ///
-  /// In fa, this message translates to:
-  /// **'ریسک تیلت'**
-  String get pyTiltHigh;
-
-  /// No description provided for @pyNemesisAlert.
-  ///
-  /// In fa, this message translates to:
-  /// **'سخت‌ترین حریف اخیر'**
-  String get pyNemesisAlert;
-
-  /// No description provided for @pyCounterPick.
-  ///
-  /// In fa, this message translates to:
-  /// **'پیشنهاد مقابله P11'**
-  String get pyCounterPick;
-
-  /// No description provided for @pyPushForecastLabel.
-  ///
-  /// In fa, this message translates to:
-  /// **'{matches} بازی تا {target} کاپ (~{hours} ساعت)'**
-  String pyPushForecastLabel(String matches, String target, String hours);
-
-  /// No description provided for @pySheetTitle.
-  ///
-  /// In fa, this message translates to:
-  /// **'گزارش عملکرد واقعی اخیر'**
-  String get pySheetTitle;
-
-  /// No description provided for @pyModeMasteryTitle.
-  ///
-  /// In fa, this message translates to:
-  /// **'عملکرد بر اساس مود'**
-  String get pyModeMasteryTitle;
-
-  /// No description provided for @pyTopNemesisTitle.
-  ///
-  /// In fa, this message translates to:
-  /// **'براولرهایی که بیشترین باخت مقابلشان داشتی'**
-  String get pyTopNemesisTitle;
-
-  /// No description provided for @pyHighVelocityTitle.
-  ///
-  /// In fa, this message translates to:
-  /// **'بهترین براولرها برای پوش سریع'**
-  String get pyHighVelocityTitle;
-
-  /// No description provided for @pyEconomyRoiTitle.
-  ///
-  /// In fa, this message translates to:
-  /// **'پیشنهادهای کلیدی'**
-  String get pyEconomyRoiTitle;
-
-  /// No description provided for @techStackTitle5.
-  ///
-  /// In fa, this message translates to:
-  /// **'زیرساخت اپلیکیشن'**
-  String get techStackTitle5;
-
-  /// No description provided for @pythonStackTitle.
-  ///
-  /// In fa, this message translates to:
-  /// **'تحلیل پیشرفته'**
-  String get pythonStackTitle;
-
-  /// No description provided for @pythonStackDesc.
-  ///
-  /// In fa, this message translates to:
-  /// **'بررسی آماری تاریخچه واقعی مسابقات و پیشنهاد ترکیب تیم'**
-  String get pythonStackDesc;
+  String get close;
 }
 
 class _AppLocalizationsDelegate
