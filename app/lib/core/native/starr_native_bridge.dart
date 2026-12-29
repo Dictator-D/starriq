@@ -23,6 +23,7 @@ class DeviceTelemetry {
     required this.model,
     required this.currentRefreshRate,
     required this.maxRefreshRate,
+    this.isXiaomiFamily = false,
   });
 
   final int sdkInt;
@@ -31,6 +32,7 @@ class DeviceTelemetry {
   final String model;
   final double currentRefreshRate;
   final double maxRefreshRate;
+  final bool isXiaomiFamily;
 }
 
 /// Dart wrapper over Kotlin `StarrNativePlugin` (`com.hosseinhamidi.starriq/native`).
@@ -85,20 +87,40 @@ class StarrNativeBridge {
 
   Future<DeviceTelemetry?> getDeviceInfo() async {
     try {
+      if (!Platform.isAndroid) return null;
       final raw =
           await _channel.invokeMapMethod<String, dynamic>('getDeviceInfo');
       if (raw == null) return null;
+      final mfr = (raw['manufacturer'] as String?) ?? 'Android';
+      final isXiaomi = (raw['isXiaomiFamily'] as bool?) ??
+          ['xiaomi', 'redmi', 'poco'].any((k) => mfr.toLowerCase().contains(k));
       return DeviceTelemetry(
         sdkInt: (raw['sdkInt'] as num?)?.toInt() ?? 0,
         androidRelease: (raw['androidRelease'] as String?) ?? 'Unknown',
-        manufacturer: (raw['manufacturer'] as String?) ?? 'Android',
+        manufacturer: mfr,
         model: (raw['model'] as String?) ?? 'Device',
         currentRefreshRate:
             (raw['currentRefreshRate'] as num?)?.toDouble() ?? 60.0,
         maxRefreshRate: (raw['maxRefreshRate'] as num?)?.toDouble() ?? 60.0,
+        isXiaomiFamily: isXiaomi,
       );
     } catch (_) {
       return null;
+    }
+  }
+
+  Future<bool> openNotificationSettings() async => _invokeSettings('openNotificationSettings');
+  Future<bool> openBatteryOptimizationSettings() async => _invokeSettings('openBatteryOptimizationSettings');
+  Future<bool> openAppDetailsSettings() async => _invokeSettings('openAppDetailsSettings');
+  Future<bool> openXiaomiAutostartSettings() async => _invokeSettings('openXiaomiAutostartSettings');
+
+  Future<bool> _invokeSettings(String method) async {
+    try {
+      if (!Platform.isAndroid) return false;
+      final ok = await _channel.invokeMethod<bool>(method);
+      return ok ?? false;
+    } catch (_) {
+      return false;
     }
   }
 }

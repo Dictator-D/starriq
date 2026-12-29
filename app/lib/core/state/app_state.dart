@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/native/starr_native_bridge.dart';
 import '../../core/rust/starriq_engine_bridge.dart';
 import '../../core/services/asset_preloader_service.dart';
+import '../../core/services/push_service.dart';
 import '../../data/models/starriq_models.dart';
 import '../../data/repositories/chat_store.dart';
 import '../../data/repositories/cosmetics_store.dart';
@@ -36,6 +37,8 @@ class StarrAppState extends ChangeNotifier {
   bool _isConnected = false;
   bool _isSyncing = false;
   bool _hapticsEnabled = true;
+  bool _notificationsEnabled = true;
+  bool _isXiaomiDevice = false;
   double _displayRefreshRate = 60.0;
   int _activeTab = 0; // 0: Dashboard, 1: Hub, 2: Coach, 3: News, 4: Profile
   int _hubSubTab = 0; // 0: Brawlers, 1: Maps, 2: Brawler Blast
@@ -78,6 +81,8 @@ class StarrAppState extends ChangeNotifier {
   bool get isConnected => _isConnected && _player != null;
   bool get isSyncing => _isSyncing;
   bool get hapticsEnabled => _hapticsEnabled;
+  bool get notificationsEnabled => _notificationsEnabled;
+  bool get isXiaomiDevice => _isXiaomiDevice;
   double get displayRefreshRate => _displayRefreshRate;
   int get activeTab => _activeTab;
   int get hubSubTab => _hubSubTab;
@@ -117,11 +122,20 @@ class StarrAppState extends ChangeNotifier {
     _locale = Locale(savedLocale);
     _isLightMode = await cosmeticsStore.loadLightMode();
     _hapticsEnabled = await repository.loadHapticsEnabled();
+    _notificationsEnabled = await repository.loadNotificationsEnabled();
     StarrNativeBridge.instance.hapticsEnabled = _hapticsEnabled;
 
     if (_hapticsEnabled) {
       _displayRefreshRate = await StarrNativeBridge.instance.enableHighRefreshRate();
     }
+    final devInfo = await StarrNativeBridge.instance.getDeviceInfo();
+    if (devInfo != null) {
+      _isXiaomiDevice = devInfo.isXiaomiFamily;
+    }
+
+    await PushService.instance.initialize(
+      onRoute: (route) => navigateToRoute(route),
+    );
 
     _resources = await repository.loadResources();
     _cosmetics = await cosmeticsStore.loadCosmetics();
@@ -140,6 +154,8 @@ class StarrAppState extends ChangeNotifier {
       _player = cachedPlayer;
       _recomputeAnalysis();
       _isConnected = true;
+
+      unawaited(PushService.instance.bindPlayerTag(cachedPlayer.tag));
 
       final stored = await historyStore.load(cachedPlayer.tag);
       _trophySnapshots = stored.snapshots;
@@ -669,6 +685,20 @@ class StarrAppState extends ChangeNotifier {
       _isSyncing = false;
       StarrNativeBridge.instance.triggerHaptic('success');
       notifyListeners();
+      if (_notificationsEnabled) {
+        unawaited(
+          PushService.instance.requestPermissionGracefully().then(
+                (_) => PushService.instance.bindPlayerTag(fetched.tag),
+              ),
+        );
+      }
+      unawaited(
+        repository.syncProfileToCloud(
+          playerTag: fetched.tag,
+          localeCode: _locale.languageCode,
+          notificationsEnabled: _notificationsEnabled,
+        ),
+      );
       unawaited(_refreshLiveExtras());
       return null;
     } catch (err) {
@@ -681,6 +711,26 @@ class StarrAppState extends ChangeNotifier {
               ? 'خطا در دریافت آمار زنده. اتصال اینترنت یا تگ را بررسی کنید.'
               : 'Could not load live stats. Please check your connection or tag.');
     }
+  }
+
+  Future<RecoveryProfileSummary?> lookupRecovery(String rawTag) {
+    return repository.lookupRecoveryProfile(rawTag);
+  }
+
+  Future<void> setNotificationsEnabled(bool enabled) async {
+    _notificationsEnabled = enabled;
+    await repository.saveNotificationsEnabled(enabled);
+    await PushService.instance.setOptIn(enabled);
+    if (_player != null) {
+      unawaited(
+        repository.syncProfileToCloud(
+          playerTag: _player!.tag,
+          localeCode: _locale.languageCode,
+          notificationsEnabled: enabled,
+        ),
+      );
+    }
+    notifyListeners();
   }
 
   Future<void> refreshAccount() async {
@@ -715,6 +765,7 @@ class StarrAppState extends ChangeNotifier {
     _forensics = null;
     _messages.clear();
     _activeThreadId = null;
+    unawaited(PushService.instance.unbindPlayer());
     notifyListeners();
   }
 

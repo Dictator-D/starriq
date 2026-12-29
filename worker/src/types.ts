@@ -197,6 +197,8 @@ export type NewsCategory = "official" | "balance" | "early_access" | "rumor";
 
 export interface NewsArticleItem {
   id: string;
+  externalId?: string;
+  sourceHash?: string;
   title: string;
   titleFa: string;
   summary: string;
@@ -214,7 +216,7 @@ export interface NewsResponse {
   count: number;
   updatedAt: string;
   items: NewsArticleItem[];
-  source: "live_aggregated" | "kv_cache" | "curated_fallback";
+  source: "live_aggregated" | "kv_cache" | "supabase_cache" | "unavailable";
 }
 
 export interface TrackedResources {
@@ -684,4 +686,8 @@ export type WorkerBindings = Env & {
   BRAWL_STARS_API_TOKEN?: string;
   STARRIQ_APP_SECRET?: string;
   PYTHON_ENGINE_SECRET?: string;
+  ONESIGNAL_APP_ID?: string;
+  ONESIGNAL_REST_API_KEY?: string;
+  SUPABASE_URL?: string;
+  SUPABASE_SECRET_KEY?: string;
 };

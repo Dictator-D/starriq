@@ -12,6 +12,8 @@ import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
 import android.provider.MediaStore
+import android.provider.Settings
+import android.content.ComponentName
 import android.util.Base64
 import android.view.HapticFeedbackConstants
 import android.view.WindowManager
@@ -29,6 +31,7 @@ import kotlin.math.roundToInt
  * 2. High refresh-rate display preference lock (`enableHighRefreshRate`)
  * 3. Fast screenshot picker + max-1280px WebP/JPEG compression (`pickAndOptimizeScreenshot`)
  * 4. Device telemetry for diagnostics (`getDeviceInfo`)
+ * 5. Direct Android & Xiaomi/HyperOS settings launchers for push/battery reliability
  *
  * Strictly scoped inside the main application — no overlay or System Alert Window permissions.
  */
@@ -63,6 +66,18 @@ class StarrNativePlugin(
             }
             "getDeviceInfo" -> {
                 result.success(collectDeviceInfo())
+            }
+            "openNotificationSettings" -> {
+                result.success(openNotificationSettings())
+            }
+            "openBatteryOptimizationSettings" -> {
+                result.success(openBatteryOptimizationSettings())
+            }
+            "openAppDetailsSettings" -> {
+                result.success(openAppDetailsSettings())
+            }
+            "openXiaomiAutostartSettings" -> {
+                result.success(openXiaomiAutostartSettings())
             }
             else -> result.notImplemented()
         }
@@ -260,14 +275,88 @@ class StarrNativePlugin(
         val refreshRate = display?.refreshRate?.toDouble() ?: 60.0
         val maxSupportedRate = display?.supportedModes?.maxOfOrNull { it.refreshRate.toDouble() } ?: refreshRate
 
+        val mfr = Build.MANUFACTURER ?: "Android"
+        val isXiaomi = listOf("xiaomi", "redmi", "poco").any { mfr.lowercase().contains(it) }
+
         return mapOf(
             "sdkInt" to Build.VERSION.SDK_INT,
             "androidRelease" to Build.VERSION.RELEASE,
-            "manufacturer" to Build.MANUFACTURER,
+            "manufacturer" to mfr,
             "model" to Build.MODEL,
             "currentRefreshRate" to refreshRate,
-            "maxRefreshRate" to maxSupportedRate
+            "maxRefreshRate" to maxSupportedRate,
+            "isXiaomiFamily" to isXiaomi
         )
+    }
+
+    private fun openNotificationSettings(): Boolean {
+        return try {
+            val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                    putExtra(Settings.EXTRA_APP_PACKAGE, activity.packageName)
+                }
+            } else {
+                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                    data = Uri.fromParts("package", activity.packageName, null)
+                }
+            }
+            activity.startActivity(intent)
+            true
+        } catch (_: Throwable) {
+            openAppDetailsSettings()
+        }
+    }
+
+    private fun openBatteryOptimizationSettings(): Boolean {
+        return try {
+            val intent = Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+            activity.startActivity(intent)
+            true
+        } catch (_: Throwable) {
+            openAppDetailsSettings()
+        }
+    }
+
+    private fun openAppDetailsSettings(): Boolean {
+        return try {
+            val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                data = Uri.fromParts("package", activity.packageName, null)
+            }
+            activity.startActivity(intent)
+            true
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    private fun openXiaomiAutostartSettings(): Boolean {
+        val candidates = listOf(
+            Intent().setComponent(
+                ComponentName(
+                    "com.miui.securitycenter",
+                    "com.miui.permcenter.autostart.AutoStartManagementActivity"
+                )
+            ),
+            Intent("miui.intent.action.APP_PERM_EDITOR").apply {
+                setClassName(
+                    "com.miui.securitycenter",
+                    "com.miui.permcenter.permissions.PermissionsEditorActivity"
+                )
+                putExtra("extra_pkgname", activity.packageName)
+            },
+            Intent("miui.intent.action.OP_AUTO_START").apply {
+                addCategory(Intent.CATEGORY_DEFAULT)
+            }
+        )
+        for (intent in candidates) {
+            try {
+                activity.startActivity(intent)
+                return true
+            } catch (_: Throwable) {
+                // Try next HyperOS/MIUI candidate before falling back cleanly.
+            }
+        }
+        return openAppDetailsSettings()
     }
 
     fun dispose() {

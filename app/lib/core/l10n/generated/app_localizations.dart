@@ -755,7 +755,7 @@ abstract class AppLocalizations {
   /// No description provided for @versionLabel.
   ///
   /// In fa, this message translates to:
-  /// **'نسخه 1.3.0'**
+  /// **'نسخه 1.3.1'**
   String get versionLabel;
 
   /// No description provided for @coins.

@@ -93,17 +93,29 @@ jobs:
         working-directory: app
         env:
           WORKER_URL: ${{ secrets.STARRIQ_WORKER_URL }}
+          ONESIGNAL_APP_ID: ${{ secrets.ONESIGNAL_APP_ID }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
         run: |
           flutter build apk --release --split-per-abi \
-            --dart-define=API_BASE_URL="${WORKER_URL}"
+            --dart-define=API_BASE_URL="${WORKER_URL}" \
+            --dart-define=ONESIGNAL_APP_ID="${ONESIGNAL_APP_ID}" \
+            --dart-define=SUPABASE_URL="${SUPABASE_URL}" \
+            --dart-define=SUPABASE_PUBLISHABLE_KEY="${SUPABASE_PUBLISHABLE_KEY}"
 
       - name: Build Universal Release APK
         working-directory: app
         env:
           WORKER_URL: ${{ secrets.STARRIQ_WORKER_URL }}
+          ONESIGNAL_APP_ID: ${{ secrets.ONESIGNAL_APP_ID }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
         run: |
           flutter build apk --release \
-            --dart-define=API_BASE_URL="${WORKER_URL}"
+            --dart-define=API_BASE_URL="${WORKER_URL}" \
+            --dart-define=ONESIGNAL_APP_ID="${ONESIGNAL_APP_ID}" \
+            --dart-define=SUPABASE_URL="${SUPABASE_URL}" \
+            --dart-define=SUPABASE_PUBLISHABLE_KEY="${SUPABASE_PUBLISHABLE_KEY}"
 
       - name: Upload Split APKs Artifact
         uses: actions/upload-artifact@v4
@@ -122,19 +134,17 @@ jobs:
       - name: Publish GitHub Release with Direct APK Downloads
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.3.0
-          name: "StarrIQ v1.3.0 — Agentic Tactical OS & Export Studio"
+          tag_name: v1.3.1
+          name: "StarrIQ v1.3.1 — Live Push, Supabase Recovery & Persian PDF Fix"
           body: |
-            ## StarrIQ v1.3.0
+            ## StarrIQ v1.3.1
 
-            مهم‌ترین تغییرات این نسخه:
-            - **طراحی ترکیبی Obsidian, Sapphire & Champagne Gold + پوسته روشن Porcelain:** ۴ لایه عمق سطحی، گرادیان اتمسفریک ظریف بالا و سوئیچ تم تاریک/روشن در تنظیمات.
-            - **داشبورد اجرایی خلوت + کلاب زنده + تروفی رود دقیق:** حذف ۴ نمودار سنگین از صفحه اصلی، اضافه شدن کارت زنده کلاب (اعضا/۳۰ و کاپ واقعی)، اصلاح نمایش مرحله قبل (دریافت‌شده) و هدف بعدی تروفی رود.
-            - **فیم ۲۴ رده‌ای تا Starr Force III + پرستیژ ۱/۲/۳+ + Brawler Blast:** تایم‌لاین اسکرول خودکار فیم، تفکیک نشان‌های رسمی پرستیژ (`P1` آبی-نقره‌ای، `P2` قرمز، `P3+` طلایی مشترک برای ۴+) و آپدیت Brawler Blast.
-            - **هاب آمار و نمودارها (`Stats Hub`):** ۵ نمودار واقعی شامل روند کاپ، نزدیک‌ترین‌ها به ۱,۰۰۰، توزیع پاور، وین‌ریت مودها و تغییرات بالانس سیزن با نقطه طلایی `P11` شما.
-            - **هوش تاکتیکی StarrIQ نسخه Agentic + SSE + ورودی صوتی:** ۱۲ ابزار فعال، ۶ کارت تعاملی جدید (درافت، پلن روزانه، خلاصه ۲۴ ساعته، قضاوت فروشگاه، کالبدشکافی بتل‌لاگ و تأیید تغییر وضعیت)، لحن رفیقی/متعادل/کوتاه و دیکته صوتی با بازبینی اجباری قبل از ارسال.
-            - **استودیو گزارش و اشتراک (`Export Studio`):** خروجی PNG خودکار، استوری ۹:۱۶ و PDF فارسی با فونت `Vazirmatn`؛ سوییچ اسکین و کازمتیک به‌صورت پیش‌فرض خاموش.
-            - **سپر لینک و QR (`Scam Shield`) + Lightbox اخبار + حریم خصوصی صفر-لیک:** بررسی ایزوله لینک و اسکن QR با دوربین/گالری، بزرگ‌نمایی تمام‌صفحه تصاویر اخبار و حذف کامل دکمه دمو و هرگونه برچسب شخصی یا خارجی.
+            مهم‌ترین بهبودها و رفع اشکال‌های این نسخه:
+            - **موتور اعلان زنده OneSignal + Cron Trigger:** پایش ۳۰دقیقه‌ای اخبار واقعی براول استارز، حذف کامل اخبار استاتیک/قدیمی، ارسال نوتیفیکیشن هوشمند و اتصال خودکار پلیر تگ با `OneSignal.login`.
+            - **بازیابی اکانت با Supabase (کلیدهای مدرن `sb_secret_` و `sb_publishable_`):** اسکیمای RLS قفل‌شده برای `smart_alerts` و `user_profiles` + کارت بازیابی پروفایل (آواتار، نام، کلاب و کاپ واقعی) پیش از ورود.
+            - **اصلاح کامل PDF فارسی در استودیو گزارش (`Export Studio`):** فونت توکار `Vazirmatn`، اتصال حروف فارسی و چینش بصری BiDi، حذف کاراکترهای نامرئی جهت‌دار با حفظ دقیق نیم‌فاصله (`U+200C`) و آیکون‌های برداری SVG.
+            - **راهنماهای تصویری بومی SVG (بدون ایموجی):** راهنمای ۳مرحله‌ای پیدا کردن پلیر آیدی و راهنمای اختصاصی باتری و اعلان گوشی‌های Xiaomi/Poco (HyperOS & MIUI) با میان‌بر مستقیم تنظیمات اندروید.
+            - **بهینه‌سازی لحن مربی هوش تاکتیکی و پوسته روشن Porcelain:** فارسی طبیعی‌تر و دقیق‌تر، تزریق متای زنده و اصلاح کنتراست تم روشن در تنظیمات و اخبار.
 
             دانلود مستقیم فایل‌های نصب اندروید (APK):
             - **`app-arm64-v8a-release.apk`** (پیشنهادی برای اکثر گوشی‌های مدرن اندروید)

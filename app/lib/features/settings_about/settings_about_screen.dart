@@ -5,11 +5,14 @@ import '../../core/motion/starr_motion.dart';
 import '../../core/state/app_state.dart';
 import '../../core/theme/obsidian_theme.dart';
 import '../../core/widgets/obsidian_primitives.dart';
+import '../../core/widgets/visual_guides.dart';
 import '../../data/models/starriq_models.dart';
 import '../dashboard/resources_sheet.dart';
 import '../export_studio/export_studio_screen.dart';
 
-/// Player-owned Profile & Settings screen (zero developer identity, balanced vertical density).
+/// Player-owned Profile & Settings screen (v1.3.1):
+/// Zero developer identity, full Dark/Light Porcelain adaptation,
+/// responsive AI tone picker, Smart Alerts toggle, and custom SVG visual guides.
 class SettingsAboutScreen extends StatefulWidget {
   const SettingsAboutScreen({super.key, required this.appState});
 
@@ -20,8 +23,6 @@ class SettingsAboutScreen extends StatefulWidget {
 }
 
 class _SettingsAboutScreenState extends State<SettingsAboutScreen> {
-  final GlobalKey _shareCardKey = GlobalKey();
-
   void _openMemoryEditor() {
     showModalBottomSheet<void>(
       context: context,
@@ -37,6 +38,16 @@ class _SettingsAboutScreenState extends State<SettingsAboutScreen> {
     final locale = Localizations.localeOf(context);
     final state = widget.appState;
     final player = state.player;
+    final isLight = Theme.of(context).brightness == Brightness.light;
+    final surface1 = isLight ? ObsidianColors.lightSurfacePrimary : ObsidianColors.surfacePrimary;
+    final surface2 = isLight ? ObsidianColors.lightSurfaceElevated : ObsidianColors.surfaceElevated;
+    final inset = isLight ? ObsidianColors.lightSurfaceInset : ObsidianColors.surfaceInset;
+    final border = isLight ? ObsidianColors.lightBorder : ObsidianColors.borderSubtle;
+    final primaryInk = isLight ? ObsidianColors.lightInkPrimary : ObsidianColors.textPrimary;
+    final secondaryInk = isLight ? ObsidianColors.lightInkSecondary : ObsidianColors.textSecondary;
+    final gold = isLight ? ObsidianColors.lightGold : ObsidianColors.champagneGold;
+    final teal = isLight ? ObsidianColors.lightTeal : ObsidianColors.tacticalTeal;
+    final green = isLight ? ObsidianColors.lightEmerald : ObsidianColors.emeraldMint;
 
     return SafeArea(
       bottom: false,
@@ -44,128 +55,115 @@ class _SettingsAboutScreenState extends State<SettingsAboutScreen> {
         physics: const BouncingScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 126),
         children: [
-          Text(l10n.profileTitle, style: ObsidianTypography.titleLarge(locale)),
+          Text(l10n.profileTitle, style: ObsidianTypography.titleLarge(locale, color: primaryInk)),
           const SizedBox(height: 12),
 
-          // Shareable Obsidian & Matte Gold Stat Card
           if (player != null)
-            RepaintBoundary(
-              key: _shareCardKey,
-              child: Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: ObsidianColors.surfaceLevel1,
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: ObsidianColors.matteGold.withValues(alpha: 0.45)),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(
-                      children: [
-                        Container(
-                          width: 52,
-                          height: 52,
-                          padding: const EdgeInsets.all(2),
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            border: Border.all(color: ObsidianColors.matteGold, width: 1.5),
-                          ),
-                          child: ClipOval(
-                            child: StarrNetworkImage(
-                              url: player.iconUrl,
-                              width: 48,
-                              height: 48,
-                              fit: BoxFit.cover,
-                            ),
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: surface1,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: gold.withValues(alpha: 0.45)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        width: 52,
+                        height: 52,
+                        padding: const EdgeInsets.all(2),
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          border: Border.all(color: gold, width: 1.5),
+                        ),
+                        child: ClipOval(
+                          child: StarrNetworkImage(
+                            url: player.iconUrl,
+                            width: 48,
+                            height: 48,
+                            fit: BoxFit.cover,
                           ),
                         ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            LtrText(
+                              player.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: ObsidianTypography.titleMedium(locale, color: primaryInk)
+                                  .copyWith(fontSize: 17),
+                            ),
+                            LtrText(
+                              player.tag,
+                              style: ObsidianTypography.mono(fontSize: 11.5, color: secondaryInk),
+                            ),
+                            if (player.club != null && player.club!.name.isNotEmpty)
                               LtrText(
-                                player.name,
+                                player.club!.name,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: ObsidianTypography.titleMedium(locale).copyWith(fontSize: 17),
+                                style: ObsidianTypography.microBadge(locale, color: gold),
                               ),
-                              LtrText(
-                                player.tag,
-                                style: ObsidianTypography.mono(
-                                  fontSize: 11.5,
-                                  color: ObsidianColors.textSecondary,
-                                ),
-                              ),
-                              if (player.club != null && player.club!.name.isNotEmpty)
-                                LtrText(
-                                  player.club!.name,
-                                  style: ObsidianTypography.microBadge(
-                                    locale,
-                                    color: ObsidianColors.matteGold,
-                                  ),
-                                ),
-                            ],
-                          ),
+                          ],
                         ),
-                        SvgPicture.asset('assets/icons/starriq_logo.svg', width: 26, height: 26),
-                      ],
-                    ),
-                    const SizedBox(height: 14),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _ProfileStatBadge(
-                            label: state.isRtl ? 'کاپ فعلی' : 'Trophies',
-                            value: '${player.trophies}',
-                            color: ObsidianColors.matteGold,
-                          ),
+                      ),
+                      SvgPicture.asset('assets/icons/starriq_logo.svg', width: 26, height: 26),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _ProfileStatBadge(
+                          label: state.isRtl ? 'کاپ فعلی' : 'Trophies',
+                          value: '${player.trophies}',
+                          color: gold,
                         ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: _ProfileStatBadge(
-                            label: state.isRtl ? 'اوج' : 'Peak',
-                            value: '${player.highestTrophies}',
-                            color: ObsidianColors.matteCyan,
-                          ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: _ProfileStatBadge(
+                          label: state.isRtl ? 'اوج' : 'Peak',
+                          value: '${player.highestTrophies}',
+                          color: teal,
                         ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: _ProfileStatBadge(
-                            label: 'P11',
-                            value: '${player.power11Count}/${player.ownedBrawlersCount}',
-                            color: ObsidianColors.matteGreen,
-                          ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: _ProfileStatBadge(
+                          label: 'P11',
+                          value: '${player.power11Count}/${player.ownedBrawlersCount}',
+                          color: green,
                         ),
-                      ],
-                    ),
-                    if (player.rankedCurrentTier.isNotEmpty || player.fameTier.isNotEmpty) ...[
-                      const SizedBox(height: 10),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 6,
-                        children: [
-                          if (player.rankedCurrentTier.isNotEmpty)
-                            _MetaPill(
-                              text: '${player.rankedCurrentTier} (${player.rankedCurrentElo})',
-                              color: ObsidianColors.matteCyan,
-                            ),
-                          if (player.fameTier.isNotEmpty)
-                            _MetaPill(
-                              text: player.fameTier,
-                              color: ObsidianColors.matteGold,
-                            ),
-                          if (player.prestigeCount > 0)
-                            _MetaPill(
-                              text: 'Prestige ${player.prestigeCount}',
-                              color: ObsidianColors.matteGreen,
-                            ),
-                        ],
                       ),
                     ],
+                  ),
+                  if (player.rankedCurrentTier.isNotEmpty || player.fameTier.isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      children: [
+                        if (player.rankedCurrentTier.isNotEmpty)
+                          _MetaPill(
+                            text: '${player.rankedCurrentTier} (${player.rankedCurrentElo})',
+                            color: teal,
+                          ),
+                        if (player.fameTier.isNotEmpty)
+                          _MetaPill(text: player.fameTier, color: gold),
+                        if (player.prestigeCount > 0)
+                          _MetaPill(text: 'Prestige ${player.prestigeCount}', color: green),
+                      ],
+                    ),
                   ],
-                ),
+                ],
               ),
             ),
 
@@ -183,24 +181,21 @@ class _SettingsAboutScreenState extends State<SettingsAboutScreen> {
                   child: Container(
                     height: 44,
                     decoration: BoxDecoration(
-                      color: ObsidianColors.surfaceLevel2,
+                      color: surface2,
                       borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: ObsidianColors.borderSubtle),
+                      border: Border.all(color: border),
                     ),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        const Icon(Icons.ios_share_rounded, size: 17, color: ObsidianColors.matteGold),
+                        Icon(Icons.ios_share_rounded, size: 17, color: gold),
                         const SizedBox(width: 7),
                         Flexible(
                           child: Text(
                             l10n.shareStatCard,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: ObsidianTypography.microBadge(
-                              locale,
-                              color: ObsidianColors.textPrimary,
-                            ),
+                            style: ObsidianTypography.microBadge(locale, color: primaryInk),
                           ),
                         ),
                       ],
@@ -216,9 +211,9 @@ class _SettingsAboutScreenState extends State<SettingsAboutScreen> {
                   height: 44,
                   padding: const EdgeInsets.symmetric(horizontal: 14),
                   decoration: BoxDecoration(
-                    color: ObsidianColors.surfaceLevel2,
+                    color: surface2,
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: ObsidianColors.borderSubtle),
+                    border: Border.all(color: border),
                   ),
                   child: Row(
                     children: [
@@ -226,10 +221,7 @@ class _SettingsAboutScreenState extends State<SettingsAboutScreen> {
                       const SizedBox(width: 6),
                       Text(
                         l10n.resourcesButton,
-                        style: ObsidianTypography.microBadge(
-                          locale,
-                          color: ObsidianColors.textPrimary,
-                        ),
+                        style: ObsidianTypography.microBadge(locale, color: primaryInk),
                       ),
                     ],
                   ),
@@ -253,10 +245,10 @@ class _SettingsAboutScreenState extends State<SettingsAboutScreen> {
                     width: 40,
                     height: 40,
                     decoration: BoxDecoration(
-                      color: ObsidianColors.matteGold.withValues(alpha: 0.14),
+                      color: gold.withValues(alpha: 0.14),
                       borderRadius: BorderRadius.circular(11),
                     ),
-                    child: const Icon(Icons.bookmark_rounded, size: 20, color: ObsidianColors.matteGold),
+                    child: Icon(Icons.bookmark_rounded, size: 20, color: gold),
                   ),
                   const SizedBox(width: 11),
                   Expanded(
@@ -265,7 +257,7 @@ class _SettingsAboutScreenState extends State<SettingsAboutScreen> {
                       children: [
                         Text(
                           l10n.memoryTitle,
-                          style: ObsidianTypography.labelSmall(locale, color: ObsidianColors.textPrimary),
+                          style: ObsidianTypography.labelSmall(locale, color: primaryInk),
                         ),
                         const SizedBox(height: 2),
                         Text(
@@ -274,14 +266,92 @@ class _SettingsAboutScreenState extends State<SettingsAboutScreen> {
                               : l10n.memorySubtitle,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
-                          style: ObsidianTypography.microBadge(locale, color: ObsidianColors.textSecondary),
+                          style: ObsidianTypography.microBadge(locale, color: secondaryInk),
                         ),
                       ],
                     ),
                   ),
-                  const Icon(Icons.chevron_right_rounded, size: 18, color: ObsidianColors.textMuted),
+                  Icon(Icons.chevron_right_rounded, size: 18, color: secondaryInk),
                 ],
               ),
+            ),
+          ),
+
+          const SizedBox(height: 14),
+
+          // Visual Guides Section (Player Tag & Xiaomi/Poco Battery Reliability)
+          GlassCard(
+            borderRadius: 16,
+            padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(4, 6, 4, 4),
+                  child: Text(
+                    state.isRtl ? 'راهنماهای تصویری' : 'Visual Guides',
+                    style: ObsidianTypography.microBadge(locale, color: secondaryInk),
+                  ),
+                ),
+                InkWell(
+                  onTap: () => showPlayerTagGuideSheet(context, isRtl: state.isRtl),
+                  borderRadius: BorderRadius.circular(10),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+                    child: Row(
+                      children: [
+                        guideIconBadge(size: 20),
+                        const SizedBox(width: 11),
+                        Expanded(
+                          child: Text(
+                            state.isRtl
+                                ? 'راهنمای پیدا کردن پلیر آیدی'
+                                : 'Where to Find Player Tag',
+                            style: ObsidianTypography.bodyMedium(locale, color: primaryInk),
+                          ),
+                        ),
+                        Icon(Icons.chevron_right_rounded, size: 18, color: secondaryInk),
+                      ],
+                    ),
+                  ),
+                ),
+                Divider(color: border, height: 1),
+                InkWell(
+                  onTap: () => showXiaomiBatteryGuideSheet(context, isRtl: state.isRtl),
+                  borderRadius: BorderRadius.circular(10),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+                    child: Row(
+                      children: [
+                        guideIconBadge(isBattery: true, size: 20),
+                        const SizedBox(width: 11),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                state.isRtl
+                                    ? 'راهنمای باتری و اعلان Xiaomi / Poco'
+                                    : 'Xiaomi / Poco Battery & Alerts',
+                                style: ObsidianTypography.bodyMedium(locale, color: primaryInk),
+                              ),
+                              if (state.isXiaomiDevice)
+                                Text(
+                                  state.isRtl
+                                      ? 'پیشنهادی برای دستگاه شما'
+                                      : 'Recommended for your device',
+                                  style: ObsidianTypography.microBadge(locale, color: teal)
+                                      .copyWith(fontSize: 10),
+                                ),
+                            ],
+                          ),
+                        ),
+                        Icon(Icons.chevron_right_rounded, size: 18, color: secondaryInk),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
 
@@ -302,88 +372,119 @@ class _SettingsAboutScreenState extends State<SettingsAboutScreen> {
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                       decoration: BoxDecoration(
-                        color: ObsidianColors.surfaceLevel2,
+                        color: surface2,
                         borderRadius: BorderRadius.circular(9),
-                        border: Border.all(color: ObsidianColors.borderHighlight),
+                        border: Border.all(color: border),
                       ),
                       child: LtrText(
                         state.isRtl ? 'FA / EN' : 'EN / FA',
-                        style: ObsidianTypography.mono(
-                          fontSize: 11,
-                          color: ObsidianColors.matteGold,
-                        ),
+                        style: ObsidianTypography.mono(fontSize: 11, color: gold),
                       ),
                     ),
                   ),
                 ),
-                const Divider(color: ObsidianColors.borderSubtle, height: 1),
+                Divider(color: border, height: 1),
                 _PrefRow(
                   icon: state.isLightMode ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
                   title: l10n.themeSetting,
                   trailing: Switch.adaptive(
                     value: state.isLightMode,
-                    activeTrackColor: ObsidianColors.champagneGold,
+                    activeTrackColor: gold,
                     onChanged: state.setLightMode,
                   ),
                 ),
-                const Divider(color: ObsidianColors.borderSubtle, height: 1),
+                Divider(color: border, height: 1),
                 _PrefRow(
-                  icon: Icons.record_voice_over_rounded,
-                  title: l10n.aiToneSetting,
-                  trailing: Wrap(
-                    spacing: 4,
+                  icon: Icons.notifications_active_outlined,
+                  title: state.isRtl ? 'اعلان‌های هوشمند اخبار و رویدادها' : 'Smart News & Event Alerts',
+                  trailing: Switch.adaptive(
+                    value: state.notificationsEnabled,
+                    activeTrackColor: teal,
+                    onChanged: state.setNotificationsEnabled,
+                  ),
+                ),
+                Divider(color: border, height: 1),
+                // Responsive AI Tone selector (never cramps or overflows on narrow screens)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 4),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      for (final t in [
-                        ('bro', state.isRtl ? 'رفیقی' : 'Bro'),
-                        ('balanced', state.isRtl ? 'متعادل' : 'Balanced'),
-                        ('concise', state.isRtl ? 'کوتاه' : 'Short'),
-                      ])
-                        GestureDetector(
-                          onTap: () => state.savePersonalMemory(state.memory.copyWith(aiTone: t.$1)),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
-                            decoration: BoxDecoration(
-                              color: state.memory.aiTone == t.$1
-                                  ? ObsidianColors.champagneGold.withValues(alpha: 0.18)
-                                  : ObsidianColors.surfaceInset,
-                              borderRadius: BorderRadius.circular(7),
-                              border: Border.all(
-                                color: state.memory.aiTone == t.$1
-                                    ? ObsidianColors.champagneGold
-                                    : ObsidianColors.borderInset,
-                              ),
-                            ),
+                      Row(
+                        children: [
+                          Icon(Icons.record_voice_over_rounded, size: 19, color: secondaryInk),
+                          const SizedBox(width: 11),
+                          Expanded(
                             child: Text(
-                              t.$2,
-                              style: ObsidianTypography.microBadge(
-                                locale,
-                                color: state.memory.aiTone == t.$1
-                                    ? ObsidianColors.champagneGold
-                                    : ObsidianColors.textSecondary,
-                              ).copyWith(fontSize: 10),
+                              l10n.aiToneSetting,
+                              style: ObsidianTypography.bodyMedium(locale, color: primaryInk),
                             ),
                           ),
-                        ),
+                        ],
+                      ),
+                      const SizedBox(height: 9),
+                      Row(
+                        children: [
+                          for (final (idx, t) in [
+                            ('bro', state.isRtl ? 'رفیقی' : 'Bro'),
+                            ('balanced', state.isRtl ? 'متعادل' : 'Balanced'),
+                            ('concise', state.isRtl ? 'کوتاه' : 'Short'),
+                          ].indexed)
+                            Expanded(
+                              child: Padding(
+                                padding: EdgeInsetsDirectional.only(end: idx == 2 ? 0 : 6),
+                                child: StarrPressable(
+                                  borderRadius: 9,
+                                  onTap: () => state.savePersonalMemory(
+                                    state.memory.copyWith(aiTone: t.$1),
+                                  ),
+                                  child: Container(
+                                    height: 34,
+                                    decoration: BoxDecoration(
+                                      color: state.memory.aiTone == t.$1
+                                          ? gold.withValues(alpha: 0.16)
+                                          : inset,
+                                      borderRadius: BorderRadius.circular(9),
+                                      border: Border.all(
+                                        color: state.memory.aiTone == t.$1 ? gold : border,
+                                      ),
+                                    ),
+                                    alignment: Alignment.center,
+                                    child: Text(
+                                      t.$2,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: ObsidianTypography.microBadge(
+                                        locale,
+                                        color: state.memory.aiTone == t.$1 ? gold : secondaryInk,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
                     ],
                   ),
                 ),
-                const Divider(color: ObsidianColors.borderSubtle, height: 1),
+                Divider(color: border, height: 1),
                 _PrefRow(
                   icon: Icons.vibration_rounded,
                   title: l10n.hapticsSetting,
                   trailing: Switch.adaptive(
                     value: state.hapticsEnabled,
-                    activeTrackColor: ObsidianColors.champagneGold,
+                    activeTrackColor: gold,
                     onChanged: state.setHapticsEnabled,
                   ),
                 ),
-                const Divider(color: ObsidianColors.borderSubtle, height: 1),
+                Divider(color: border, height: 1),
                 _PrefRow(
                   icon: Icons.swap_horiz_rounded,
                   title: l10n.switchTag,
                   onTap: state.disconnectToOnboarding,
                 ),
-                const Divider(color: ObsidianColors.borderSubtle, height: 1),
+                Divider(color: border, height: 1),
                 _PrefRow(
                   icon: Icons.cleaning_services_rounded,
                   title: l10n.clearCache,
@@ -392,7 +493,7 @@ class _SettingsAboutScreenState extends State<SettingsAboutScreen> {
                     if (context.mounted) {
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(
-                          backgroundColor: ObsidianColors.surfaceLevel2,
+                          backgroundColor: ObsidianColors.surfaceElevated,
                           content: Text(
                             l10n.cacheCleared,
                             style: const TextStyle(color: ObsidianColors.textPrimary),
@@ -410,10 +511,7 @@ class _SettingsAboutScreenState extends State<SettingsAboutScreen> {
           Center(
             child: LtrText(
               'StarrIQ  •  ${l10n.versionLabel}',
-              style: ObsidianTypography.mono(
-                fontSize: 11,
-                color: ObsidianColors.textMuted,
-              ),
+              style: ObsidianTypography.mono(fontSize: 11, color: secondaryInk),
             ),
           ),
         ],
@@ -436,18 +534,29 @@ class _ProfileStatBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final locale = Localizations.localeOf(context);
+    final isLight = Theme.of(context).brightness == Brightness.light;
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
       decoration: BoxDecoration(
-        color: ObsidianColors.surfaceLevel2,
+        color: isLight ? ObsidianColors.lightSurfaceInset : ObsidianColors.surfaceInset,
         borderRadius: BorderRadius.circular(11),
-        border: Border.all(color: ObsidianColors.borderSubtle),
+        border: Border.all(
+          color: isLight ? ObsidianColors.lightBorder : ObsidianColors.borderSubtle,
+        ),
       ),
       child: Column(
         children: [
           LtrText(value, style: ObsidianTypography.mono(fontSize: 13.5, color: color)),
           const SizedBox(height: 2),
-          Text(label, style: ObsidianTypography.microBadge(locale, color: ObsidianColors.textMuted)),
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: ObsidianTypography.microBadge(
+              locale,
+              color: isLight ? ObsidianColors.lightInkSecondary : ObsidianColors.textMuted,
+            ),
+          ),
         ],
       ),
     );
@@ -486,6 +595,9 @@ class _PrefRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final locale = Localizations.localeOf(context);
+    final isLight = Theme.of(context).brightness == Brightness.light;
+    final primaryInk = isLight ? ObsidianColors.lightInkPrimary : ObsidianColors.textPrimary;
+    final secondaryInk = isLight ? ObsidianColors.lightInkSecondary : ObsidianColors.textSecondary;
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(10),
@@ -493,18 +605,18 @@ class _PrefRow extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 4),
         child: Row(
           children: [
-            Icon(icon, size: 19, color: ObsidianColors.textSecondary),
+            Icon(icon, size: 19, color: secondaryInk),
             const SizedBox(width: 11),
             Expanded(
               child: Text(
                 title,
-                style: ObsidianTypography.bodyMedium(locale, color: ObsidianColors.textPrimary),
+                style: ObsidianTypography.bodyMedium(locale, color: primaryInk),
               ),
             ),
             if (trailing != null)
               trailing!
             else if (onTap != null)
-              const Icon(Icons.chevron_right_rounded, size: 18, color: ObsidianColors.textMuted),
+              Icon(Icons.chevron_right_rounded, size: 18, color: secondaryInk),
           ],
         ),
       ),
@@ -568,14 +680,18 @@ class _MemoryEditorSheetState extends State<_MemoryEditorSheet> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final locale = Localizations.localeOf(context);
+    final isLight = Theme.of(context).brightness == Brightness.light;
+    final surface = isLight ? ObsidianColors.lightSurfaceElevated : ObsidianColors.surfaceElevated;
+    final border = isLight ? ObsidianColors.lightBorder : ObsidianColors.borderElevated;
+    final primaryInk = isLight ? ObsidianColors.lightInkPrimary : ObsidianColors.textPrimary;
     final inset = MediaQuery.of(context).viewInsets.bottom;
     return Padding(
       padding: EdgeInsets.only(bottom: inset),
       child: Container(
-        decoration: const BoxDecoration(
-          color: ObsidianColors.surfaceElevated,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-          border: Border(top: BorderSide(color: ObsidianColors.borderElevated)),
+        decoration: BoxDecoration(
+          color: surface,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+          border: Border(top: BorderSide(color: border)),
         ),
         padding: const EdgeInsets.fromLTRB(18, 12, 18, 22),
         child: SingleChildScrollView(
@@ -588,13 +704,13 @@ class _MemoryEditorSheetState extends State<_MemoryEditorSheet> {
                   width: 38,
                   height: 4,
                   decoration: BoxDecoration(
-                    color: ObsidianColors.borderElevated,
+                    color: border,
                     borderRadius: BorderRadius.circular(99),
                   ),
                 ),
               ),
               const SizedBox(height: 12),
-              Text(l10n.memoryTitle, style: ObsidianTypography.titleMedium(locale)),
+              Text(l10n.memoryTitle, style: ObsidianTypography.titleMedium(locale, color: primaryInk)),
               const SizedBox(height: 10),
               _MemField(label: l10n.memoryGoalLabel, controller: _goalCtrl),
               const SizedBox(height: 8),
@@ -633,21 +749,26 @@ class _MemField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final locale = Localizations.localeOf(context);
+    final isLight = Theme.of(context).brightness == Brightness.light;
+    final primaryInk = isLight ? ObsidianColors.lightInkPrimary : ObsidianColors.textPrimary;
+    final secondaryInk = isLight ? ObsidianColors.lightInkSecondary : ObsidianColors.textMuted;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
       decoration: BoxDecoration(
-        color: ObsidianColors.surfaceLevel2,
+        color: isLight ? ObsidianColors.lightSurfaceInset : ObsidianColors.surfaceInset,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: ObsidianColors.borderSubtle),
+        border: Border.all(
+          color: isLight ? ObsidianColors.lightBorder : ObsidianColors.borderSubtle,
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: ObsidianTypography.microBadge(locale, color: ObsidianColors.textMuted)),
+          Text(label, style: ObsidianTypography.microBadge(locale, color: secondaryInk)),
           TextField(
             controller: controller,
             maxLines: maxLines,
-            style: ObsidianTypography.bodyMedium(locale),
+            style: ObsidianTypography.bodyMedium(locale, color: primaryInk),
             decoration: const InputDecoration(
               isDense: true,
               border: InputBorder.none,

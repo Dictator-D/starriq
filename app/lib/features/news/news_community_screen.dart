@@ -235,17 +235,26 @@ class _NewsCommunityScreenState extends State<NewsCommunityScreen> {
         ? state.news
         : state.news.where((n) => n.category == _selectedCat).toList();
 
+    final isLight = Theme.of(context).brightness == Brightness.light;
+    final primaryInk = isLight ? ObsidianColors.lightInkPrimary : ObsidianColors.textPrimary;
+    final secondaryInk = isLight ? ObsidianColors.lightInkSecondary : ObsidianColors.textSecondary;
+    final mutedInk = isLight ? ObsidianColors.lightInkSecondary : ObsidianColors.textMuted;
+    final surface1 = isLight ? ObsidianColors.lightSurfacePrimary : ObsidianColors.surfacePrimary;
+    final surface2 = isLight ? ObsidianColors.lightSurfaceInset : ObsidianColors.surfaceInset;
+    final border = isLight ? ObsidianColors.lightBorder : ObsidianColors.borderSubtle;
+    final gold = isLight ? ObsidianColors.lightGold : ObsidianColors.champagneGold;
+
     return SafeArea(
       bottom: false,
       child: RefreshIndicator(
-        color: ObsidianColors.matteGold,
-        backgroundColor: ObsidianColors.surfaceLevel1,
+        color: gold,
+        backgroundColor: surface1,
         onRefresh: () => state.refreshNews(),
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 126),
           children: [
-            Text(l10n.newsTitle, style: ObsidianTypography.titleLarge(locale)),
+            Text(l10n.newsTitle, style: ObsidianTypography.titleLarge(locale, color: primaryInk)),
             const SizedBox(height: 12),
 
             // Active Season compact countdown strip
@@ -267,13 +276,13 @@ class _NewsCommunityScreenState extends State<NewsCommunityScreen> {
                       children: [
                         Text(
                           '${l10n.seasonActiveBadge} • ${season.seasonNumber}',
-                          style: ObsidianTypography.microBadge(locale, color: ObsidianColors.matteGold),
+                          style: ObsidianTypography.microBadge(locale, color: gold),
                         ),
                         Text(
                           state.isRtl ? season.themeNameFa : season.themeNameEn,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: ObsidianTypography.titleMedium(locale).copyWith(fontSize: 14.5),
+                          style: ObsidianTypography.titleMedium(locale, color: primaryInk).copyWith(fontSize: 14.5),
                         ),
                       ],
                     ),
@@ -281,13 +290,13 @@ class _NewsCommunityScreenState extends State<NewsCommunityScreen> {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
                     decoration: BoxDecoration(
-                      color: ObsidianColors.surfaceLevel2,
+                      color: surface2,
                       borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: ObsidianColors.borderSubtle),
+                      border: Border.all(color: border),
                     ),
                     child: LtrText(
                       '$d:$h:$m:$s',
-                      style: ObsidianTypography.mono(fontSize: 12, color: ObsidianColors.matteGold),
+                      style: ObsidianTypography.mono(fontSize: 12, color: gold),
                     ),
                   ),
                 ],
@@ -308,19 +317,15 @@ class _NewsCommunityScreenState extends State<NewsCommunityScreen> {
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                     decoration: BoxDecoration(
-                      color: active
-                          ? ObsidianColors.matteGold.withValues(alpha: 0.16)
-                          : ObsidianColors.surfaceLevel1,
+                      color: active ? gold.withValues(alpha: 0.16) : surface1,
                       borderRadius: BorderRadius.circular(10),
-                      border: Border.all(
-                        color: active ? ObsidianColors.matteGold : ObsidianColors.borderSubtle,
-                      ),
+                      border: Border.all(color: active ? gold : border),
                     ),
                     child: Text(
                       f.$2,
                       style: ObsidianTypography.microBadge(
                         locale,
-                        color: active ? ObsidianColors.matteGold : ObsidianColors.textSecondary,
+                        color: active ? gold : secondaryInk,
                       ),
                     ),
                   ),
@@ -338,7 +343,7 @@ class _NewsCommunityScreenState extends State<NewsCommunityScreen> {
                 child: Text(
                   state.isRtl ? 'خبری در این دسته‌بندی یافت نشد.' : 'No articles in this category.',
                   textAlign: TextAlign.center,
-                  style: ObsidianTypography.bodyMedium(locale, color: ObsidianColors.textMuted),
+                  style: ObsidianTypography.bodyMedium(locale, color: mutedInk),
                 ),
               )
             else
@@ -394,7 +399,7 @@ class _NewsCommunityScreenState extends State<NewsCommunityScreen> {
                                         overflow: TextOverflow.ellipsis,
                                         style: ObsidianTypography.microBadge(
                                           locale,
-                                          color: ObsidianColors.textMuted,
+                                          color: mutedInk,
                                         ).copyWith(fontSize: 9.5),
                                       ),
                                     ),
@@ -407,7 +412,7 @@ class _NewsCommunityScreenState extends State<NewsCommunityScreen> {
                                   overflow: TextOverflow.ellipsis,
                                   style: ObsidianTypography.labelSmall(
                                     locale,
-                                    color: ObsidianColors.textPrimary,
+                                    color: primaryInk,
                                   ),
                                 ),
                                 const SizedBox(height: 3),
@@ -417,7 +422,7 @@ class _NewsCommunityScreenState extends State<NewsCommunityScreen> {
                                   overflow: TextOverflow.ellipsis,
                                   style: ObsidianTypography.microBadge(
                                     locale,
-                                    color: ObsidianColors.textSecondary,
+                                    color: secondaryInk,
                                   ),
                                 ),
                               ],

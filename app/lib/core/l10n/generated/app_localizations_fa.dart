@@ -343,7 +343,7 @@ class AppLocalizationsFa extends AppLocalizations {
   String get cacheCleared => 'کش و تاریخچه با موفقیت پاک شد.';
 
   @override
-  String get versionLabel => 'نسخه 1.3.0';
+  String get versionLabel => 'نسخه 1.3.1';
 
   @override
   String get coins => 'سکه';

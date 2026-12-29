@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -6,10 +7,11 @@ import '../../core/motion/starr_motion.dart';
 import '../../core/state/app_state.dart';
 import '../../core/theme/obsidian_theme.dart';
 import '../../core/widgets/obsidian_primitives.dart';
+import '../../core/widgets/visual_guides.dart';
 import '../../data/repositories/starriq_repository.dart';
 
-/// Clean v1.3.0 Player Tag onboarding screen.
-/// Zero Demo Login buttons, zero prefilled/hardcoded player tags.
+/// Clean v1.3.1 Player Tag onboarding & Account Restoration screen.
+/// Zero Demo Login buttons, zero prefilled/hardcoded player tags, zero emojis.
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({super.key, required this.appState});
 
@@ -21,8 +23,11 @@ class OnboardingScreen extends StatefulWidget {
 
 class _OnboardingScreenState extends State<OnboardingScreen> {
   final TextEditingController _tagController = TextEditingController();
+  Timer? _lookupDebounce;
   String? _errorText;
   bool _replacedO = false;
+  bool _lookingUp = false;
+  RecoveryProfileSummary? _recoveryPreview;
 
   @override
   void initState() {
@@ -32,6 +37,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   @override
   void dispose() {
+    _lookupDebounce?.cancel();
     _tagController.removeListener(_onTagChanged);
     _tagController.dispose();
     super.dispose();
@@ -51,8 +57,33 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       setState(() {
         _replacedO = hasO;
         _errorText = null;
+        if (_recoveryPreview != null &&
+            StarrIqRepository.sanitizeTag(_recoveryPreview!.playerTag) != normalized) {
+          _recoveryPreview = null;
+        }
       });
     }
+    _lookupDebounce?.cancel();
+    if (StarrIqRepository.isValidTag(normalized) && normalized.length >= 6) {
+      _lookupDebounce = Timer(const Duration(milliseconds: 520), () {
+        _previewAccount(normalized);
+      });
+    }
+  }
+
+  Future<void> _previewAccount(String normalized) async {
+    if (!widget.appState.repository.hasConfiguredWorker) return;
+    if (mounted) setState(() => _lookingUp = true);
+    final found = await widget.appState.lookupRecovery(normalized);
+    if (!mounted) return;
+    if (StarrIqRepository.sanitizeTag(_tagController.text) != normalized) {
+      setState(() => _lookingUp = false);
+      return;
+    }
+    setState(() {
+      _lookingUp = false;
+      _recoveryPreview = found;
+    });
   }
 
   Future<void> _pasteFromClipboard() async {
@@ -85,6 +116,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     }
   }
 
+  String _fmt(int n) => n.toString().replaceAllMapped(
+        RegExp(r'(\d)(?=(\d{3})+(?!\d))'),
+        (m) => '${m[1]},',
+      );
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -92,6 +128,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     final state = widget.appState;
     final isLight = Theme.of(context).brightness == Brightness.light;
     final gold = isLight ? ObsidianColors.lightGold : ObsidianColors.champagneGold;
+    final teal = isLight ? ObsidianColors.lightTeal : ObsidianColors.tacticalTeal;
     final inset = isLight ? ObsidianColors.lightSurfaceInset : ObsidianColors.surfaceInset;
     final primaryInk = isLight ? ObsidianColors.lightInkPrimary : ObsidianColors.textPrimary;
     final secondaryInk = isLight ? ObsidianColors.lightInkSecondary : ObsidianColors.textSecondary;
@@ -131,11 +168,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        const SizedBox(height: 52),
+                        const SizedBox(height: 36),
                         Center(
                           child: Container(
-                            width: 82,
-                            height: 82,
+                            width: 80,
+                            height: 80,
                             padding: const EdgeInsets.all(15),
                             decoration: BoxDecoration(
                               color: isLight ? ObsidianColors.lightSurfacePrimary : ObsidianColors.surfacePrimary,
@@ -145,7 +182,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                             child: SvgPicture.asset('assets/icons/starriq_logo.svg'),
                           ),
                         ),
-                        const SizedBox(height: 22),
+                        const SizedBox(height: 20),
                         LtrText(
                           l10n.appTitle,
                           textAlign: TextAlign.center,
@@ -157,7 +194,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                           textAlign: TextAlign.center,
                           style: ObsidianTypography.titleLarge(locale, color: primaryInk),
                         ),
-                        const SizedBox(height: 10),
+                        const SizedBox(height: 8),
                         Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 10),
                           child: Text(
@@ -166,7 +203,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                             style: ObsidianTypography.bodyMedium(locale, color: secondaryInk),
                           ),
                         ),
-                        const SizedBox(height: 30),
+                        const SizedBox(height: 24),
                         GlassCard(
                           borderRadius: 22,
                           padding: const EdgeInsets.all(16),
@@ -233,7 +270,16 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                                         ),
                                       ),
                                     ),
-                                    if (_isValid)
+                                    if (_lookingUp)
+                                      SizedBox(
+                                        width: 18,
+                                        height: 18,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                          color: gold,
+                                        ),
+                                      )
+                                    else if (_isValid)
                                       const Padding(
                                         padding: EdgeInsets.symmetric(horizontal: 6),
                                         child: Icon(
@@ -274,14 +320,59 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                                   ),
                                 ),
                               ],
+
+                              // Account Restoration / Preview Card
+                              if (_recoveryPreview != null) ...[
+                                const SizedBox(height: 14),
+                                _AccountRestoreCard(
+                                  profile: _recoveryPreview!,
+                                  isRtl: state.isRtl,
+                                  formattedTrophies: _fmt(_recoveryPreview!.trophies),
+                                ),
+                              ],
+
                               const SizedBox(height: 16),
                               PrimaryGradientButton(
                                 height: 50,
-                                label: l10n.connectAccount,
-                                icon: Icons.bolt_rounded,
+                                label: _recoveryPreview != null
+                                    ? (state.isRtl ? 'بازیابی و ورود به اکانت' : 'Restore & Enter Account')
+                                    : l10n.connectAccount,
+                                icon: _recoveryPreview != null ? Icons.restore_rounded : Icons.bolt_rounded,
                                 backgroundColor: ObsidianColors.champagneGold,
                                 isLoading: state.isSyncing,
                                 onTap: _submit,
+                              ),
+                              const SizedBox(height: 12),
+                              StarrPressable(
+                                borderRadius: 12,
+                                onTap: () => showPlayerTagGuideSheet(context, isRtl: state.isRtl),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                                  decoration: BoxDecoration(
+                                    color: inset,
+                                    borderRadius: BorderRadius.circular(12),
+                                    border: Border.all(
+                                      color: isLight ? ObsidianColors.lightBorder : ObsidianColors.borderInset,
+                                    ),
+                                  ),
+                                  child: Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      guideIconBadge(size: 18),
+                                      const SizedBox(width: 8),
+                                      Flexible(
+                                        child: Text(
+                                          state.isRtl
+                                              ? 'پلیر آیدی را از کجا پیدا کنم؟ (راهنمای تصویری)'
+                                              : 'Where is my Player Tag? (Visual Guide)',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: ObsidianTypography.microBadge(locale, color: teal),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
                               ),
                             ],
                           ),
@@ -323,6 +414,126 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _AccountRestoreCard extends StatelessWidget {
+  const _AccountRestoreCard({
+    required this.profile,
+    required this.isRtl,
+    required this.formattedTrophies,
+  });
+
+  final RecoveryProfileSummary profile;
+  final bool isRtl;
+  final String formattedTrophies;
+
+  @override
+  Widget build(BuildContext context) {
+    final locale = Localizations.localeOf(context);
+    final isLight = Theme.of(context).brightness == Brightness.light;
+    final primaryInk = isLight ? ObsidianColors.lightInkPrimary : ObsidianColors.textPrimary;
+    final secondaryInk = isLight ? ObsidianColors.lightInkSecondary : ObsidianColors.textSecondary;
+    final badgeText = switch (profile.source) {
+      'supabase' => (isRtl ? 'پروفایل ذخیره‌شده آماده بازیابی' : 'Saved Account Ready to Restore'),
+      'edge_backup' => (isRtl ? 'نسخه پشتیبان شناسایی شد' : 'Backup Profile Found'),
+      _ => (isRtl ? 'پروفایل زنده شناسایی شد' : 'Live Account Verified'),
+    };
+
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: ObsidianColors.emeraldMint.withValues(alpha: isLight ? 0.08 : 0.11),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: ObsidianColors.emeraldMint.withValues(alpha: 0.4)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.verified_user_rounded, size: 14, color: ObsidianColors.emeraldMint),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  badgeText,
+                  style: ObsidianTypography.microBadge(locale, color: ObsidianColors.emeraldMint),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Container(
+                width: 46,
+                height: 46,
+                padding: const EdgeInsets.all(2),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(color: ObsidianColors.champagneGold, width: 1.5),
+                ),
+                child: ClipOval(
+                  child: StarrNetworkImage(
+                    url: profile.avatarUrl,
+                    width: 42,
+                    height: 42,
+                    fit: BoxFit.cover,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 11),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    LtrText(
+                      profile.playerName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: ObsidianTypography.titleMedium(locale, color: primaryInk),
+                    ),
+                    const SizedBox(height: 2),
+                    LtrText(
+                      profile.clubName != null && profile.clubName!.isNotEmpty
+                          ? '${profile.playerTag}  •  ${profile.clubName}'
+                          : profile.playerTag,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: ObsidianTypography.mono(fontSize: 10.5, color: secondaryInk),
+                    ),
+                  ],
+                ),
+              ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      SvgPicture.asset('assets/icons/trophy.svg', width: 14, height: 14),
+                      const SizedBox(width: 4),
+                      LtrText(
+                        formattedTrophies,
+                        style: ObsidianTypography.mono(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w800,
+                          color: isLight ? ObsidianColors.lightGold : ObsidianColors.champagneGold,
+                        ),
+                      ),
+                    ],
+                  ),
+                  Text(
+                    isRtl ? 'کاپ فعلی' : 'Trophies',
+                    style: ObsidianTypography.microBadge(locale, color: secondaryInk).copyWith(fontSize: 9.5),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }

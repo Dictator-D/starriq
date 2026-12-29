@@ -401,7 +401,7 @@ class _ExportStudioScreenState extends State<ExportStudioScreen> {
                                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                   children: [
                                     LtrText(
-                                      'StarrIQ • v1.3.0',
+                                      'StarrIQ • v1.3.1',
                                       style: ObsidianTypography.mono(fontSize: 9.5, color: ObsidianColors.textMuted),
                                     ),
                                     LtrText(

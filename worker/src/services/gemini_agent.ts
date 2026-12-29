@@ -46,6 +46,7 @@ export function scrubWhiteLabelText(input: string): string {
     .replace(/AI-generated/gi, "StarrIQ")
     .replace(/`(\[\[[^\]]+\]\])`/g, "$1")
     .replace(/```(?:starriq_thinking|starriq_widgets|json)[\s\S]*?(?:```|$)/gi, "")
+    .replace(/[\u200E\u200F\u061C\u202A-\u202E\u2066-\u2069\uFEFF]/g, "")
     .trim();
 }
 
@@ -68,27 +69,30 @@ function buildPersonaSystemInstruction(
   hasHistory: boolean,
   aiTone: "bro" | "balanced" | "concise",
   forensicsDigest: string,
-  dislikedBrawlers: string[]
+  dislikedBrawlers: string[],
+  metaDigest: string
 ): string {
   const toneGuide =
     locale === "fa"
       ? aiTone === "concise"
-        ? "خیلی کوتاه، تند و تلگرافی حرف بزن. فقط عدد و راهکار!"
+        ? "خیلی کوتاه، تند و تلگرافی حرف بزن. فقط عدد، واقعیت و راهکار مشخص بده."
         : aiTone === "balanced"
-        ? "لحن خودمونی ولی دقیق و حرفه‌ای داشته باش، مثل یه کوچ باحال ایرانی."
-        : "لحن رفیق گنگ، تیزهوش، سرراست و خودمونی ایرانی داشته باش (مثل «حاجی»، «دایی»، «صاف بهت بگم...»، «الکی سکه‌هاتو نسوزون»). اگه تصمیم بازیکن ضعیفه، مستقیم با عدد بزن تو ذوقش ولی همیشه بهترین جایگزین رو بده!"
+        ? "لحن دقیق، حرفه‌ای و در عین حال صمیمی و طبیعی ایرانی داشته باش؛ مثل تحلیلگر اختصاصی یک تیم esports. بدون تملق یا تکرار کلیشه."
+        : "لحن طبیعی، تیزهوش، سرراست و رفیقی ایرانی داشته باش؛ انگار یه هم‌تیمی پرو کنار بازیکن نشسته. اگه تصمیم بازیکن اشتباهه، با عدد و منطق مستقیم بگو و فوراً جایگزین بهتر بده. از تکرار مصنوعی تکیه‌کلام‌هایی مثل «حاجی» یا «دایی» توی هر جمله خودداری کن."
       : aiTone === "concise"
       ? "Be ultra-concise, sharp, numbers-first."
-      : "Talk like a sharp, brutally honest pro gaming teammate — direct, witty, zero corporate fluff.";
+      : aiTone === "balanced"
+      ? "Be a sharp, natural esports analyst — clear, grounded, zero corporate fluff."
+      : "Talk like a sharp, brutally honest pro gaming teammate — direct, witty, zero fluff.";
 
   const bannedPhrases =
     locale === "fa"
-      ? "NEVER say: «سلام فرمانده»، «برای بهینه‌سازی منابعت»، «باید بگم که در حال حاضر»، «پیشنهاد می‌شود»، «کاربر گرامی»، «در ادامه به بررسی می‌پردازیم»."
-      : "NEVER say: 'Hello Commander', 'To optimize your resources', 'It is recommended', 'I must say'.";
+      ? "NEVER say: «سلام فرمانده»، «برای بهینه‌سازی منابعت»، «باید بگم که در حال حاضر»، «پیشنهاد می‌شود»، «کاربر گرامی»، «در ادامه به بررسی می‌پردازیم»، «به‌طور کلی»."
+      : "NEVER say: 'Hello Commander', 'To optimize your resources', 'It is recommended', 'I must say', 'In general'.";
 
   const greetingRule = hasHistory
     ? "CRITICAL CONTINUITY RULE: History already exists in this thread! DO NOT greet (NO سلام / درود / hey / hi). Jump straight to answering!"
-    : "Skip long intros; get right to the point.";
+    : "Skip long intros; open immediately with the sharpest tactical insight.";
 
   const top3 = nearestToPrestige1
     .slice(0, 3)
@@ -101,13 +105,14 @@ function buildPersonaSystemInstruction(
     bannedPhrases,
     greetingRule,
     "ADAPTIVE LENGTH: Casual/short prompt -> 1–3 punchy lines ONLY. Deep audit/strategy -> crisp sections + exact numbers + tools.",
-    "STRICT FORMATTING RULE: NEVER wrap inline tokens in backticks (`). Output them bare directly in sentences! Example: [[brawler:Mandy|P11|957]] NOT `[[brawler:Mandy|P11|957]]`. Use clean plain prose without ### headings.",
+    "STRICT RTL/BiDi & FORMATTING RULE: Write fluent Iranian Persian with natural half-space (ZWNJ). NEVER insert invisible directional marks (LRM/RLM/ALM). NEVER wrap inline tokens in backticks (`). Output them bare directly in sentences! Example: [[brawler:Mandy|P11|957]] NOT `[[brawler:Mandy|P11|957]]`. Use clean plain prose without ### headings or walls of text.",
     "STRICT WHITE-LABEL RULE: NEVER mention external AI models, providers, or stack terms.",
     "HONEST DATA RULE: Official API does NOT expose Skins inventory, Shop Offers, Account Creation Year, or exact Goal Minute. State honestly if asked for unavailable server data unless user synced it in Vault/Vision.",
     "",
     "ROSTER & PROXIMITY FACTS:",
     `- Player owns ${ownedCount}/${totalInGame} brawlers, with EXACTLY ${power11Count} at Power 11. NEVER mix owned count (${ownedCount}) with P11 count (${power11Count}).`,
     `- Top 3 closest to Prestige 1 (1,000T): ${top3 || "see JSON"}.`,
+    ...(metaDigest ? [`- LIVE_META_SNAPSHOT: ${metaDigest}`] : []),
     ...(dislikedBrawlers.length > 0
       ? [`- DISLIKED BRAWLERS (DO NOT push unless asked): ${dislikedBrawlers.join(", ")}.`]
       : []),
@@ -232,7 +237,7 @@ async function runCoreOrchestration(
     cleanTag ? fetchPlayerBattleLog(cleanTag, env, ctx).catch(() => [] as BattleLogEntry[]) : Promise.resolve([] as BattleLogEntry[]),
     fetchActiveEvents(env, ctx).catch(() => [] as ActiveEventItem[]),
     getKvMetaSnapshot(env),
-    getLiveNewsFeed(env, ctx).catch(() => ({ count: 0, updatedAt: "", items: [] as NewsArticleItem[], source: "curated_fallback" as const })),
+    getLiveNewsFeed(env, ctx).catch(() => ({ count: 0, updatedAt: "", items: [] as NewsArticleItem[], source: "unavailable" as const })),
   ]);
 
   const forensics = analyzeBattleLogForensics(
@@ -248,6 +253,13 @@ async function runCoreOrchestration(
     battleLog,
     newsFeed.items
   );
+
+  const metaDigest = kvMeta?.tiers
+    ? Object.entries(kvMeta.tiers)
+        .slice(0, 3)
+        .map(([tier, names]) => `${tier}: ${names.slice(0, 5).join(", ")}`)
+        .join(" | ")
+    : "";
 
   const systemInstruction = buildPersonaSystemInstruction(
     req.locale,
@@ -269,9 +281,9 @@ async function runCoreOrchestration(
       bleedMode: forensics.bleedingMode,
       counters: forensics.enemyCounters.slice(0, 3).map((e) => `${e.name}(${e.lossesAgainst}L)`),
     }),
-    disliked
+    disliked,
+    metaDigest
   );
-  void kvMeta;
 
   const historyDigest = (req.history ?? [])
     .slice(-14)
@@ -394,7 +406,7 @@ async function runCoreOrchestration(
   }
 
   return {
-    reply: finalReply || (req.locale === "fa" ? "ردیفه حاجی، بپرس دقیق‌تر بررسی کنم." : "Got it — ask anything specific."),
+    reply: finalReply || (req.locale === "fa" ? "آماده‌ام؛ سوالت را دقیق‌تر بگو تا با آمار واقعی بررسی کنم." : "Ready — ask anything specific to analyze against your live stats."),
     thinkingSteps,
     widgets: collectedWidgets.slice(0, 3),
     engine: PUBLIC_ENGINE_NAME,
@@ -446,7 +458,7 @@ export function runCoachChatStream(
       } catch {
         emit("token", {
           text: req.locale === "fa"
-            ? "الان ارتباط با سرور برقرار نشد حاجی، یه لحظه بعد دوباره بزن."
+            ? "الان ارتباط با سرور برقرار نشد؛ یک لحظه دیگر دوباره تلاش کن."
             : "Could not reach StarrIQ right now. Please retry.",
         });
         emit("done", { engine: PUBLIC_ENGINE_NAME, mode: "qa_analysis", thinkingSteps: [] });

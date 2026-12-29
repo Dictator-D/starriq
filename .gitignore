@@ -14,6 +14,7 @@
 /worker/.wrangler/
 /worker/dist/
 /worker/.dev.vars
+/worker/.dev.vars.*
 
 # Python AI Engine
 /ai_engine/.venv/
@@ -39,3 +40,8 @@
 /app/android/key.properties
 *.jks
 *.keystore
+*.pem
+*firebase-adminsdk*.json
+service-account*.json
+google-services.json
+

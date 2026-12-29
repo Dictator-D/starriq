@@ -16,6 +16,14 @@ import { scoreMapForRoster } from "./services/map_scoring_engine.js";
 import { inspectLinkSafely } from "./services/security_inspector.js";
 import { getCurrentSeason } from "./services/season_data.js";
 import { getLiveNewsFeed } from "./services/news_service.js";
+import { runSmartAlertSweep } from "./services/alert_engine.js";
+import {
+  checkSupabaseStatus,
+  getUserProfileForRecovery,
+  listRecentSmartAlerts,
+  sha256Hex,
+  upsertUserProfile,
+} from "./services/supabase_client.js";
 import { runCoachChatStream, runGeminiCoachChat, runVisionSync } from "./services/gemini_agent.js";
 import { runDeepAnalyticsWithFallback } from "./services/python_bridge.js";
 
@@ -163,13 +171,16 @@ const AiChatBodySchema = z.object({
 app.get("/", (c) =>
   c.json({
     service: "StarrIQ Tactical Gateway",
-    version: "1.3.0",
+    version: "1.3.1",
     engine: "StarrIQ Tactical Core",
     endpoints: [
       "/api/v1/health",
       "/api/v1/player/:tag",
       "/api/v1/player/:tag/battlelog",
       "/api/v1/club/:clubTag",
+      "/api/v1/profile/sync",
+      "/api/v1/profile/recover/:tag",
+      "/api/v1/alerts/recent",
       "/api/v1/brawlers",
       "/api/v1/events/active",
       "/api/v1/maps/analyze",
@@ -185,20 +196,27 @@ app.get("/", (c) =>
   })
 );
 
-app.get("/api/v1/health", (c) =>
-  c.json({
+app.get("/api/v1/health", async (c) => {
+  const supabase = await checkSupabaseStatus(c.env);
+  return c.json({
     status: "ok",
-    version: "1.3.0",
+    version: "1.3.1",
     engine: "StarrIQ Tactical Core",
     timestamp: new Date().toISOString(),
+    cron: "*/30 * * * *",
     ready: {
       tacticalCore: Boolean(c.env.GEMINI_API_KEY?.trim()),
       gameApi: Boolean(c.env.BRAWL_STARS_API_TOKEN?.trim()),
+      pushEngine: Boolean(c.env.ONESIGNAL_APP_ID?.trim() && c.env.ONESIGNAL_REST_API_KEY?.trim()),
+      supabaseConfigured: supabase.configured,
+      supabaseReachable: supabase.reachable,
+      supabaseSchemaReady: supabase.schemaReady,
       liveFeeds: true,
       scamShield: true,
     },
-  })
-);
+    ...(supabase.missingTables.length > 0 ? { pendingMigrations: supabase.missingTables } : {}),
+  });
+});
 
 app.get("/api/v1/club/:clubTag", async (c) => {
   const limit = Number(c.env.RATE_LIMIT_PER_MIN || "45");
@@ -305,10 +323,171 @@ app.post("/api/v1/shop/evaluate", async (c) => {
   return c.json(evaluateShopOffer(body.items ?? {}, body.priceGems));
 });
 
+app.post("/api/v1/profile/sync", async (c) => {
+  const limit = Number(c.env.RATE_LIMIT_PER_MIN || "45");
+  if (!(await checkRateLimit(c.req.raw, limit, c.executionCtx))) {
+    return c.json({ error: "Rate limit exceeded." }, 429);
+  }
+  const raw = (await c.req.json().catch(() => null)) as {
+    playerTag?: string;
+    deviceId?: string;
+    recoveryToken?: string;
+    locale?: "fa" | "en";
+    notificationsEnabled?: boolean;
+  } | null;
+  const tag = sanitizePlayerTag(raw?.playerTag ?? "");
+  if (!tag) return c.json({ error: "Invalid playerTag." }, 400);
+
+  try {
+    // Verify real account metrics directly from the live game API (zero spoofed writes).
+    const live = await fetchEnrichedPlayer(tag, c.env, c.executionCtx);
+    const tokenHash =
+      raw?.recoveryToken && raw.recoveryToken.trim().length >= 8
+        ? await sha256Hex(raw.recoveryToken.trim())
+        : null;
+
+    const record = {
+      player_tag: tag,
+      player_name: live.name,
+      icon_id: live.iconId,
+      avatar_url: live.iconUrl,
+      trophies: live.trophies,
+      highest_trophies: live.highestTrophies,
+      club_name: live.club?.name ?? null,
+      club_tag: live.club?.tag ?? null,
+      power11_count: live.power11Count,
+      owned_brawlers: live.ownedBrawlersCount,
+      ...(tokenHash ? { recovery_token_hash: tokenHash } : {}),
+      device_id: raw?.deviceId ? raw.deviceId.slice(0, 80) : null,
+      locale: (raw?.locale === "en" ? "en" : "fa") as "fa" | "en",
+      notifications_enabled: raw?.notificationsEnabled ?? true,
+    };
+
+    // Always maintain a secondary KV backup for fast recovery even before SQL migration runs.
+    const publicSummary = {
+      playerTag: `#${tag}`,
+      playerName: live.name,
+      iconId: live.iconId,
+      avatarUrl: live.iconUrl,
+      trophies: live.trophies,
+      highestTrophies: live.highestTrophies,
+      clubName: live.club?.name ?? null,
+      clubTag: live.club?.tag ?? null,
+      power11Count: live.power11Count,
+      ownedBrawlers: live.ownedBrawlersCount,
+      updatedAt: new Date().toISOString(),
+    };
+    c.executionCtx.waitUntil(
+      c.env.STARRIQ_KV.put(`recovery:profile:${tag}`, JSON.stringify(publicSummary), {
+        expirationTtl: 60 * 60 * 24 * 90,
+      }).catch(() => {})
+    );
+
+    const db = await upsertUserProfile(record, c.env);
+    return c.json({
+      ok: true,
+      syncedToSupabase: db.ok,
+      schemaMissing: Boolean(db.schemaMissing),
+      profile: publicSummary,
+    });
+  } catch (error) {
+    const code = error instanceof Error ? error.message : "PROFILE_SYNC_ERROR";
+    if (code === "PLAYER_NOT_FOUND") return c.json({ error: "Player tag not found." }, 404);
+    return c.json({ error: "Failed to sync profile.", code }, 502);
+  }
+});
+
+app.get("/api/v1/profile/recover/:tag", async (c) => {
+  const limit = Number(c.env.RATE_LIMIT_PER_MIN || "45");
+  if (!(await checkRateLimit(c.req.raw, limit, c.executionCtx))) {
+    return c.json({ error: "Rate limit exceeded." }, 429);
+  }
+  const tag = sanitizePlayerTag(c.req.param("tag"));
+  if (!tag) return c.json({ error: "Invalid player tag." }, 400);
+
+  // 1. Primary: Supabase user_profiles
+  const dbRes = await getUserProfileForRecovery(tag, c.env).catch(() => ({
+    row: null,
+    schemaMissing: false,
+  }));
+  if (dbRes.row) {
+    return c.json({
+      found: true,
+      source: "supabase",
+      profile: {
+        playerTag: `#${dbRes.row.player_tag}`,
+        playerName: dbRes.row.player_name,
+        iconId: dbRes.row.icon_id,
+        avatarUrl: dbRes.row.avatar_url,
+        trophies: dbRes.row.trophies,
+        highestTrophies: dbRes.row.highest_trophies,
+        clubName: dbRes.row.club_name,
+        clubTag: dbRes.row.club_tag,
+        power11Count: dbRes.row.power11_count,
+        ownedBrawlers: dbRes.row.owned_brawlers,
+        updatedAt: dbRes.row.updated_at ?? new Date().toISOString(),
+      },
+    });
+  }
+
+  // 2. Secondary: KV recovery cache
+  const kvCached = await c.env.STARRIQ_KV.get<Record<string, unknown>>(
+    `recovery:profile:${tag}`,
+    "json"
+  ).catch(() => null);
+  if (kvCached) {
+    return c.json({
+      found: true,
+      source: "edge_backup",
+      profile: kvCached,
+    });
+  }
+
+  // 3. Honest live preview lookup so any valid returning player still sees their real avatar before entering.
+  try {
+    const live = await fetchEnrichedPlayer(tag, c.env, c.executionCtx);
+    return c.json({
+      found: true,
+      source: "live_preview",
+      profile: {
+        playerTag: `#${tag}`,
+        playerName: live.name,
+        iconId: live.iconId,
+        avatarUrl: live.iconUrl,
+        trophies: live.trophies,
+        highestTrophies: live.highestTrophies,
+        clubName: live.club?.name ?? null,
+        clubTag: live.club?.tag ?? null,
+        power11Count: live.power11Count,
+        ownedBrawlers: live.ownedBrawlersCount,
+        updatedAt: live.fetchedAt,
+      },
+    });
+  } catch {
+    return c.json({ found: false, source: "none", profile: null }, 404);
+  }
+});
+
+app.get("/api/v1/alerts/recent", async (c) => {
+  const limit = Number(c.req.query("limit") ?? "15");
+  const db = await listRecentSmartAlerts(Number.isFinite(limit) ? limit : 15, c.env);
+  if (db.items.length > 0) {
+    return c.json({ source: "supabase", count: db.items.length, items: db.items });
+  }
+  const feed = await getLiveNewsFeed(c.env, c.executionCtx);
+  return c.json({
+    source: feed.source,
+    schemaMissing: Boolean(db.schemaMissing),
+    count: feed.items.length,
+    items: feed.items,
+  });
+});
+
 app.get("/api/v1/news", async (c) => {
   try {
     const category = c.req.query("category");
-    const feed = await getLiveNewsFeed(c.env, c.executionCtx, category);
+    const forceRefresh = c.req.query("refresh") === "1";
+    const feed = await getLiveNewsFeed(c.env, c.executionCtx, category, { forceRefresh });
     return c.json(feed);
   } catch (error) {
     console.error(JSON.stringify({ message: "news_fetch_failed", error: String(error) }));
@@ -418,4 +597,7 @@ app.onError((err, c) => {
 
 export default {
   fetch: app.fetch,
+  async scheduled(_controller, env, ctx) {
+    ctx.waitUntil(runSmartAlertSweep(env, ctx));
+  },
 } satisfies ExportedHandler<WorkerBindings>;

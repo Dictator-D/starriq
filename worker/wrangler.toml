@@ -33,7 +33,16 @@ binding = "STARRIQ_KV"
 id = "29476d719e03432ea24bf4543200824d"
 preview_id = "7d33a86d91344ab799eedc183ff2c6fd"
 
+[triggers]
+# Runs every 30 minutes to detect fresh real Brawl Stars news/events,
+# deduplicate against Supabase smart_alerts, and dispatch OneSignal push alerts.
+crons = ["*/30 * * * *"]
+
 # Secrets (NEVER put in this file; set via `npx wrangler secret put <NAME>`):
 #   - GEMINI_API_KEY
 #   - BRAWL_STARS_API_TOKEN
+#   - ONESIGNAL_APP_ID
+#   - ONESIGNAL_REST_API_KEY
+#   - SUPABASE_URL
+#   - SUPABASE_SECRET_KEY
 #   - STARRIQ_APP_SECRET (optional shared HMAC/API token for client verification)

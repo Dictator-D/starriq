@@ -1,3 +1,4 @@
+import { GoogleGenAI } from "@google/genai";
 import type {
   NewsArticleItem,
   NewsCategory,
@@ -6,8 +7,23 @@ import type {
   WorkerBindings,
 } from "../types.js";
 import { buildCdnUrls } from "./brawlify.js";
+import { listRecentSmartAlerts, sha256Hex } from "./supabase_client.js";
 
-const NEWS_CACHE_TTL_SECONDS = 1200;
+/**
+ * Real-time Brawl Stars News Pipeline (v1.3.1)
+ *
+ * - ZERO hardcoded/mocked fallback news articles.
+ * - Live sources:
+ *    1. Supercell Official Brawl Stars Blog (`__NEXT_DATA__.props.pageProps.articles`)
+ *    2. Google News RSS (fresh 14-day Brawl Stars coverage)
+ *    3. Google News RSS (balance / update / patch / early access / leak signals)
+ * - Clean Persian summaries generated once per article hash and cached in KV.
+ * - Clear error logging on upstream failures without crashing the Worker.
+ */
+
+const NEWS_KV_KEY = "news:feed:v4";
+const NEWS_CACHE_TTL_SECONDS = 1200; // 20 minutes
+const TRANSLATION_KV_PREFIX = "news:fa:v1:";
 
 function badgeForCategory(category: NewsCategory): { fa: string; en: string } {
   switch (category) {
@@ -27,6 +43,7 @@ function classifyTitle(title: string, defaultCat: NewsCategory = "official"): Ne
   if (
     lower.includes("leak") ||
     lower.includes("rumor") ||
+    lower.includes("rumour") ||
     lower.includes("datamine") ||
     lower.includes("sneak peek") ||
     lower.includes("upcoming")
@@ -38,8 +55,10 @@ function classifyTitle(title: string, defaultCat: NewsCategory = "official"): Ne
     lower.includes("buff") ||
     lower.includes("nerf") ||
     lower.includes("tier list") ||
-    lower.includes("meta") ||
-    lower.includes("rework")
+    lower.includes("ranked") ||
+    lower.includes("patch") ||
+    lower.includes("rework") ||
+    lower.includes("meta")
   ) {
     return "balance";
   }
@@ -48,43 +67,12 @@ function classifyTitle(title: string, defaultCat: NewsCategory = "official"): Ne
     lower.includes("new brawler") ||
     lower.includes("brawler blast") ||
     lower.includes("buffie") ||
-    lower.includes("rey") ||
-    lower.includes("ruby") ||
-    lower.includes("thunder")
+    lower.includes("hypercharge") ||
+    lower.includes("guide")
   ) {
     return "early_access";
   }
   return defaultCat;
-}
-
-function contextualFallbackImage(title: string, category: NewsCategory, idx: number, cdnBase?: string): string {
-  const cdn = buildCdnUrls(cdnBase);
-  const t = title.toLowerCase();
-  if (t.includes("mandy")) return cdn.brawlerPortrait(16000065);
-  if (t.includes("hank")) return cdn.brawlerPortrait(16000069);
-  if (t.includes("draco")) return cdn.brawlerPortrait(16000080);
-  if (t.includes("kenji")) return cdn.brawlerPortrait(16000085);
-  if (t.includes("thunder") || t.includes("frog")) return cdn.brawlerPortrait(16000111);
-  if (t.includes("rey")) return cdn.brawlerPortrait(16000112);
-  if (t.includes("ruby")) return cdn.brawlerPortrait(16000113);
-  if (t.includes("vince")) return cdn.brawlerPortrait(16000110);
-  if (t.includes("cosmo")) return cdn.brawlerPortrait(16000109);
-  if (t.includes("nori")) return cdn.brawlerPortrait(16000107);
-  if (t.includes("ranked") || t.includes("pro rank") || t.includes("masters")) {
-    return cdn.rankedEmblem(t.includes("pro") ? "Pro" : "Masters");
-  }
-  if (t.includes("prestige")) return cdn.prestigeEmblem(3);
-  if (t.includes("fame") || t.includes("starr force")) return cdn.recordIcon(12);
-  if (t.includes("brawl ball")) return cdn.gameMode(48000005);
-  if (t.includes("knockout")) return cdn.gameMode(48000020);
-  if (t.includes("showdown")) return cdn.gameMode(48000006);
-  if (t.includes("heist")) return cdn.gameMode(48000002);
-  if (t.includes("bounty")) return cdn.gameMode(48000003);
-  if (t.includes("hot zone")) return cdn.gameMode(48000017);
-  if (category === "rumor") return [cdn.boxIcon(5), cdn.boxIcon(4), cdn.recordIcon(10)][idx % 3];
-  if (category === "balance") return [cdn.recordIcon(11), cdn.rankedEmblem("Legendary"), cdn.brawlerPortrait(16000080)][idx % 3];
-  if (category === "early_access") return [cdn.boxIcon(4), cdn.brawlerPortrait(16000112), cdn.brawlerPortrait(16000111)][idx % 3];
-  return [cdn.rankedEmblem("Masters"), cdn.boxIcon(5), cdn.gameMode(48000005), cdn.recordIcon(12)][idx % 4];
 }
 
 function decodeHtml(input: string): string {
@@ -96,317 +84,452 @@ function decodeHtml(input: string): string {
     .replace(/&quot;/g, '"')
     .replace(/&#39;/g, "'")
     .replace(/&#x27;/g, "'")
+    .replace(/&#8217;/g, "’")
+    .replace(/&#8211;/g, "–")
+    .replace(/&#8212;/g, "—")
     .replace(/<[^>]+>/g, "")
+    .replace(/\s+/g, " ")
     .trim();
 }
 
-function isSafeImageUrl(url: string | undefined): url is string {
+function isSafeImageUrl(url: string | null | undefined): url is string {
   if (!url) return false;
-  return url.startsWith("https://") && !url.includes("self") && !url.includes("default") && url.length > 16;
+  return (
+    url.startsWith("https://") &&
+    !url.includes("self") &&
+    !url.includes("default") &&
+    url.length > 18
+  );
 }
 
-async function fetchRedditFeed(
-  subreddit: string,
-  defaultCategory: NewsCategory,
+function contextualIconUrl(title: string, category: NewsCategory, idx: number, cdnBase?: string): string {
+  const cdn = buildCdnUrls(cdnBase);
+  const t = title.toLowerCase();
+  if (t.includes("ranked") || t.includes("esports") || t.includes("bsc") || t.includes("world finals") || t.includes("matcherino")) {
+    return cdn.rankedEmblem(t.includes("world finals") ? "Pro" : "Masters");
+  }
+  if (t.includes("prestige")) return cdn.prestigeEmblem(3);
+  if (t.includes("fame") || t.includes("starr force")) return cdn.recordIcon(12);
+  if (t.includes("brawl ball")) return cdn.gameMode(48000005);
+  if (t.includes("knockout")) return cdn.gameMode(48000020);
+  if (t.includes("showdown")) return cdn.gameMode(48000006);
+  if (t.includes("heist")) return cdn.gameMode(48000002);
+  if (t.includes("bounty")) return cdn.gameMode(48000003);
+  if (t.includes("hot zone")) return cdn.gameMode(48000017);
+  if (category === "rumor") return [cdn.boxIcon(5), cdn.boxIcon(4), cdn.recordIcon(10)][idx % 3];
+  if (category === "balance") return [cdn.recordIcon(11), cdn.rankedEmblem("Legendary"), cdn.recordIcon(12)][idx % 3];
+  if (category === "early_access") return [cdn.boxIcon(4), cdn.boxIcon(5)][idx % 2];
+  return [cdn.rankedEmblem("Masters"), cdn.boxIcon(5), cdn.gameMode(48000005)][idx % 3];
+}
+
+function parseSafeIsoDate(raw: string | undefined): string {
+  if (!raw) return new Date().toISOString();
+  const parsed = Date.parse(raw);
+  if (!Number.isFinite(parsed)) return new Date().toISOString();
+  return new Date(parsed).toISOString();
+}
+
+async function fetchSupercellOfficialBlog(cdnBase?: string): Promise<NewsArticleItem[]> {
+  try {
+    const res = await fetch("https://supercell.com/brawlstars/en/blog/", {
+      headers: {
+        "User-Agent": "StarrIQ-News/1.3.1",
+        Accept: "text/html,application/xhtml+xml",
+      },
+      signal: AbortSignal.timeout(6500),
+    });
+    if (!res.ok) {
+      console.warn(JSON.stringify({ message: "news_supercell_non_200", status: res.status }));
+      return [];
+    }
+    const html = await res.text();
+    const match = /<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/i.exec(html);
+    if (!match?.[1]) {
+      console.warn(JSON.stringify({ message: "news_supercell_no_next_data" }));
+      return [];
+    }
+
+    const nextData = JSON.parse(match[1]) as {
+      props?: {
+        pageProps?: {
+          articles?: Array<{
+            id?: string;
+            title?: string;
+            descriptionForNewsArchive?: string | null;
+            linkUrl?: string;
+            publishDate?: string;
+            thumbnail?: { imgUrl?: string } | null;
+          }>;
+        };
+      };
+    };
+
+    const articles = nextData.props?.pageProps?.articles ?? [];
+    const out: NewsArticleItem[] = [];
+    for (let i = 0; i < articles.length; i++) {
+      const a = articles[i];
+      const title = (a.title ?? "").trim();
+      if (!title || !a.linkUrl) continue;
+      const url = a.linkUrl.startsWith("http")
+        ? a.linkUrl
+        : `https://supercell.com${a.linkUrl.startsWith("/") ? "" : "/"}${a.linkUrl}`;
+      const category = classifyTitle(title, "official");
+      const badge = badgeForCategory(category);
+      const externalId = `supercell:${a.id ?? a.linkUrl}`;
+      const sourceHash = await sha256Hex(`${externalId}|${title.toLowerCase()}`);
+      const desc = (a.descriptionForNewsArchive ?? "").trim();
+      out.push({
+        id: `sc-${a.id ?? i}`,
+        externalId,
+        sourceHash,
+        title,
+        titleFa: title,
+        summary: desc || "Official Brawl Stars announcement published on Supercell Blog.",
+        summaryFa: desc || "اطلاعیه رسمی منتشرشده در وبلاگ براول استارز.",
+        category,
+        badgeFa: badge.fa,
+        badgeEn: badge.en,
+        sourceName: "Supercell Blog",
+        url,
+        imageUrl: isSafeImageUrl(a.thumbnail?.imgUrl)
+          ? a.thumbnail!.imgUrl!
+          : contextualIconUrl(title, category, i, cdnBase),
+        publishedAt: parseSafeIsoDate(a.publishDate),
+      });
+    }
+    return out;
+  } catch (err) {
+    console.warn(
+      JSON.stringify({
+        message: "news_supercell_fetch_error",
+        error: err instanceof Error ? err.message : String(err),
+      })
+    );
+    return [];
+  }
+}
+
+async function fetchGoogleNewsRss(
+  query: string,
+  tagPrefix: string,
+  limit: number,
   cdnBase?: string
 ): Promise<NewsArticleItem[]> {
-  const res = await fetch(`https://www.reddit.com/r/${subreddit}/hot.json?limit=6`, {
-    headers: {
-      "User-Agent": "StarrIQ-Feed/1.3 (news aggregator)",
-      Accept: "application/json",
-    },
-    signal: AbortSignal.timeout(4500),
-  });
-  if (!res.ok) return [];
-  const data = (await res.json()) as {
-    data?: {
-      children?: Array<{
-        data?: {
-          id?: string;
-          title?: string;
-          selftext?: string;
-          permalink?: string;
-          thumbnail?: string;
-          created_utc?: number;
-          stickied?: boolean;
-          preview?: { images?: Array<{ source?: { url?: string } }> };
-        };
-      }>;
-    };
-  };
-
-  const out: NewsArticleItem[] = [];
-  const children = data.data?.children ?? [];
-  for (let i = 0; i < children.length; i++) {
-    const post = children[i].data;
-    if (!post?.title || post.stickied) continue;
-    const category = classifyTitle(post.title, defaultCategory);
-    const badge = badgeForCategory(category);
-    const previewUrl = decodeHtml(post.preview?.images?.[0]?.source?.url ?? "");
-    const rawThumb = isSafeImageUrl(previewUrl)
-      ? previewUrl
-      : isSafeImageUrl(post.thumbnail)
-      ? post.thumbnail
-      : contextualFallbackImage(post.title, category, i, cdnBase);
-
-    const summary = (post.selftext ?? "").trim().slice(0, 220);
-    out.push({
-      id: `rd-${subreddit}-${post.id ?? i}`,
-      title: post.title.trim(),
-      titleFa: post.title.trim(),
-      summary: summary || `Live community report from r/${subreddit}. Tap to view full details or analyze impact.`,
-      summaryFa: summary || `گزارش زنده کامیونیتی از r/${subreddit}. برای بررسی جزئیات یا تاثیر روی اکانتت ضربه بزن.`,
-      category,
-      badgeFa: badge.fa,
-      badgeEn: badge.en,
-      sourceName: `r/${subreddit}`,
-      url: post.permalink ? `https://www.reddit.com${post.permalink}` : `https://www.reddit.com/r/${subreddit}`,
-      imageUrl: rawThumb,
-      publishedAt: post.created_utc
-        ? new Date(post.created_utc * 1000).toISOString()
-        : new Date().toISOString(),
+  try {
+    const url = `https://news.google.com/rss/search?q=${encodeURIComponent(query)}&hl=en-US&gl=US&ceid=US:en`;
+    const res = await fetch(url, {
+      headers: {
+        "User-Agent": "StarrIQ-News/1.3.1",
+        Accept: "application/rss+xml, application/xml, text/xml;q=0.9",
+      },
+      signal: AbortSignal.timeout(6500),
     });
-  }
-  return out;
-}
-
-async function fetchSearchRss(query: string, cdnBase?: string): Promise<NewsArticleItem[]> {
-  const url = `https://news.google.com/rss/search?q=${encodeURIComponent(query)}&hl=en-US&gl=US&ceid=US:en`;
-  const res = await fetch(url, {
-    headers: {
-      "User-Agent": "Mozilla/5.0 (compatible; StarrIQ/1.3)",
-      Accept: "application/rss+xml, application/xml, text/xml;q=0.9, */*;q=0.8",
-    },
-    signal: AbortSignal.timeout(4500),
-  });
-  if (!res.ok) return [];
-  const xml = await res.text();
-  const rawItems = xml.match(/<item>[\s\S]*?<\/item>/g) ?? [];
-  const out: NewsArticleItem[] = [];
-  for (let i = 0; i < Math.min(rawItems.length, 6); i++) {
-    const block = rawItems[i];
-    const titleRaw = /<title>([\s\S]*?)<\/title>/.exec(block)?.[1] ?? "";
-    const linkRaw = /<link>([\s\S]*?)<\/link>/.exec(block)?.[1] ?? "";
-    const pubRaw = /<pubDate>([\s\S]*?)<\/pubDate>/.exec(block)?.[1] ?? "";
-    const srcRaw = /<source[^>]*>([\s\S]*?)<\/source>/.exec(block)?.[1] ?? "Community Feed";
-    const mediaRaw = /url="(https:\/\/[^"]+\.(?:jpg|jpeg|png|webp)[^"]*)"/i.exec(block)?.[1];
-
-    let title = decodeHtml(titleRaw);
-    const sourceName = decodeHtml(srcRaw) || "Community Feed";
-    if (title.endsWith(` - ${sourceName}`)) {
-      title = title.slice(0, title.length - sourceName.length - 3).trim();
+    if (!res.ok) {
+      console.warn(JSON.stringify({ message: "news_rss_non_200", status: res.status, tagPrefix }));
+      return [];
     }
-    if (!title || title.toLowerCase().includes("redeem codes")) continue;
-    const category = classifyTitle(title);
-    const badge = badgeForCategory(category);
-    out.push({
-      id: `rss-${category}-${i}-${title.slice(0, 10).replace(/[^a-zA-Z0-9]/g, "")}`,
-      title,
-      titleFa: title,
-      summary: `Live coverage from ${sourceName}. Tap to read or inspect its impact on your account.`,
-      summaryFa: `پوشش زنده از منبع ${sourceName}. برای مطالعه و تحلیل تاثیر روی اکانتت ضربه بزن.`,
-      category,
-      badgeFa: badge.fa,
-      badgeEn: badge.en,
-      sourceName,
-      url: decodeHtml(linkRaw),
-      imageUrl: isSafeImageUrl(mediaRaw) ? mediaRaw : contextualFallbackImage(title, category, i, cdnBase),
-      publishedAt: pubRaw ? new Date(pubRaw).toISOString() : new Date().toISOString(),
-    });
+    const xml = await res.text();
+    const blocks = xml.match(/<item>[\s\S]*?<\/item>/g) ?? [];
+    const out: NewsArticleItem[] = [];
+
+    for (let i = 0; i < blocks.length && out.length < limit; i++) {
+      const block = blocks[i];
+      const titleRaw = /<title>([\s\S]*?)<\/title>/.exec(block)?.[1] ?? "";
+      const linkRaw = /<link>([\s\S]*?)<\/link>/.exec(block)?.[1] ?? "";
+      const guidRaw = /<guid[^>]*>([\s\S]*?)<\/guid>/.exec(block)?.[1] ?? "";
+      const pubRaw = /<pubDate>([\s\S]*?)<\/pubDate>/.exec(block)?.[1] ?? "";
+      const srcRaw = /<source[^>]*>([\s\S]*?)<\/source>/.exec(block)?.[1] ?? "Community Press";
+      const mediaRaw = /url="(https:\/\/[^"]+\.(?:jpg|jpeg|png|webp)[^"]*)"/i.exec(block)?.[1];
+
+      let title = decodeHtml(titleRaw);
+      const sourceName = decodeHtml(srcRaw) || "Community Press";
+      if (title.endsWith(` - ${sourceName}`)) {
+        title = title.slice(0, title.length - sourceName.length - 3).trim();
+      }
+      const lower = title.toLowerCase();
+      if (
+        !title ||
+        lower.length < 14 ||
+        lower.includes("redeem code") ||
+        lower.includes("free gems") ||
+        lower.includes("codes (")
+      ) {
+        continue;
+      }
+
+      const category = classifyTitle(title, "balance");
+      const badge = badgeForCategory(category);
+      const cleanLink = decodeHtml(linkRaw);
+      const externalId = `rss:${decodeHtml(guidRaw) || cleanLink || title.slice(0, 48)}`;
+      const sourceHash = await sha256Hex(`${externalId}|${title.toLowerCase()}`);
+
+      out.push({
+        id: `${tagPrefix}-${sourceHash.slice(0, 10)}`,
+        externalId,
+        sourceHash,
+        title,
+        titleFa: title,
+        summary: `Live coverage reported by ${sourceName}. Open to review details or assess account impact.`,
+        summaryFa: `گزارش تازه از رسانه ${sourceName}. برای جزئیات بیشتر یا تحلیل اثر روی اکانت باز کن.`,
+        category,
+        badgeFa: badge.fa,
+        badgeEn: badge.en,
+        sourceName,
+        url: cleanLink,
+        imageUrl: isSafeImageUrl(mediaRaw)
+          ? mediaRaw
+          : contextualIconUrl(title, category, i, cdnBase),
+        publishedAt: parseSafeIsoDate(pubRaw),
+      });
+    }
+    return out;
+  } catch (err) {
+    console.warn(
+      JSON.stringify({
+        message: "news_rss_fetch_error",
+        tagPrefix,
+        error: err instanceof Error ? err.message : String(err),
+      })
+    );
+    return [];
   }
-  return out;
 }
 
-async function fetchBrawlApiLatestReleases(cdnBase?: string): Promise<NewsArticleItem[]> {
-  const res = await fetch("https://api.brawlapi.com/v1/brawlers", {
-    headers: { "User-Agent": "StarrIQ-Feed/1.3" },
-    signal: AbortSignal.timeout(4500),
-  });
-  if (!res.ok) return [];
-  const data = (await res.json()) as {
-    list?: Array<{ id: number; name: string; rarity?: { name?: string }; class?: { name?: string }; imageUrl2?: string }>;
-  };
-  const newest = (data.list ?? []).slice().sort((a, b) => b.id - a.id).slice(0, 2);
-  const cdn = buildCdnUrls(cdnBase);
-  return newest.map((b) => ({
-    id: `release-${b.id}`,
-    title: `New Arrival Spotlight: ${b.name} (${b.rarity?.name ?? "New"})`,
-    titleFa: `معرفی براولر تازه: ${b.name} (${b.class?.name ?? ""})`,
-    summary: `${b.name} is one of the latest additions tracked in the live roster. Check Brawler Blast & unlock cost before spending credits.`,
-    summaryFa: `${b.name} یکی از جدیدترین براولرهای اضافه‌شده به بازیه. قبل از خرج کردیت تو Brawler Blast شرایطش رو چک کن.`,
-    category: "early_access",
-    badgeFa: "زودهنگام",
-    badgeEn: "Early Access",
-    sourceName: "Live Roster Feed",
-    url: "https://supercell.com/brawlstars/en/blog/",
-    imageUrl: isSafeImageUrl(b.imageUrl2) ? b.imageUrl2 : cdn.brawlerPortrait(b.id),
-    publishedAt: new Date(Date.now() - 86400 * 1000).toISOString(),
-  }));
+interface PersianTranslationEntry {
+  titleFa: string;
+  summaryFa: string;
 }
 
-async function fetchOfficialBlogCards(cdnBase?: string): Promise<NewsArticleItem[]> {
-  const res = await fetch("https://supercell.com/en/games/brawlstars/blog/", {
-    headers: { "User-Agent": "Mozilla/5.0 (compatible; StarrIQ/1.3)" },
-    signal: AbortSignal.timeout(4500),
-  });
-  if (!res.ok) return [];
-  const html = await res.text();
-  const matches = html.match(/href="(\/en\/games\/brawlstars\/blog\/[^"]+)"[^>]*>([^<]{12,90})</gi) ?? [];
-  const seen = new Set<string>();
-  const out: NewsArticleItem[] = [];
-  for (let i = 0; i < matches.length && out.length < 3; i++) {
-    const m = /href="([^"]+)"[^>]*>([^<]+)</i.exec(matches[i]);
-    if (!m) continue;
-    const href = `https://supercell.com${m[1]}`;
-    const title = decodeHtml(m[2]);
-    if (seen.has(href) || title.length < 12) continue;
-    seen.add(href);
-    const cat = classifyTitle(title, "official");
-    const badge = badgeForCategory(cat);
-    out.push({
-      id: `official-${i}-${title.slice(0, 8).replace(/[^a-zA-Z0-9]/g, "")}`,
-      title,
-      titleFa: title,
-      summary: "Official Brawl Stars blog announcement.",
-      summaryFa: "اطلاعیه رسمی وبلاگ براول استارز.",
-      category: cat,
-      badgeFa: badge.fa,
-      badgeEn: badge.en,
-      sourceName: "Official Blog",
-      url: href,
-      imageUrl: contextualFallbackImage(title, cat, i, cdnBase),
-      publishedAt: new Date(Date.now() - i * 3600 * 1000).toISOString(),
+async function enrichWithPersianSummaries(
+  items: NewsArticleItem[],
+  env: WorkerBindings,
+  ctx: WaitUntilContext
+): Promise<NewsArticleItem[]> {
+  if (items.length === 0) return items;
+
+  const missing: Array<{ index: number; item: NewsArticleItem }> = [];
+  const hydrated = items.map((item) => ({ ...item }));
+
+  await Promise.all(
+    hydrated.map(async (item, index) => {
+      if (!item.sourceHash) return;
+      const cached = await env.STARRIQ_KV.get<PersianTranslationEntry>(
+        `${TRANSLATION_KV_PREFIX}${item.sourceHash}`,
+        "json"
+      ).catch(() => null);
+      if (cached?.titleFa && cached?.summaryFa) {
+        item.titleFa = cached.titleFa;
+        item.summaryFa = cached.summaryFa;
+      } else {
+        missing.push({ index, item });
+      }
+    })
+  );
+
+  const apiKey = env.GEMINI_API_KEY?.trim();
+  if (!apiKey || missing.length === 0) return hydrated;
+
+  const batch = missing.slice(0, 8);
+  try {
+    const client = new GoogleGenAI({ apiKey });
+    const model = (env.GEMINI_MODEL || "gemini-3.1-flash-lite").trim();
+    const inputLines = batch
+      .map((entry, idx) => `${idx}: [${entry.item.sourceName}] ${entry.item.title}`)
+      .join("\n");
+
+    const llmCall = client.interactions.create({
+      model,
+      system_instruction:
+        "Translate Brawl Stars headlines into crisp, natural Iranian Persian for gamers. " +
+        "Keep proper nouns (brawlers, teams, Matcherino, BSC 2027) in English. " +
+        "No invisible directional marks. Keep Persian half-space (ZWNJ) natural. " +
+        "Return strict JSON array ONLY: [{\"idx\":0,\"titleFa\":\"...\",\"summaryFa\":\"...\"}]. Keep each summaryFa to 1 short sentence.",
+      input: inputLines,
+      response_format: {
+        type: "text",
+        mime_type: "application/json",
+        schema: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              idx: { type: "integer" },
+              titleFa: { type: "string" },
+              summaryFa: { type: "string" },
+            },
+            required: ["idx", "titleFa", "summaryFa"],
+          },
+        },
+      },
+      store: false,
+      generation_config: {
+        temperature: 0.2,
+        max_output_tokens: 900,
+      },
+    }) as Promise<{
+      output_text?: string | null;
+      steps?: Array<{ type?: string; content?: Array<{ type?: string; text?: string }> }>;
+    }>;
+
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timeoutGuard = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Error("NEWS_TRANSLATE_TIMEOUT")), 7500);
     });
+    const interaction = await Promise.race([llmCall, timeoutGuard]).finally(() => {
+      if (timer) clearTimeout(timer);
+    });
+
+    const rawJson =
+      interaction.output_text?.trim() ||
+      (interaction.steps ?? [])
+        .filter((s) => s.type === "model_output")
+        .flatMap((s) => (s.content ?? []).map((c) => c.text ?? ""))
+        .join("")
+        .trim();
+
+    if (rawJson) {
+      const cleanJson = rawJson.replace(/^```json\s*/i, "").replace(/```$/, "").trim();
+      const parsed = JSON.parse(cleanJson) as Array<{ idx: number; titleFa: string; summaryFa: string }>;
+      for (const row of parsed) {
+        const target = batch[row.idx];
+        if (!target || !row.titleFa?.trim()) continue;
+        const cleanTitle = row.titleFa.trim().replace(/[\u200E\u200F\u061C\u202A-\u202E\u2066-\u2069\uFEFF]/g, "");
+        const cleanSummary = ((row.summaryFa ?? "").trim() || cleanTitle).replace(
+          /[\u200E\u200F\u061C\u202A-\u202E\u2066-\u2069\uFEFF]/g,
+          ""
+        );
+        hydrated[target.index].titleFa = cleanTitle;
+        hydrated[target.index].summaryFa = cleanSummary;
+        if (target.item.sourceHash) {
+          ctx.waitUntil(
+            env.STARRIQ_KV.put(
+              `${TRANSLATION_KV_PREFIX}${target.item.sourceHash}`,
+              JSON.stringify({ titleFa: cleanTitle, summaryFa: cleanSummary }),
+              { expirationTtl: 60 * 60 * 24 * 14 }
+            ).catch(() => {})
+          );
+        }
+      }
+    }
+  } catch (err) {
+    console.warn(
+      JSON.stringify({
+        message: "news_persian_summary_skipped",
+        error: err instanceof Error ? err.message : String(err),
+      })
+    );
   }
-  return out;
+
+  return hydrated;
 }
 
-function curatedSeasonFallback(cdnBase?: string): NewsArticleItem[] {
-  const cdn = buildCdnUrls(cdnBase);
-  return [
-    {
-      id: "s57-brawlidays",
-      title: "Season 57 Brawlidays 2026 & Calendar Rewards",
-      titleFa: "سیزن ۵۷ برالیدیز ۲۰۲۶ و جوایز تقویم زمستانی",
-      summary: "Brawlidays brings winter tracks, seasonal skins, and daily calendar rewards running through January 7, 2027.",
-      summaryFa: "سیزن برالیدیز با جوایز روزانه تقویم، اسکین‌های زمستانی و چالش‌های ویژه تا ۷ ژانویه ۲۰۲۷ فعاله.",
-      category: "official",
-      badgeFa: "رسمی",
-      badgeEn: "Official",
-      sourceName: "StarrIQ Dispatch",
-      url: "https://supercell.com/brawlstars/en/blog/",
-      imageUrl: cdn.brawlerPortrait(16000110),
-      publishedAt: "2026-12-03T08:00:00Z",
-    },
-    {
-      id: "s57-fame-starr-force",
-      title: "Starr Force Fame Tier & Brawler Blast Guide",
-      titleFa: "رده جدید Starr Force Fame و راهنمای Brawler Blast",
-      summary: "Fame now spans 8 tiers (24 levels) up to Starr Force III at 449,100 credits, while Brawler Blast replaces Starr Road.",
-      summaryFa: "سیستم Fame حالا ۸ رده (۲۴ سطح) تا Starr Force III با ۴۴۹,۱۰۰ کردیت داره و Brawler Blast جایگزین Starr Road شده.",
-      category: "official",
-      badgeFa: "رسمی",
-      badgeEn: "Official",
-      sourceName: "Progression Watch",
-      url: "https://supercell.com/brawlstars/en/blog/",
-      imageUrl: cdn.recordIcon(12),
-      publishedAt: "2026-12-18T10:00:00Z",
-    },
-    {
-      id: "s57-balance-meta",
-      title: "December 2026 Balance Shifts: Draco, Hank & Mandy",
-      titleFa: "تغییرات بالانس دسامبر ۲۰۲۶: Draco، Hank و Mandy",
-      summary: "Health buffs lifted Hank to Hot Zone dominance, Draco Super burst jumped, and Mandy holds focus longer for open lanes.",
-      summaryFa: "باف جان Hank اونو به صدر Hot Zone برد، دمیج سوپر Draco جهش کرد و ری‌ورک Mandy تو مپ‌های باز فوق‌العاده قوی شده.",
-      category: "balance",
-      badgeFa: "متا و بالانس",
-      badgeEn: "Balance",
-      sourceName: "Meta Tracker",
-      url: "https://brawlhub.gg/balance-changes/",
-      imageUrl: cdn.brawlerPortrait(16000065),
-      publishedAt: "2026-12-24T09:00:00Z",
-    },
-    {
-      id: "s57-early-access-boxes",
-      title: "Thunder Frogs, Rey & Ruby Early Access Boxes",
-      titleFa: "باکس‌های زودهنگام Thunder Frogs، Rey و Ruby",
-      summary: "Legendary Artillery Thunder Frogs and Mythic duo Rey & Ruby enter the arena via Early Access ticketed event boxes.",
-      summaryFa: "براولر افسانه‌ای Thunder Frogs و زوج میتیک Rey و Ruby با باکس‌های رویداد زودهنگام وارد بازی شدن.",
-      category: "early_access",
-      badgeFa: "زودهنگام",
-      badgeEn: "Early Access",
-      sourceName: "Brawler Blast Watch",
-      url: "https://supercell.com/brawlstars/en/blog/",
-      imageUrl: cdn.brawlerPortrait(16000112),
-      publishedAt: "2026-12-15T12:00:00Z",
-    },
-    {
-      id: "s57-jan2027-rumor",
-      title: "Community Leak Watch: Early January 2027 Balance Preview",
-      titleFa: "شایعه و لیک: تغییرات احتمالی بالانس ژانویه ۲۰۲۷",
-      summary: "Unconfirmed community tracking hints at small adjustments targeting high-ban Ranked controllers and underperforming tanks.",
-      summaryFa: "گزارش‌های تاییدنشده کامیونیتی از تعدیل کنترلرهای پربن رنکد و باف چند تانک ضعیف‌تر در آپدیت بعدی خبر می‌دن.",
-      category: "rumor",
-      badgeFa: "شایعه و لیک",
-      badgeEn: "Rumor & Leak",
-      sourceName: "Community Radar",
-      url: "https://supercell.com/brawlstars/en/blog/",
-      imageUrl: cdn.boxIcon(5),
-      publishedAt: "2026-12-26T14:00:00Z",
-    },
-  ];
+export async function fetchFreshLiveNewsItems(
+  env: WorkerBindings,
+  ctx: WaitUntilContext
+): Promise<NewsArticleItem[]> {
+  const settled = await Promise.allSettled([
+    fetchSupercellOfficialBlog(env.BRAWLIFY_CDN_BASE),
+    fetchGoogleNewsRss('"Brawl Stars" when:14d', "gn14", 8, env.BRAWLIFY_CDN_BASE),
+    fetchGoogleNewsRss(
+      '"Brawl Stars" (update OR balance OR brawler OR patch OR leak OR esports) when:30d',
+      "gn30",
+      8,
+      env.BRAWLIFY_CDN_BASE
+    ),
+  ]);
+
+  const raw: NewsArticleItem[] = [];
+  for (const s of settled) {
+    if (s.status === "fulfilled" && s.value.length > 0) {
+      raw.push(...s.value);
+    }
+  }
+
+  const seenHash = new Set<string>();
+  const seenTitle = new Set<string>();
+  const deduped: NewsArticleItem[] = [];
+  for (const item of raw) {
+    const titleKey = item.title.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 42);
+    if ((item.sourceHash && seenHash.has(item.sourceHash)) || seenTitle.has(titleKey)) continue;
+    if (item.sourceHash) seenHash.add(item.sourceHash);
+    seenTitle.add(titleKey);
+    deduped.push(item);
+  }
+
+  deduped.sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
+  const top = deduped.slice(0, 18);
+  return enrichWithPersianSummaries(top, env, ctx);
 }
 
 export async function getLiveNewsFeed(
   env: WorkerBindings,
   ctx: WaitUntilContext,
-  categoryFilter?: string
+  categoryFilter?: string,
+  options?: { forceRefresh?: boolean }
 ): Promise<NewsResponse> {
-  const kvKey = "news:feed:v3";
-  let payload = await env.STARRIQ_KV.get<NewsResponse>(kvKey, "json").catch(() => null);
+  let payload: NewsResponse | null = null;
 
-  if (!payload || !payload.items || payload.items.length === 0) {
-    const settled = await Promise.allSettled([
-      fetchOfficialBlogCards(env.BRAWLIFY_CDN_BASE),
-      fetchRedditFeed("BrawlStars", "balance", env.BRAWLIFY_CDN_BASE),
-      fetchRedditFeed("BrawlStarsLeaks", "rumor", env.BRAWLIFY_CDN_BASE),
-      fetchSearchRss('"Brawl Stars" update OR balance OR leak OR brawlidays', env.BRAWLIFY_CDN_BASE),
-      fetchBrawlApiLatestReleases(env.BRAWLIFY_CDN_BASE),
-    ]);
+  if (!options?.forceRefresh) {
+    payload = await env.STARRIQ_KV.get<NewsResponse>(NEWS_KV_KEY, "json").catch(() => null);
+    if (payload && payload.items.length > 0) {
+      payload = { ...payload, source: "kv_cache" };
+    }
+  }
 
-    const liveItems: NewsArticleItem[] = [];
-    for (const s of settled) {
-      if (s.status === "fulfilled" && s.value.length > 0) {
-        liveItems.push(...s.value);
+  if (!payload || payload.items.length === 0) {
+    const liveItems = await fetchFreshLiveNewsItems(env, ctx);
+    if (liveItems.length > 0) {
+      payload = {
+        count: liveItems.length,
+        updatedAt: new Date().toISOString(),
+        items: liveItems,
+        source: "live_aggregated",
+      };
+      ctx.waitUntil(
+        env.STARRIQ_KV.put(NEWS_KV_KEY, JSON.stringify(payload), {
+          expirationTtl: NEWS_CACHE_TTL_SECONDS,
+        }).catch(() => {})
+      );
+    } else {
+      // Honest recovery fallback: check persisted real alerts in Supabase (never hardcoded fake news!)
+      const dbAlerts = await listRecentSmartAlerts(15, env).catch(() => ({ items: [] }));
+      if (dbAlerts.items.length > 0) {
+        const mapped: NewsArticleItem[] = dbAlerts.items.map((r) => {
+          const cat: NewsCategory =
+            r.category === "event" ? "official" : (r.category as NewsCategory);
+          const badge = badgeForCategory(cat);
+          return {
+            id: r.id ?? r.external_id,
+            externalId: r.external_id,
+            sourceHash: r.source_hash,
+            title: r.title,
+            titleFa: r.title_fa,
+            summary: r.summary,
+            summaryFa: r.summary_fa,
+            category: cat,
+            badgeFa: badge.fa,
+            badgeEn: badge.en,
+            sourceName: r.source_name,
+            url: r.url,
+            imageUrl: r.image_url ?? contextualIconUrl(r.title, cat, 0, env.BRAWLIFY_CDN_BASE),
+            publishedAt: r.published_at,
+          };
+        });
+        payload = {
+          count: mapped.length,
+          updatedAt: new Date().toISOString(),
+          items: mapped,
+          source: "supabase_cache",
+        };
+      } else {
+        payload = {
+          count: 0,
+          updatedAt: new Date().toISOString(),
+          items: [],
+          source: "unavailable",
+        };
       }
     }
-
-    const base = liveItems.length >= 3 ? [...liveItems, ...curatedSeasonFallback(env.BRAWLIFY_CDN_BASE)] : curatedSeasonFallback(env.BRAWLIFY_CDN_BASE);
-    const seen = new Set<string>();
-    const merged: NewsArticleItem[] = [];
-    for (const item of base) {
-      const k = item.title.toLowerCase().slice(0, 38);
-      if (seen.has(k)) continue;
-      seen.add(k);
-      merged.push(item);
-    }
-
-    merged.sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
-
-    payload = {
-      count: merged.slice(0, 20).length,
-      updatedAt: new Date().toISOString(),
-      items: merged.slice(0, 20),
-      source: liveItems.length > 0 ? "live_aggregated" : "curated_fallback",
-    };
-
-    ctx.waitUntil(
-      env.STARRIQ_KV.put(kvKey, JSON.stringify(payload), {
-        expirationTtl: liveItems.length > 0 ? NEWS_CACHE_TTL_SECONDS : 90,
-      }).catch(() => {})
-    );
-  } else {
-    payload = { ...payload, source: "kv_cache" };
   }
 
   const filter = categoryFilter?.trim().toLowerCase();

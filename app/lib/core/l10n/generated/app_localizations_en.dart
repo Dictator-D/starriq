@@ -343,7 +343,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cacheCleared => 'Cache and history cleared.';
 
   @override
-  String get versionLabel => 'v1.3.0';
+  String get versionLabel => 'v1.3.1';
 
   @override
   String get coins => 'Coins';

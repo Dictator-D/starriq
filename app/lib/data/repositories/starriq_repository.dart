@@ -4,11 +4,61 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/rust/starriq_engine_bridge.dart';
 import '../models/starriq_models.dart';
+import '../../core/config/app_config.dart';
 import 'cosmetics_store.dart';
 import 'demo_fixtures.dart';
 import 'history_store.dart';
 import 'map_analysis_cache.dart';
 import 'progression_data.dart';
+
+class RecoveryProfileSummary {
+  const RecoveryProfileSummary({
+    required this.playerTag,
+    required this.playerName,
+    required this.iconId,
+    required this.avatarUrl,
+    required this.trophies,
+    required this.highestTrophies,
+    required this.power11Count,
+    required this.ownedBrawlers,
+    required this.source,
+    this.clubName,
+    this.clubTag,
+    this.updatedAt,
+  });
+
+  final String playerTag;
+  final String playerName;
+  final int iconId;
+  final String avatarUrl;
+  final int trophies;
+  final int highestTrophies;
+  final int power11Count;
+  final int ownedBrawlers;
+  final String source;
+  final String? clubName;
+  final String? clubTag;
+  final String? updatedAt;
+
+  factory RecoveryProfileSummary.fromJson(
+    Map<String, dynamic> json, {
+    required String source,
+  }) =>
+      RecoveryProfileSummary(
+        playerTag: (json['playerTag'] as String?) ?? '',
+        playerName: (json['playerName'] as String?) ?? '',
+        iconId: (json['iconId'] as num?)?.toInt() ?? 28000000,
+        avatarUrl: (json['avatarUrl'] as String?) ?? '',
+        trophies: (json['trophies'] as num?)?.toInt() ?? 0,
+        highestTrophies: (json['highestTrophies'] as num?)?.toInt() ?? 0,
+        power11Count: (json['power11Count'] as num?)?.toInt() ?? 0,
+        ownedBrawlers: (json['ownedBrawlers'] as num?)?.toInt() ?? 0,
+        clubName: json['clubName'] as String?,
+        clubTag: json['clubTag'] as String?,
+        updatedAt: json['updatedAt'] as String?,
+        source: source,
+      );
+}
 
 class AiChatReplyBundle {
   const AiChatReplyBundle({
@@ -69,11 +119,7 @@ class AiStreamDone extends AiStreamEvent {
 /// Offline-first repository combining local persistence with the live StarrIQ edge API.
 class StarrIqRepository {
   StarrIqRepository({String? apiBaseUrl})
-      : apiBaseUrl = (apiBaseUrl ??
-                const String.fromEnvironment(
-                  'API_BASE_URL',
-                  defaultValue: '',
-                ))
+      : apiBaseUrl = (apiBaseUrl ?? StarrAppConfig.apiBaseUrl)
             .trim()
             .replaceAll(RegExp(r'/+$'), '');
 
@@ -83,6 +129,8 @@ class StarrIqRepository {
   static const _kPlayerJson = 'starriq_player_json';
   static const _kResourcesJson = 'starriq_resources_json';
   static const _kHapticsEnabled = 'starriq_haptics_enabled';
+  static const _kNotificationsEnabled = 'starriq_notifications_enabled';
+  static const _kDeviceId = 'starriq_device_id';
   static const _kTag = 'starriq_player_tag';
 
   bool get hasConfiguredWorker => apiBaseUrl.isNotEmpty;
@@ -119,6 +167,25 @@ class StarrIqRepository {
   Future<void> saveHapticsEnabled(bool enabled) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_kHapticsEnabled, enabled);
+  }
+
+  Future<bool> loadNotificationsEnabled() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getBool(_kNotificationsEnabled) ?? true;
+  }
+
+  Future<void> saveNotificationsEnabled(bool enabled) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_kNotificationsEnabled, enabled);
+  }
+
+  Future<String> loadOrCreateDeviceId() async {
+    final prefs = await SharedPreferences.getInstance();
+    final existing = prefs.getString(_kDeviceId);
+    if (existing != null && existing.length >= 8) return existing;
+    final generated = 'sq_${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}';
+    await prefs.setString(_kDeviceId, generated);
+    return generated;
   }
 
   Future<String?> loadSavedTag() async {
@@ -175,7 +242,7 @@ class StarrIqRepository {
     final uri = Uri.parse('$apiBaseUrl/api/v1/player/$tag');
     final res = await http.get(uri, headers: {
       'Accept': 'application/json',
-      'X-StarrIQ-Client': 'flutter-android/1.3.0',
+      'X-StarrIQ-Client': 'flutter-android/1.3.1',
     }).timeout(const Duration(seconds: 15));
 
     if (res.statusCode != 200) {
@@ -187,13 +254,66 @@ class StarrIqRepository {
     return player;
   }
 
+  Future<bool> syncProfileToCloud({
+    required String playerTag,
+    required String localeCode,
+    required bool notificationsEnabled,
+  }) async {
+    final tag = sanitizeTag(playerTag);
+    if (!hasConfiguredWorker || tag.isEmpty) return false;
+    try {
+      final deviceId = await loadOrCreateDeviceId();
+      final res = await http
+          .post(
+            Uri.parse('$apiBaseUrl/api/v1/profile/sync'),
+            headers: {
+              'Content-Type': 'application/json',
+              'X-StarrIQ-Client': 'flutter-android/1.3.1',
+            },
+            body: jsonEncode({
+              'playerTag': tag,
+              'deviceId': deviceId,
+              'locale': localeCode,
+              'notificationsEnabled': notificationsEnabled,
+            }),
+          )
+          .timeout(const Duration(seconds: 12));
+      return res.statusCode == 200;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<RecoveryProfileSummary?> lookupRecoveryProfile(String rawTag) async {
+    final tag = sanitizeTag(rawTag);
+    if (!hasConfiguredWorker || !isValidTag(tag)) return null;
+    try {
+      final res = await http.get(
+        Uri.parse('$apiBaseUrl/api/v1/profile/recover/$tag'),
+        headers: {
+          'Accept': 'application/json',
+          'X-StarrIQ-Client': 'flutter-android/1.3.1',
+        },
+      ).timeout(const Duration(seconds: 10));
+      if (res.statusCode != 200) return null;
+      final decoded = jsonDecode(res.body) as Map<String, dynamic>;
+      if (decoded['found'] != true || decoded['profile'] is! Map) return null;
+      return RecoveryProfileSummary.fromJson(
+        Map<String, dynamic>.from(decoded['profile'] as Map),
+        source: (decoded['source'] as String?) ?? 'live_preview',
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<ClubDetailsModel?> fetchClub(String rawClubTag) async {
     final tag = sanitizeTag(rawClubTag);
     if (!hasConfiguredWorker || tag.isEmpty) return null;
     try {
       final res = await http.get(
         Uri.parse('$apiBaseUrl/api/v1/club/$tag'),
-        headers: {'Accept': 'application/json', 'X-StarrIQ-Client': 'flutter-android/1.3.0'},
+        headers: {'Accept': 'application/json', 'X-StarrIQ-Client': 'flutter-android/1.3.1'},
       ).timeout(const Duration(seconds: 12));
       if (res.statusCode == 200) {
         return ClubDetailsModel.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
