@@ -5,6 +5,8 @@ import '../../core/l10n/generated/app_localizations.dart';
 import '../../core/motion/starr_motion.dart';
 import '../../core/state/app_state.dart';
 import '../../core/theme/obsidian_theme.dart';
+import '../../core/utils/formatters.dart';
+import '../../core/widgets/ask_coach_sheet.dart';
 import '../../core/widgets/obsidian_primitives.dart';
 import '../../data/models/starriq_models.dart';
 
@@ -171,10 +173,35 @@ class _NewsCommunityScreenState extends State<NewsCommunityScreen> {
                       ),
                     ),
                     const SizedBox(width: 8),
-                    LtrText(
-                      article.sourceName,
-                      style: ObsidianTypography.microBadge(locale, color: ObsidianColors.textMuted),
+                    Expanded(
+                      child: LtrText(
+                        article.sourceName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: ObsidianTypography.microBadge(locale, color: ObsidianColors.textMuted),
+                      ),
                     ),
+                    if (DateTime.tryParse(article.publishedAt) != null) ...[
+                      const SizedBox(width: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: ObsidianColors.surfaceInset,
+                          borderRadius: BorderRadius.circular(7),
+                          border: Border.all(color: ObsidianColors.borderInset),
+                        ),
+                        child: Text(
+                          StarrFormatters.formatRelativeTime(
+                            DateTime.parse(article.publishedAt),
+                            isFa: isRtl,
+                          ),
+                          style: ObsidianTypography.microBadge(
+                            locale,
+                            color: ObsidianColors.champagneGold,
+                          ).copyWith(fontSize: 9.5),
+                        ),
+                      ),
+                    ],
                   ],
                 ),
                 const SizedBox(height: 10),
@@ -195,11 +222,32 @@ class _NewsCommunityScreenState extends State<NewsCommunityScreen> {
                   label: l10n.newsImpactPrompt,
                   backgroundColor: ObsidianColors.champagneGold,
                   onTap: () {
+                    final parentCtx = Navigator.of(ctx).context;
                     Navigator.pop(ctx);
-                    state.openAiCoachWithPrompt(
-                      prompt: isRtl
-                          ? 'این خبر چطور روی اکانت من تاثیر می‌گذارد؟ عنوان: "${article.titleFa}" — خلاصه: ${article.summaryFa}'
-                          : 'How does this update impact my account? Title: "${article.title}" — Summary: ${article.summary}',
+                    showAskCoachSheet(
+                      parentCtx,
+                      state,
+                      CoachContextEntity(
+                        kind: 'news',
+                        title: isRtl ? article.titleFa : article.title,
+                        subtitle: article.sourceName,
+                        iconUrl: article.imageUrl,
+                        accentColor: color,
+                        contextPrefixFa:
+                            'درباره خبر «${article.titleFa}» (${article.summaryFa}):',
+                        contextPrefixEn:
+                            'About news "${article.title}" (${article.summary}):',
+                        suggestionsFa: const [
+                          'این تغییر چطور روی براولرهای لول ۱۱ من اثر می‌ذاره؟',
+                          'با این آپدیت الان کدوم براولر رو اول آپگرید کنم؟',
+                          'آیا منابع و جم‌هام رو الان نگه دارم یا خرج کنم؟',
+                        ],
+                        suggestionsEn: const [
+                          'How does this update affect my Level 11 roster?',
+                          'Should I change my next upgrade priority?',
+                          'Should I save or spend my resources now?',
+                        ],
+                      ),
                     );
                   },
                 ),
@@ -259,15 +307,18 @@ class _NewsCommunityScreenState extends State<NewsCommunityScreen> {
 
             // Active Season compact countdown strip
             GlassCard(
-              borderRadius: 16,
+              borderRadius: 18,
               padding: const EdgeInsets.all(13),
               child: Row(
                 children: [
-                  StarrNetworkImage(
-                    url: season.bannerUrl,
-                    width: 48,
-                    height: 48,
-                    borderRadius: 12,
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(14),
+                    child: StarrNetworkImage(
+                      url: season.bannerUrl,
+                      width: 48,
+                      height: 48,
+                      fit: BoxFit.cover,
+                    ),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
@@ -275,7 +326,7 @@ class _NewsCommunityScreenState extends State<NewsCommunityScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          '${l10n.seasonActiveBadge} • ${season.seasonNumber}',
+                          '${l10n.seasonActiveBadge} • ${StarrFormatters.toLocalizedDigits('${season.seasonNumber}', isFa: state.isRtl)}',
                           style: ObsidianTypography.microBadge(locale, color: gold),
                         ),
                         Text(
@@ -349,13 +400,14 @@ class _NewsCommunityScreenState extends State<NewsCommunityScreen> {
             else
               ...visibleNews.map((item) {
                 final color = _badgeColor(item.category);
+                final pubDate = DateTime.tryParse(item.publishedAt);
                 return Padding(
                   padding: const EdgeInsets.only(bottom: 10),
                   child: StarrPressable(
-                    borderRadius: 16,
+                    borderRadius: 18,
                     onTap: () => _openArticleSheet(item),
                     child: GlassCard(
-                      borderRadius: 16,
+                      borderRadius: 18,
                       padding: const EdgeInsets.all(12),
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -364,11 +416,14 @@ class _NewsCommunityScreenState extends State<NewsCommunityScreen> {
                             onTap: () => _openImageLightbox(item.imageUrl, 'news_img_${item.id}'),
                             child: Hero(
                               tag: 'news_img_${item.id}',
-                              child: StarrNetworkImage(
-                                url: item.imageUrl,
-                                width: 56,
-                                height: 56,
-                                borderRadius: 12,
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(16),
+                                child: StarrNetworkImage(
+                                  url: item.imageUrl,
+                                  width: 58,
+                                  height: 58,
+                                  fit: BoxFit.cover,
+                                ),
                               ),
                             ),
                           ),
@@ -377,7 +432,10 @@ class _NewsCommunityScreenState extends State<NewsCommunityScreen> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Row(
+                                Wrap(
+                                  spacing: 6,
+                                  runSpacing: 4,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
                                   children: [
                                     Container(
                                       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
@@ -391,18 +449,34 @@ class _NewsCommunityScreenState extends State<NewsCommunityScreen> {
                                             .copyWith(fontSize: 9.5),
                                       ),
                                     ),
-                                    const SizedBox(width: 6),
-                                    Flexible(
-                                      child: LtrText(
-                                        item.sourceName,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: ObsidianTypography.microBadge(
-                                          locale,
-                                          color: mutedInk,
-                                        ).copyWith(fontSize: 9.5),
-                                      ),
+                                    LtrText(
+                                      item.sourceName,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: ObsidianTypography.microBadge(
+                                        locale,
+                                        color: mutedInk,
+                                      ).copyWith(fontSize: 9.5),
                                     ),
+                                    if (pubDate != null)
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 5.5, vertical: 1.5),
+                                        decoration: BoxDecoration(
+                                          color: surface2,
+                                          borderRadius: BorderRadius.circular(6),
+                                          border: Border.all(color: border),
+                                        ),
+                                        child: Text(
+                                          StarrFormatters.formatRelativeTime(
+                                            pubDate,
+                                            isFa: state.isRtl,
+                                          ),
+                                          style: ObsidianTypography.microBadge(
+                                            locale,
+                                            color: gold,
+                                          ).copyWith(fontSize: 9),
+                                        ),
+                                      ),
                                   ],
                                 ),
                                 const SizedBox(height: 5),
@@ -430,26 +504,43 @@ class _NewsCommunityScreenState extends State<NewsCommunityScreen> {
                           ),
                           const SizedBox(width: 6),
                           GestureDetector(
-                            onTap: () => state.openAiCoachWithPrompt(
-                              prompt: state.isRtl
-                                  ? 'تاثیر این خبر روی اکانت من چیه؟ ${item.titleFa}'
-                                  : 'How does this news impact my account? ${item.title}',
+                            onTap: () => showAskCoachSheet(
+                              context,
+                              state,
+                              CoachContextEntity(
+                                kind: 'news',
+                                title: state.isRtl ? item.titleFa : item.title,
+                                subtitle: item.sourceName,
+                                iconUrl: item.imageUrl,
+                                accentColor: color,
+                                contextPrefixFa:
+                                    'درباره خبر «${item.titleFa}» (${item.summaryFa}):',
+                                contextPrefixEn:
+                                    'About news "${item.title}" (${item.summary}):',
+                                suggestionsFa: const [
+                                  'تاثیر این خبر روی اکانت من چیه؟',
+                                  'آیا اولویت آپگرید لول ۱۱ من عوض میشه؟',
+                                  'بهتره الان جم یا سکه نگه دارم؟',
+                                ],
+                                suggestionsEn: const [
+                                  'How does this affect my account?',
+                                  'Should my next Level 11 upgrade change?',
+                                  'Should I save gems or coins for this?',
+                                ],
+                              ),
                             ),
                             child: Container(
-                              padding: const EdgeInsets.all(6),
+                              padding: const EdgeInsets.all(6.5),
                               decoration: BoxDecoration(
-                                color: ObsidianColors.surfaceLevel2,
-                                borderRadius: BorderRadius.circular(8),
-                                border: Border.all(color: ObsidianColors.borderSubtle),
+                                color: surface2,
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(color: border),
                               ),
                               child: SvgPicture.asset(
                                 'assets/icons/starriq_coach.svg',
                                 width: 14,
                                 height: 14,
-                                colorFilter: const ColorFilter.mode(
-                                  ObsidianColors.matteGold,
-                                  BlendMode.srcIn,
-                                ),
+                                colorFilter: ColorFilter.mode(gold, BlendMode.srcIn),
                               ),
                             ),
                           ),
@@ -499,6 +590,12 @@ class _ComingSoonHubCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final locale = Localizations.localeOf(context);
+    final isLight = Theme.of(context).brightness == Brightness.light;
+    final primaryInk = isLight ? ObsidianColors.lightInkPrimary : ObsidianColors.textPrimary;
+    final mutedInk = isLight ? ObsidianColors.lightInkSecondary : ObsidianColors.textMuted;
+    final inset = isLight ? ObsidianColors.lightSurfaceInset : ObsidianColors.surfaceLevel2;
+    final border = isLight ? ObsidianColors.lightBorder : ObsidianColors.borderSubtle;
+    final gold = isLight ? ObsidianColors.lightGold : ObsidianColors.matteGold;
     return GlassCard(
       borderRadius: 16,
       padding: const EdgeInsets.all(13),
@@ -508,11 +605,11 @@ class _ComingSoonHubCard extends StatelessWidget {
             width: 42,
             height: 42,
             decoration: BoxDecoration(
-              color: ObsidianColors.surfaceLevel2,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: ObsidianColors.borderSubtle),
+              color: inset,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: border),
             ),
-            child: Icon(icon, size: 20, color: ObsidianColors.textMuted),
+            child: Icon(icon, size: 20, color: mutedInk),
           ),
           const SizedBox(width: 11),
           Expanded(
@@ -526,19 +623,19 @@ class _ComingSoonHubCard extends StatelessWidget {
                         title,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: ObsidianTypography.labelSmall(locale, color: ObsidianColors.textPrimary),
+                        style: ObsidianTypography.labelSmall(locale, color: primaryInk),
                       ),
                     ),
                     const SizedBox(width: 7),
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                       decoration: BoxDecoration(
-                        color: ObsidianColors.matteGold.withValues(alpha: 0.14),
+                        color: gold.withValues(alpha: 0.14),
                         borderRadius: BorderRadius.circular(6),
                       ),
                       child: Text(
                         badge,
-                        style: ObsidianTypography.microBadge(locale, color: ObsidianColors.matteGold)
+                        style: ObsidianTypography.microBadge(locale, color: gold)
                             .copyWith(fontSize: 9.5),
                       ),
                     ),
@@ -547,7 +644,7 @@ class _ComingSoonHubCard extends StatelessWidget {
                 const SizedBox(height: 3),
                 Text(
                   desc,
-                  style: ObsidianTypography.microBadge(locale, color: ObsidianColors.textMuted),
+                  style: ObsidianTypography.microBadge(locale, color: mutedInk),
                 ),
               ],
             ),

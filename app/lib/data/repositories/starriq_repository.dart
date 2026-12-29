@@ -234,15 +234,16 @@ class StarrIqRepository {
     await prefs.remove(_kResourcesJson);
   }
 
-  Future<PlayerProfileModel> fetchPlayer(String rawTag) async {
+  Future<PlayerProfileModel> fetchPlayer(String rawTag, {bool bypassCache = false}) async {
     final tag = sanitizeTag(rawTag);
     if (!hasConfiguredWorker) {
       throw Exception('WORKER_URL_MISSING');
     }
-    final uri = Uri.parse('$apiBaseUrl/api/v1/player/$tag');
+    final query = bypassCache ? '?force=1' : '';
+    final uri = Uri.parse('$apiBaseUrl/api/v1/player/$tag$query');
     final res = await http.get(uri, headers: {
       'Accept': 'application/json',
-      'X-StarrIQ-Client': 'flutter-android/1.3.1',
+      'X-StarrIQ-Client': 'flutter-android/1.4.0',
     }).timeout(const Duration(seconds: 15));
 
     if (res.statusCode != 200) {
@@ -268,7 +269,7 @@ class StarrIqRepository {
             Uri.parse('$apiBaseUrl/api/v1/profile/sync'),
             headers: {
               'Content-Type': 'application/json',
-              'X-StarrIQ-Client': 'flutter-android/1.3.1',
+              'X-StarrIQ-Client': 'flutter-android/1.4.0',
             },
             body: jsonEncode({
               'playerTag': tag,
@@ -292,7 +293,7 @@ class StarrIqRepository {
         Uri.parse('$apiBaseUrl/api/v1/profile/recover/$tag'),
         headers: {
           'Accept': 'application/json',
-          'X-StarrIQ-Client': 'flutter-android/1.3.1',
+          'X-StarrIQ-Client': 'flutter-android/1.4.0',
         },
       ).timeout(const Duration(seconds: 10));
       if (res.statusCode != 200) return null;
@@ -313,7 +314,7 @@ class StarrIqRepository {
     try {
       final res = await http.get(
         Uri.parse('$apiBaseUrl/api/v1/club/$tag'),
-        headers: {'Accept': 'application/json', 'X-StarrIQ-Client': 'flutter-android/1.3.1'},
+        headers: {'Accept': 'application/json', 'X-StarrIQ-Client': 'flutter-android/1.4.0'},
       ).timeout(const Duration(seconds: 12));
       if (res.statusCode == 200) {
         return ClubDetailsModel.fromJson(jsonDecode(res.body) as Map<String, dynamic>);

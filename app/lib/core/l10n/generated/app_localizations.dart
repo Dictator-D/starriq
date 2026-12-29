@@ -233,7 +233,7 @@ abstract class AppLocalizations {
   /// No description provided for @recordsTitle.
   ///
   /// In fa, this message translates to:
-  /// **'رکوردها و پرستیژ'**
+  /// **'رکوردها'**
   String get recordsTitle;
 
   /// No description provided for @victories3v3.
@@ -437,7 +437,7 @@ abstract class AppLocalizations {
   /// No description provided for @filterPower11.
   ///
   /// In fa, this message translates to:
-  /// **'پاور ۱۱'**
+  /// **'لول ۱۱'**
   String get filterPower11;
 
   /// No description provided for @filterHypercharged.
@@ -755,7 +755,7 @@ abstract class AppLocalizations {
   /// No description provided for @versionLabel.
   ///
   /// In fa, this message translates to:
-  /// **'نسخه 1.3.1'**
+  /// **'نسخه 1.4.0'**
   String get versionLabel;
 
   /// No description provided for @coins.

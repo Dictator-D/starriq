@@ -16,6 +16,8 @@ pub struct BrawlerStat {
     pub gears_owned: u8,
     #[serde(default)]
     pub meta_win_rate: f32,
+    #[serde(default)]
+    pub class_name: String,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]

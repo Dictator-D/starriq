@@ -64,7 +64,7 @@ function buildHeaders(secretKey: string, prefer?: string): Record<string, string
     apikey: secretKey,
     "Content-Type": "application/json",
     Accept: "application/json",
-    "User-Agent": "StarrIQ-Worker/1.3.1",
+    "User-Agent": "StarrIQ-Worker/1.4.0",
   };
   if (prefer) headers.Prefer = prefer;
   return headers;

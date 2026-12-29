@@ -51,7 +51,11 @@ class AssetPreloaderService {
       'https://cdn.brawlify.com/boxes/regular/2.png',
       'https://cdn.brawlify.com/boxes/regular/4.png',
       'https://cdn.brawlify.com/boxes/regular/5.png',
-      'https://cdn.brawlify.com/records/regular/11.png',
+      'https://cdn.brawlify.com/prestiges/regular/4.png',
+      'https://cdn.brawlify.com/prestiges/regular/5.png',
+      'https://cdn.brawlify.com/prestiges/regular/6.png',
+      'https://cdn.brawlify.com/records/regular/1.png',
+      'https://cdn.brawlify.com/records/regular/6.png',
       'https://cdn.brawlify.com/records/regular/12.png',
     ];
 
@@ -66,7 +70,6 @@ class AssetPreloaderService {
       if (player.rankedHighestEmblemUrl.isNotEmpty) {
         urls.add(player.rankedHighestEmblemUrl);
       }
-      if (player.fameEmblemUrl.isNotEmpty) urls.add(player.fameEmblemUrl);
       if (player.prestigeEmblemUrl.isNotEmpty) urls.add(player.prestigeEmblemUrl);
       for (final b in player.brawlers) {
         urls.add(b.portraitUrl);

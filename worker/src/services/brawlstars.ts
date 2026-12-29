@@ -15,10 +15,11 @@ import {
   getMetaWinRate,
 } from "./brawlify.js";
 import { classifyPrestigeTier, resolveFameLevel } from "./game_constants_2026.js";
+import { detectAndPersistProgressEvents } from "./progress_diff.js";
 
 const DEFAULT_BRAWL_API_BASE = "https://api.brawlstars.com/v1";
-const PLAYER_CACHE_TTL_SECONDS = 120;
-const BATTLELOG_CACHE_TTL_SECONDS = 90;
+const PLAYER_CACHE_TTL_SECONDS = 45;
+const BATTLELOG_CACHE_TTL_SECONDS = 60;
 const EVENTS_CACHE_TTL_SECONDS = 600;
 const VALID_TAG_REGEX = /^[0289PYLQGRJCUV]{3,12}$/;
 
@@ -66,8 +67,10 @@ interface SupercellPlayerResponse {
   rankedRank?: number;
   rankedRankName?: string;
   highestAllTimeRankedElo?: number;
+  highestAllTimeRankedRank?: number;
   highestAllTimeRankedRankName?: string;
   highestSeasonRankedElo?: number;
+  highestSeasonRankedRank?: number;
   highestSeasonRankedRankName?: string;
   totalPrestigeLevel?: number;
   club?: {
@@ -113,11 +116,6 @@ function toTitleCase(raw: string): string {
     .join(" ");
 }
 
-function extractRankedEmblemKey(tierName: string): string {
-  const first = tierName.trim().split(/\s+/)[0] || "Bronze";
-  return first[0].toUpperCase() + first.slice(1).toLowerCase();
-}
-
 function formatSupercellTimestamp(raw: string): string {
   // Supercell returns e.g. "20261228T160000.000Z"
   const match = /^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})/.exec(raw);
@@ -154,20 +152,25 @@ function resolveTopMeta(modeName: string, catalogById: Map<number, BrawlerCatalo
 export async function fetchEnrichedPlayer(
   sanitizedTag: string,
   env: WorkerBindings,
-  ctx: WaitUntilContext
+  ctx: WaitUntilContext,
+  options?: { bypassCache?: boolean; sendProgressPush?: boolean }
 ): Promise<EnrichedPlayerProfile> {
+  const bypass = Boolean(options?.bypassCache);
   const cache = caches.default;
-  const cacheReq = new Request(`https://starriq-edge-cache.local/v2/player/${sanitizedTag}`);
-  const cached = await cache.match(cacheReq);
-  if (cached) {
-    const payload = (await cached.json()) as EnrichedPlayerProfile;
-    return { ...payload, source: "edge_cache" };
-  }
+  const cacheReq = new Request(`https://starriq-edge-cache.local/v3/player/${sanitizedTag}`);
+  const kvKey = `player:v3:${sanitizedTag}`;
 
-  const kvKey = `player:v2:${sanitizedTag}`;
-  const kvCached = await env.STARRIQ_KV.get<EnrichedPlayerProfile>(kvKey, "json").catch(() => null);
-  if (kvCached) {
-    return { ...kvCached, source: "kv_cache" };
+  if (!bypass) {
+    const cached = await cache.match(cacheReq);
+    if (cached) {
+      const payload = (await cached.json()) as EnrichedPlayerProfile;
+      return { ...payload, source: "edge_cache" };
+    }
+
+    const kvCached = await env.STARRIQ_KV.get<EnrichedPlayerProfile>(kvKey, "json").catch(() => null);
+    if (kvCached) {
+      return { ...kvCached, source: "kv_cache" };
+    }
   }
 
   const apiBase = resolveBrawlApiBase(env);
@@ -271,20 +274,24 @@ export async function fetchEnrichedPlayer(
   const iconId = raw.icon?.id ?? 28000003;
   const badgeId = raw.club?.badgeId ?? 8000000;
 
+  const maxWinStreak = brawlers.reduce((m, b) => Math.max(m, b.maxWinStreak ?? 0), 0);
+  const highestRankId = raw.highestAllTimeRankedRank ?? raw.highestSeasonRankedRank ?? raw.rankedRank ?? null;
+
   const ranked =
     raw.rankedRankName && typeof raw.rankedElo === "number"
       ? {
           currentTier: toTitleCase(raw.rankedRankName),
           currentElo: raw.rankedElo,
+          currentRankId: raw.rankedRank ?? null,
           highestTier: toTitleCase(
             raw.highestAllTimeRankedRankName ?? raw.highestSeasonRankedRankName ?? raw.rankedRankName
           ),
           highestElo: raw.highestAllTimeRankedElo ?? raw.highestSeasonRankedElo ?? raw.rankedElo,
-          currentEmblemUrl: cdn.rankedEmblem(extractRankedEmblemKey(raw.rankedRankName)),
-          highestEmblemUrl: cdn.rankedEmblem(
-            extractRankedEmblemKey(
-              raw.highestAllTimeRankedRankName ?? raw.highestSeasonRankedRankName ?? raw.rankedRankName
-            )
+          highestRankId,
+          currentEmblemUrl: cdn.rankedTieredEmblem(raw.rankedRank, raw.rankedRankName),
+          highestEmblemUrl: cdn.rankedTieredEmblem(
+            highestRankId,
+            raw.highestAllTimeRankedRankName ?? raw.highestSeasonRankedRankName ?? raw.rankedRankName
           ),
         }
       : null;
@@ -353,10 +360,18 @@ export async function fetchEnrichedPlayer(
     ownedBrawlersCount: brawlers.length,
     power11Count,
     hyperchargeCount,
+    maxWinStreak,
     brawlers,
     fetchedAt: new Date().toISOString(),
     source: "live_api",
   };
+
+  const progressEvents = await detectAndPersistProgressEvents(sanitizedTag, enriched, env, ctx, {
+    sendPush: options?.sendProgressPush !== false,
+  }).catch(() => []);
+  if (progressEvents.length > 0) {
+    enriched.progressEvents = progressEvents;
+  }
 
   ctx.waitUntil(
     cache.put(

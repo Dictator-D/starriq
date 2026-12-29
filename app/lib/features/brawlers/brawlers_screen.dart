@@ -4,6 +4,8 @@ import '../../core/l10n/generated/app_localizations.dart';
 import '../../core/motion/starr_motion.dart';
 import '../../core/state/app_state.dart';
 import '../../core/theme/obsidian_theme.dart';
+import '../../core/utils/formatters.dart';
+import '../../core/widgets/ask_coach_sheet.dart';
 import '../../core/widgets/obsidian_primitives.dart';
 import '../../data/models/starriq_models.dart';
 import '../../data/repositories/map_analysis_cache.dart';
@@ -100,15 +102,18 @@ class _BrawlersScreenState extends State<BrawlersScreen> {
                 Row(
                   children: [
                     Container(
-                      width: 82,
-                      height: 82,
+                      width: 84,
+                      height: 84,
                       decoration: BoxDecoration(
                         color: ObsidianColors.surfaceLevel2,
-                        borderRadius: BorderRadius.circular(16),
+                        borderRadius: BorderRadius.circular(28),
                         border: Border.all(color: rarityColor.withValues(alpha: 0.7), width: 1.5),
                       ),
                       padding: const EdgeInsets.all(4),
-                      child: StarrNetworkImage(url: b.portraitUrl, width: 72, height: 72),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(24),
+                        child: StarrNetworkImage(url: b.portraitUrl, width: 74, height: 74, fit: BoxFit.cover),
+                      ),
                     ),
                     const SizedBox(width: 14),
                     Expanded(
@@ -125,9 +130,13 @@ class _BrawlersScreenState extends State<BrawlersScreen> {
                             runSpacing: 4,
                             children: [
                               _TagChip(text: b.rarityName, color: rarityColor),
-                              _TagChip(text: 'P${b.power}', color: ObsidianColors.matteGold),
+                              _TagChip(
+                                text: StarrFormatters.formatPowerLabel(b.power, isFa: isRtl),
+                                color: ObsidianColors.matteGold,
+                                isRtlAware: isRtl,
+                              ),
                               if (b.hasHypercharge)
-                                _TagChip(text: 'HC', color: ObsidianColors.matteCyan),
+                                const _TagChip(text: 'HC', color: ObsidianColors.matteCyan),
                             ],
                           ),
                           const SizedBox(height: 6),
@@ -165,7 +174,7 @@ class _BrawlersScreenState extends State<BrawlersScreen> {
                         Expanded(
                           child: Text(
                             isRtl
-                                ? 'فاصله تا پرستیژ ۱ (۱,۰۰۰ کاپ): $gap کاپ'
+                                ? 'فاصله تا پرستیژ ۱ (۱,۰۰۰ کاپ): ${StarrFormatters.formatInt(gap, isFa: true)} کاپ'
                                 : 'Gap to Prestige 1 (1,000T): $gap trophies',
                             style: ObsidianTypography.labelSmall(
                               locale,
@@ -190,11 +199,29 @@ class _BrawlersScreenState extends State<BrawlersScreen> {
                   backgroundColor: ObsidianColors.matteGold,
                   onTap: () {
                     Navigator.pop(ctx);
-                    state.openAiCoachWithPrompt(
-                      brawler: b,
-                      prompt: isRtl
-                          ? 'براولر ${b.name} (پاور ${b.power}، ${b.trophies} کاپ) رو برای من کامل تحلیل کن و بهترین بیلد و مپ‌های مناسبش رو بگو.'
-                          : 'Give me a full breakdown for ${b.name} (Power ${b.power}, ${b.trophies} trophies) with best build and maps.',
+                    showAskCoachSheet(
+                      context,
+                      state,
+                      CoachContextEntity(
+                        kind: 'brawler',
+                        title: b.name,
+                        subtitle: isRtl
+                            ? '${StarrFormatters.formatPowerLabel(b.power, isFa: true)} • ${StarrFormatters.formatInt(b.trophies, isFa: true)} کاپ'
+                            : 'P${b.power} • ${b.trophies} trophies',
+                        iconUrl: b.portraitUrl,
+                        brawler: b,
+                        accentColor: rarityColor,
+                        suggestionsFa: [
+                          'بهترین بیلد و گجت برای ${b.name} چیه؟',
+                          'توی کدوم مپ‌های الان ${b.name} بهتره؟',
+                          'چطور با ${b.name} سریع‌تر کاپ بزنم؟',
+                        ],
+                        suggestionsEn: [
+                          'Best build & gadgets for ${b.name}?',
+                          'Best active maps for ${b.name}?',
+                          'How do I push ${b.name} faster?',
+                        ],
+                      ),
                     );
                   },
                 ),
@@ -391,12 +418,12 @@ class _BrawlersScreenState extends State<BrawlersScreen> {
               final b = list[i];
               final rc = ObsidianColors.rarityColor(b.rarityName);
               return StarrPressable(
-                borderRadius: 14,
+                borderRadius: 18,
                 onTap: () => _openBrawlerSheet(b),
                 child: Container(
                   decoration: BoxDecoration(
                     color: ObsidianColors.surfaceLevel1,
-                    borderRadius: BorderRadius.circular(14),
+                    borderRadius: BorderRadius.circular(18),
                     border: Border.all(color: ObsidianColors.borderSubtle),
                   ),
                   child: Column(
@@ -405,32 +432,46 @@ class _BrawlersScreenState extends State<BrawlersScreen> {
                         height: 3,
                         decoration: BoxDecoration(
                           color: rc,
-                          borderRadius: const BorderRadius.vertical(top: Radius.circular(14)),
+                          borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),
                         ),
                       ),
                       Expanded(
                         child: Padding(
-                          padding: const EdgeInsets.fromLTRB(6, 6, 6, 6),
+                          padding: const EdgeInsets.fromLTRB(6, 7, 6, 6),
                           child: Column(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
                               Stack(
                                 clipBehavior: Clip.none,
                                 children: [
-                                  StarrNetworkImage(url: b.portraitUrl, width: 62, height: 62),
+                                  ClipRRect(
+                                    borderRadius: BorderRadius.circular(20),
+                                    child: StarrNetworkImage(
+                                      url: b.portraitUrl,
+                                      width: 60,
+                                      height: 60,
+                                      fit: BoxFit.cover,
+                                    ),
+                                  ),
                                   Positioned(
-                                    top: -2,
-                                    right: -4,
+                                    top: -4,
+                                    right: -6,
                                     child: Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                                      padding: const EdgeInsets.symmetric(horizontal: 5.5, vertical: 1.5),
                                       decoration: BoxDecoration(
                                         color: b.power >= 11
                                             ? ObsidianColors.matteGold
                                             : ObsidianColors.surfaceLevel2,
-                                        borderRadius: BorderRadius.circular(6),
+                                        borderRadius: BorderRadius.circular(7),
+                                        border: Border.all(
+                                          color: b.power >= 11
+                                              ? ObsidianColors.canvasPrimary.withValues(alpha: 0.45)
+                                              : ObsidianColors.borderHighlight,
+                                          width: 0.8,
+                                        ),
                                       ),
-                                      child: LtrText(
-                                        '${b.power}',
+                                      child: Text(
+                                        StarrFormatters.toLocalizedDigits('${b.power}', isFa: state.isRtl),
                                         style: ObsidianTypography.mono(
                                           fontSize: 9.5,
                                           color: b.power >= 11
@@ -508,12 +549,13 @@ class _BrawlersScreenState extends State<BrawlersScreen> {
             padding: const EdgeInsets.all(11),
             child: Row(
               children: [
-                StarrNetworkImage(
-                  url: ev.mapImageUrl,
-                  width: 58,
-                  height: 58,
-                  borderRadius: 11,
-                  fit: BoxFit.cover,
+                ClipOval(
+                  child: StarrNetworkImage(
+                    url: ev.mapImageUrl,
+                    width: 58,
+                    height: 58,
+                    fit: BoxFit.cover,
+                  ),
                 ),
                 const SizedBox(width: 11),
                 Expanded(
@@ -557,7 +599,14 @@ class _BrawlersScreenState extends State<BrawlersScreen> {
                                 width: 1.5,
                               ),
                             ),
-                            child: StarrNetworkImage(url: m.portraitUrl, width: 24, height: 24),
+                            child: ClipOval(
+                              child: StarrNetworkImage(
+                                url: m.portraitUrl,
+                                width: 24,
+                                height: 24,
+                                fit: BoxFit.cover,
+                              ),
+                            ),
                           );
                         }).toList(),
                       ),
@@ -592,14 +641,30 @@ class _BrawlersScreenState extends State<BrawlersScreen> {
                 ? l10n.upcomingBadge
                 : l10n.newBadge;
         return StarrPressable(
-          borderRadius: 16,
-          onTap: () => state.openAiCoachWithPrompt(
-            prompt: state.isRtl
-                ? 'آیا براولر ${sb.name} (${sb.rarityName} • ${sb.className}) ارزش جمع کردن کردیت یا باکس زودهنگام را دارد؟'
-                : 'Is ${sb.name} (${sb.rarityName} • ${sb.className}) worth spending credits or Early Access boxes on?',
+          borderRadius: 18,
+          onTap: () => showAskCoachSheet(
+            context,
+            state,
+            CoachContextEntity(
+              kind: 'brawler_blast',
+              title: sb.name,
+              subtitle: '${sb.rarityName} • ${sb.className}',
+              iconUrl: sb.portraitUrl,
+              accentColor: rc,
+              suggestionsFa: [
+                'آیا ${sb.name} ارزش خرج کردن کردیت را دارد؟',
+                'برای ${sb.name} باکس زودهنگام بخرم یا صبر کنم؟',
+                'توی چه مودهایی ${sb.name} بیشترین کاربرد را دارد؟',
+              ],
+              suggestionsEn: [
+                'Is ${sb.name} worth spending credits on?',
+                'Should I open Early Access boxes or wait?',
+                'Which modes suit ${sb.name} best?',
+              ],
+            ),
           ),
           child: GlassCard(
-            borderRadius: 16,
+            borderRadius: 18,
             padding: const EdgeInsets.all(12),
             child: Row(
               children: [
@@ -609,10 +674,18 @@ class _BrawlersScreenState extends State<BrawlersScreen> {
                   padding: const EdgeInsets.all(3),
                   decoration: BoxDecoration(
                     color: ObsidianColors.surfaceLevel2,
-                    borderRadius: BorderRadius.circular(13),
+                    borderRadius: BorderRadius.circular(20),
                     border: Border.all(color: rc.withValues(alpha: 0.6)),
                   ),
-                  child: StarrNetworkImage(url: sb.portraitUrl, width: 54, height: 54),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(17),
+                    child: StarrNetworkImage(
+                      url: sb.portraitUrl,
+                      width: 54,
+                      height: 54,
+                      fit: BoxFit.cover,
+                    ),
+                  ),
                 ),
                 const SizedBox(width: 11),
                 Expanded(
@@ -630,6 +703,7 @@ class _BrawlersScreenState extends State<BrawlersScreen> {
                           _TagChip(
                             text: isOwned ? l10n.statusOwned : badgeLabel,
                             color: isOwned ? ObsidianColors.matteGreen : ObsidianColors.matteGold,
+                            isRtlAware: state.isRtl,
                           ),
                         ],
                       ),
@@ -717,23 +791,34 @@ class _SubTabButton extends StatelessWidget {
 }
 
 class _TagChip extends StatelessWidget {
-  const _TagChip({required this.text, required this.color});
+  const _TagChip({
+    required this.text,
+    required this.color,
+    this.isRtlAware = false,
+  });
   final String text;
   final Color color;
+  final bool isRtlAware;
 
   @override
   Widget build(BuildContext context) {
+    final locale = Localizations.localeOf(context);
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      padding: const EdgeInsets.symmetric(horizontal: 6.5, vertical: 2),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.14),
-        borderRadius: BorderRadius.circular(6),
+        borderRadius: BorderRadius.circular(7),
         border: Border.all(color: color.withValues(alpha: 0.4)),
       ),
-      child: LtrText(
-        text,
-        style: ObsidianTypography.mono(fontSize: 9.5, color: color),
-      ),
+      child: isRtlAware
+          ? Text(
+              text,
+              style: ObsidianTypography.microBadge(locale, color: color).copyWith(fontSize: 9.5),
+            )
+          : LtrText(
+              text,
+              style: ObsidianTypography.mono(fontSize: 9.5, color: color),
+            ),
     );
   }
 }
@@ -892,12 +977,13 @@ class _SmartMapAnalysisSheetState extends State<_SmartMapAnalysisSheet> {
             const SizedBox(height: 14),
             Row(
               children: [
-                StarrNetworkImage(
-                  url: ev.mapImageUrl,
-                  width: 88,
-                  height: 88,
-                  borderRadius: 14,
-                  fit: BoxFit.cover,
+                ClipOval(
+                  child: StarrNetworkImage(
+                    url: ev.mapImageUrl,
+                    width: 88,
+                    height: 88,
+                    fit: BoxFit.cover,
+                  ),
                 ),
                 const SizedBox(width: 14),
                 Expanded(
@@ -984,7 +1070,7 @@ class _SmartMapAnalysisSheetState extends State<_SmartMapAnalysisSheet> {
                       padding: const EdgeInsets.all(10),
                       decoration: BoxDecoration(
                         color: ObsidianColors.surfaceInset,
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: BorderRadius.circular(14),
                         border: Border.all(
                           color: isP11
                               ? ObsidianColors.emeraldMint.withValues(alpha: 0.45)
@@ -993,14 +1079,19 @@ class _SmartMapAnalysisSheetState extends State<_SmartMapAnalysisSheet> {
                       ),
                       child: Row(
                         children: [
-                          StarrNetworkImage(url: p.portraitUrl, width: 40, height: 40, borderRadius: 10),
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(14),
+                            child: StarrNetworkImage(url: p.portraitUrl, width: 40, height: 40, fit: BoxFit.cover),
+                          ),
                           const SizedBox(width: 10),
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                LtrText(
-                                  '${p.name}  (P${p.power}${p.hasHypercharge ? " • HC" : ""})',
+                                Text(
+                                  isRtl
+                                      ? '${p.name} (${StarrFormatters.formatPowerLabel(p.power, isFa: true)}${p.hasHypercharge ? " • HC" : ""})'
+                                      : '${p.name}  (P${p.power}${p.hasHypercharge ? " • HC" : ""})',
                                   style: ObsidianTypography.labelSmall(locale, color: ObsidianColors.textPrimary),
                                 ),
                                 Text(
@@ -1011,7 +1102,7 @@ class _SmartMapAnalysisSheetState extends State<_SmartMapAnalysisSheet> {
                             ),
                           ),
                           LtrText(
-                            '${p.compositeScore.toStringAsFixed(0)}',
+                            p.compositeScore.toStringAsFixed(0),
                             style: ObsidianTypography.mono(
                               fontSize: 13,
                               color: isP11 ? ObsidianColors.emeraldMint : ObsidianColors.champagneGold,
@@ -1048,14 +1139,17 @@ class _SmartMapAnalysisSheetState extends State<_SmartMapAnalysisSheet> {
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
                       color: ObsidianColors.surfaceInset,
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(14),
                       border: Border.all(
                         color: isP11 ? ObsidianColors.emeraldMint : ObsidianColors.borderInset,
                       ),
                     ),
                     child: Column(
                       children: [
-                        StarrNetworkImage(url: m.portraitUrl, width: 42, height: 42),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(14),
+                          child: StarrNetworkImage(url: m.portraitUrl, width: 42, height: 42, fit: BoxFit.cover),
+                        ),
                         const SizedBox(height: 4),
                         LtrText(m.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: ObsidianTypography.microBadge(locale, color: ObsidianColors.textPrimary)),
                       ],
@@ -1068,11 +1162,29 @@ class _SmartMapAnalysisSheetState extends State<_SmartMapAnalysisSheet> {
               label: l10n.sendToCoach,
               backgroundColor: ObsidianColors.tacticalTeal,
               onTap: () {
+                final parentCtx = Navigator.of(context).context;
                 Navigator.pop(context);
-                state.openAiCoachWithPrompt(
-                  prompt: isRtl
-                      ? 'برای مپ ${ev.mapName} در مود ${ev.modeName} با توجه به براولرهای پاور ۱۱ اکانتم بهترین تیم و درفت رو بچین.'
-                      : 'Build the best team draft and lane tips for ${ev.mapName} (${ev.modeName}) using my Power 11 roster.',
+                showAskCoachSheet(
+                  parentCtx,
+                  state,
+                  CoachContextEntity(
+                    kind: 'map',
+                    title: ev.mapName,
+                    subtitle: ev.modeName,
+                    iconUrl: ev.mapImageUrl,
+                    isCircular: true,
+                    accentColor: ObsidianColors.tacticalTeal,
+                    suggestionsFa: [
+                      'بهترین تیم با براولرهای لول ۱۱ من برای ${ev.mapName} چیه؟',
+                      'لین‌بندی و استراتژی بردن در ${ev.mapName} رو بگو',
+                      'از چه براولرهایی روی ${ev.mapName} دوری کنم؟',
+                    ],
+                    suggestionsEn: [
+                      'Best team from my P11 roster for ${ev.mapName}?',
+                      'Lane strategy and win condition on ${ev.mapName}?',
+                      'Which brawlers should I avoid on ${ev.mapName}?',
+                    ],
+                  ),
                 );
               },
             ),

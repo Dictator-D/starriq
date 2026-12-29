@@ -3,6 +3,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import '../../core/assets/asset_registry.dart';
 import '../../core/motion/starr_motion.dart';
 import '../../core/theme/obsidian_theme.dart';
+import '../../core/utils/formatters.dart';
 import '../../core/widgets/obsidian_primitives.dart';
 import '../../data/models/starriq_models.dart';
 
@@ -233,14 +234,19 @@ class _DraftCardView extends StatelessWidget {
                 ),
                 child: Row(
                   children: [
-                    StarrNetworkImage(url: c.portraitUrl, width: 32, height: 32, borderRadius: 8),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(11),
+                      child: StarrNetworkImage(url: c.portraitUrl, width: 32, height: 32, fit: BoxFit.cover),
+                    ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          LtrText(
-                            '${c.name}  (P${c.power}${c.hasHypercharge ? " • HC" : ""})',
+                          Text(
+                            isFa
+                                ? '${c.name} (${StarrFormatters.formatPowerLabel(c.power, isFa: true)}${c.hasHypercharge ? " • HC" : ""})'
+                                : '${c.name}  (P${c.power}${c.hasHypercharge ? " • HC" : ""})',
                             style: ObsidianTypography.labelSmall(locale, color: ObsidianColors.emeraldMint),
                           ),
                           if (c.reason.isNotEmpty)
@@ -291,7 +297,10 @@ class _DailyGrindView extends StatelessWidget {
         children: [
           Row(
             children: [
-              StarrNetworkImage(url: data.targetPortraitUrl, width: 38, height: 38, borderRadius: 10),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(14),
+                child: StarrNetworkImage(url: data.targetPortraitUrl, width: 38, height: 38, fit: BoxFit.cover),
+              ),
               const SizedBox(width: 9),
               Expanded(
                 child: Column(
@@ -669,11 +678,14 @@ class _BrawlerCardView extends StatelessWidget {
                   height: 50,
                   decoration: BoxDecoration(
                     color: ObsidianColors.surfaceInset,
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(18),
                     border: Border.all(color: ObsidianColors.borderInset),
                   ),
                   padding: const EdgeInsets.all(3),
-                  child: StarrNetworkImage(url: data.portraitUrl, width: 44, height: 44),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(15),
+                    child: StarrNetworkImage(url: data.portraitUrl, width: 44, height: 44, fit: BoxFit.cover),
+                  ),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
@@ -693,7 +705,10 @@ class _BrawlerCardView extends StatelessWidget {
                                 borderRadius: BorderRadius.circular(6),
                                 border: Border.all(color: ObsidianColors.champagneGold.withValues(alpha: 0.4)),
                               ),
-                              child: LtrText(data.priorityBadge, style: ObsidianTypography.mono(fontSize: 10, color: ObsidianColors.champagneGold)),
+                              child: Text(
+                                data.priorityBadge,
+                                style: ObsidianTypography.microBadge(locale, color: ObsidianColors.champagneGold).copyWith(fontSize: 10),
+                              ),
                             ),
                         ],
                       ),
@@ -702,7 +717,12 @@ class _BrawlerCardView extends StatelessWidget {
                         children: [
                           SvgPicture.asset(AssetRegistry.trophySvg, width: 12, height: 12),
                           const SizedBox(width: 4),
-                          LtrText('${data.trophies}  •  P${data.power}', style: ObsidianTypography.mono(fontSize: 11, color: ObsidianColors.textSecondary)),
+                          Text(
+                            isFa
+                                ? '${StarrFormatters.formatInt(data.trophies, isFa: true)} • ${StarrFormatters.formatPowerLabel(data.power, isFa: true)}'
+                                : '${data.trophies}  •  P${data.power}',
+                            style: ObsidianTypography.microBadge(locale, color: ObsidianColors.textSecondary).copyWith(fontSize: 11),
+                          ),
                         ],
                       ),
                     ],
@@ -790,6 +810,7 @@ class _BrawlerCompareView extends StatelessWidget {
                   power: data.leftPower,
                   trophies: data.leftTrophies,
                   tier: data.leftTier,
+                  isFa: isFa,
                   isWinner: data.winnerName.toLowerCase() == data.leftName.toLowerCase(),
                 ),
               ),
@@ -804,6 +825,7 @@ class _BrawlerCompareView extends StatelessWidget {
                   power: data.rightPower,
                   trophies: data.rightTrophies,
                   tier: data.rightTier,
+                  isFa: isFa,
                   isWinner: data.winnerName.toLowerCase() == data.rightName.toLowerCase(),
                 ),
               ),
@@ -834,6 +856,7 @@ class _CompareSide extends StatelessWidget {
     required this.power,
     required this.trophies,
     required this.tier,
+    required this.isFa,
     required this.isWinner,
   });
 
@@ -842,6 +865,7 @@ class _CompareSide extends StatelessWidget {
   final int power;
   final int trophies;
   final String tier;
+  final bool isFa;
   final bool isWinner;
 
   @override
@@ -851,16 +875,24 @@ class _CompareSide extends StatelessWidget {
       padding: const EdgeInsets.all(8),
       decoration: BoxDecoration(
         color: ObsidianColors.surfaceInset,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(14),
         border: Border.all(color: isWinner ? ObsidianColors.champagneGold : ObsidianColors.borderInset),
       ),
       child: Column(
         children: [
-          StarrNetworkImage(url: portraitUrl, width: 42, height: 42),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(15),
+            child: StarrNetworkImage(url: portraitUrl, width: 42, height: 42, fit: BoxFit.cover),
+          ),
           const SizedBox(height: 4),
           LtrText(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: ObsidianTypography.labelSmall(locale, color: ObsidianColors.textPrimary)),
           const SizedBox(height: 2),
-          LtrText('P$power • $trophies', style: ObsidianTypography.mono(fontSize: 10, color: ObsidianColors.textSecondary)),
+          Text(
+            isFa
+                ? '${StarrFormatters.formatPowerLabel(power, isFa: true)} • ${StarrFormatters.formatInt(trophies, isFa: true)}'
+                : 'P$power • $trophies',
+            style: ObsidianTypography.microBadge(locale, color: ObsidianColors.textSecondary).copyWith(fontSize: 10),
+          ),
           const SizedBox(height: 3),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
@@ -890,7 +922,9 @@ class _MapDraftView extends StatelessWidget {
         children: [
           Row(
             children: [
-              StarrNetworkImage(url: data.mapImageUrl, width: 52, height: 52, borderRadius: 10, fit: BoxFit.cover),
+              ClipOval(
+                child: StarrNetworkImage(url: data.mapImageUrl, width: 52, height: 52, fit: BoxFit.cover),
+              ),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(
@@ -912,15 +946,21 @@ class _MapDraftView extends StatelessWidget {
                   padding: const EdgeInsets.all(6),
                   decoration: BoxDecoration(
                     color: ObsidianColors.surfaceInset,
-                    borderRadius: BorderRadius.circular(10),
+                    borderRadius: BorderRadius.circular(13),
                     border: Border.all(color: m.ownedP11 ? ObsidianColors.emeraldMint : ObsidianColors.borderInset),
                   ),
                   child: Column(
                     children: [
-                      StarrNetworkImage(url: m.portraitUrl, width: 34, height: 34),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(13),
+                        child: StarrNetworkImage(url: m.portraitUrl, width: 34, height: 34, fit: BoxFit.cover),
+                      ),
                       const SizedBox(height: 3),
                       LtrText(m.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: ObsidianTypography.microBadge(locale, color: ObsidianColors.textPrimary).copyWith(fontSize: 10)),
-                      LtrText('P${m.userPower}', style: ObsidianTypography.mono(fontSize: 9.5, color: m.ownedP11 ? ObsidianColors.emeraldMint : ObsidianColors.textMuted)),
+                      Text(
+                        StarrFormatters.formatPowerLabel(m.userPower, isFa: isFa),
+                        style: ObsidianTypography.microBadge(locale, color: m.ownedP11 ? ObsidianColors.emeraldMint : ObsidianColors.textMuted).copyWith(fontSize: 9.5),
+                      ),
                     ],
                   ),
                 ),
@@ -970,7 +1010,7 @@ class _BattleStatsView extends StatelessWidget {
               return Container(
                 width: 14,
                 height: 14,
-                decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(4)),
+                decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(5)),
               );
             }).toList(),
           ),
@@ -979,7 +1019,10 @@ class _BattleStatsView extends StatelessWidget {
             Row(
               children: [
                 if (data.nemesisPortraitUrl != null && data.nemesisPortraitUrl!.isNotEmpty) ...[
-                  StarrNetworkImage(url: data.nemesisPortraitUrl!, width: 22, height: 22, borderRadius: 6),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: StarrNetworkImage(url: data.nemesisPortraitUrl!, width: 22, height: 22, fit: BoxFit.cover),
+                  ),
                   const SizedBox(width: 6),
                 ],
                 Text(

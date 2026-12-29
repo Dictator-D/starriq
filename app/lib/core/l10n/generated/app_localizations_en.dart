@@ -76,7 +76,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get prestigeTitle => 'Prestige';
 
   @override
-  String get recordsTitle => 'Records & Prestige';
+  String get recordsTitle => 'Records';
 
   @override
   String get victories3v3 => '3v3';
@@ -343,7 +343,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cacheCleared => 'Cache and history cleared.';
 
   @override
-  String get versionLabel => 'v1.3.1';
+  String get versionLabel => 'v1.4.0';
 
   @override
   String get coins => 'Coins';

@@ -1,6 +1,8 @@
 import type { WaitUntilContext, WorkerBindings } from "../types.js";
+import { fetchEnrichedPlayer } from "./brawlstars.js";
 import { fetchFreshLiveNewsItems } from "./news_service.js";
 import { sendOneSignalPush } from "./onesignal.js";
+import { sweepTrackedPlayerProgress } from "./progress_diff.js";
 import {
   countSmartAlerts,
   hasSmartAlert,
@@ -10,7 +12,7 @@ import {
   type SmartAlertRow,
 } from "./supabase_client.js";
 
-// Real-Time Smart Alert Cron Engine (v1.3.1)
+// Real-Time Smart Alert Cron Engine (v1.4.0)
 //
 // Triggered periodically by Cloudflare Cron Trigger (`*/30 * * * *`):
 //   1. Fetches genuinely fresh Brawl Stars news/events from live sources.
@@ -18,7 +20,8 @@ import {
 //      with KV secondary guard (`alert:seen:<hash>`) if schema isn't migrated yet.
 //   3. Persists newly discovered alerts into `smart_alerts`.
 //   4. Dispatches OneSignal push notifications (`target_channel: "push"`).
-//   5. First-run flood guard: seeds existing articles without spamming old pushes.
+//   5. Sweeps tracked player tags for new Prestige / Ranked / Fame milestones.
+//   6. First-run flood guard: seeds existing articles without spamming old pushes.
 
 const ALERT_INIT_KV_KEY = "alerts:initialized:v1";
 const ALERT_SEEN_PREFIX = "alert:seen:v1:";
@@ -32,6 +35,8 @@ export interface AlertSweepResult {
   skippedDuplicates: number;
   seededInitial: boolean;
   supabaseSchemaMissing: boolean;
+  progressChecked: number;
+  progressEvents: number;
   errors: number;
 }
 
@@ -46,10 +51,18 @@ export async function runSmartAlertSweep(
     skippedDuplicates: 0,
     seededInitial: false,
     supabaseSchemaMissing: false,
+    progressChecked: 0,
+    progressEvents: 0,
     errors: 0,
   };
 
   try {
+    const progressSweep = await sweepTrackedPlayerProgress(env, ctx, (tag) =>
+      fetchEnrichedPlayer(tag, env, ctx, { bypassCache: true, sendProgressPush: true })
+    ).catch(() => ({ checked: 0, eventsFound: 0 }));
+    result.progressChecked = progressSweep.checked;
+    result.progressEvents = progressSweep.eventsFound;
+
     const items = await fetchFreshLiveNewsItems(env, ctx);
     result.fetched = items.length;
     if (items.length === 0) return result;
@@ -57,7 +70,7 @@ export async function runSmartAlertSweep(
     // Refresh news feed cache simultaneously so client gets fresh data right away.
     ctx.waitUntil(
       env.STARRIQ_KV.put(
-        "news:feed:v4",
+        "news:feed:v5",
         JSON.stringify({
           count: items.length,
           updatedAt: new Date().toISOString(),

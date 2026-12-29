@@ -109,6 +109,26 @@ class StarrNativeBridge {
     }
   }
 
+  Future<bool> showLocalAlert({
+    required String title,
+    required String body,
+    String route = 'dashboard',
+    int? id,
+  }) async {
+    try {
+      if (!Platform.isAndroid) return false;
+      final ok = await _channel.invokeMethod<bool>('showLocalAlert', {
+        'title': title,
+        'body': body,
+        'route': route,
+        if (id != null) 'id': id,
+      });
+      return ok ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<bool> openNotificationSettings() async => _invokeSettings('openNotificationSettings');
   Future<bool> openBatteryOptimizationSettings() async => _invokeSettings('openBatteryOptimizationSettings');
   Future<bool> openAppDetailsSettings() async => _invokeSettings('openAppDetailsSettings');

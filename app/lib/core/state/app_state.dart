@@ -4,6 +4,7 @@ import '../../core/native/starr_native_bridge.dart';
 import '../../core/rust/starriq_engine_bridge.dart';
 import '../../core/services/asset_preloader_service.dart';
 import '../../core/services/push_service.dart';
+import '../../core/utils/formatters.dart';
 import '../../data/models/starriq_models.dart';
 import '../../data/repositories/chat_store.dart';
 import '../../data/repositories/cosmetics_store.dart';
@@ -49,6 +50,7 @@ class StarrAppState extends ChangeNotifier {
   BattleLogForensicsModel? _forensics;
   ResourcesModel _resources = ResourcesModel.empty;
   CosmeticsVaultModel _cosmetics = CosmeticsVaultModel.empty;
+  RecordsVaultModel _records = RecordsVaultModel.empty;
   ExportPreferencesModel _exportPrefs = ExportPreferencesModel.defaults;
   PersonalMemoryModel _memory = PersonalMemoryModel.empty;
   FullAnalysisReport? _analysis;
@@ -60,13 +62,16 @@ class StarrAppState extends ChangeNotifier {
   List<ActiveEventModel> _activeEvents = const [];
   List<NewsArticleModel> _news = const [];
   bool _isNewsLoading = false;
+  DateTime? _lastSilentSyncAt;
 
   BrawlerModel? _focusedBrawlerForAi;
   String? _pendingAiPrompt;
   int? _pendingBrawlerInspectId;
   int? _pendingMapInspectId;
-  String? _pendingDashboardSheet; // 'trophy_road' | 'fame' | 'resources' | 'club'
+  String? _pendingDashboardSheet; // 'trophy_road' | 'fame' | 'records' | 'prestige' | 'resources' | 'cosmetics' | 'shop_roi' | 'club'
   String? _pendingPushRoute; // 'stats' | 'export_studio' | 'scam_shield'
+  String? _pendingProfileSheet; // 'memory'
+  ProgressAlertEventModel? _pendingProgressAlert;
 
   bool _isAiTyping = false;
   List<String> _liveThinkingSteps = const [];
@@ -93,6 +98,7 @@ class StarrAppState extends ChangeNotifier {
   BattleLogForensicsModel? get forensics => _forensics;
   ResourcesModel get resources => _resources;
   CosmeticsVaultModel get cosmetics => _cosmetics;
+  RecordsVaultModel get records => _records;
   ExportPreferencesModel get exportPrefs => _exportPrefs;
   PersonalMemoryModel get memory => _memory;
   FullAnalysisReport? get analysis => _analysis;
@@ -114,6 +120,18 @@ class StarrAppState extends ChangeNotifier {
   List<ChatThreadModel> get threads => List.unmodifiable(_threads);
   String? get activeThreadId => _activeThreadId;
   List<ChatMessageModel> get messages => List.unmodifiable(_messages);
+
+  ProgressAlertEventModel? consumePendingProgressAlert() {
+    final a = _pendingProgressAlert;
+    _pendingProgressAlert = null;
+    return a;
+  }
+
+  String? consumePendingProfileSheet() {
+    final s = _pendingProfileSheet;
+    _pendingProfileSheet = null;
+    return s;
+  }
 
   int get _tzOffsetMinutes => DateTime.now().timeZoneOffset.inMinutes;
 
@@ -139,6 +157,7 @@ class StarrAppState extends ChangeNotifier {
 
     _resources = await repository.loadResources();
     _cosmetics = await cosmeticsStore.loadCosmetics();
+    _records = await cosmeticsStore.loadRecords();
     _exportPrefs = await cosmeticsStore.loadExportPrefs();
     _memory = await chatStore.loadMemory();
     _threads = await chatStore.loadThreads();
@@ -170,7 +189,9 @@ class StarrAppState extends ChangeNotifier {
     notifyListeners();
 
     if (_player != null && repository.hasConfiguredWorker) {
-      unawaited(_refreshLiveExtras());
+      // Immediately perform a live bypass-cache refresh on app launch so Prestige
+      // changes (e.g. a brawler hitting Prestige 1 while closed) surface instantly!
+      unawaited(refreshAccount(silent: true, bypassCache: true));
     } else if (repository.hasConfiguredWorker) {
       unawaited(_loadPublicFeeds());
     } else {
@@ -316,6 +337,16 @@ class StarrAppState extends ChangeNotifier {
   Future<void> saveCosmetics(CosmeticsVaultModel updated) async {
     _cosmetics = updated;
     await cosmeticsStore.saveCosmetics(updated);
+    StarrNativeBridge.instance.triggerHaptic('success');
+    notifyListeners();
+  }
+
+  Future<void> saveRecords(RecordsVaultModel updated) async {
+    final stamped = updated.copyWith(
+      updatedAt: DateTime.now().toUtc().toIso8601String(),
+    );
+    _records = stamped;
+    await cosmeticsStore.saveRecords(stamped);
     StarrNativeBridge.instance.triggerHaptic('success');
     notifyListeners();
   }
@@ -472,7 +503,7 @@ class StarrAppState extends ChangeNotifier {
   }
 
   void navigateToRoute(String rawRoute) {
-    final route = rawRoute.trim();
+    final route = ActionLabelResolver.normalizeRoute(rawRoute);
     if (route.startsWith('brawler_detail:')) {
       final id = int.tryParse(route.split(':').last);
       if (id != null) _pendingBrawlerInspectId = id;
@@ -505,7 +536,6 @@ class StarrAppState extends ChangeNotifier {
       case 'maps':
         _hubSubTab = 1;
         _activeTab = 1;
-      case 'starr_road':
       case 'brawler_blast':
         _hubSubTab = 2;
         _activeTab = 1;
@@ -515,8 +545,20 @@ class StarrAppState extends ChangeNotifier {
       case 'fame':
         _pendingDashboardSheet = 'fame';
         _activeTab = 0;
+      case 'records':
+        _pendingDashboardSheet = 'records';
+        _activeTab = 0;
+      case 'prestige':
+        _pendingDashboardSheet = 'prestige';
+        _activeTab = 0;
       case 'resources':
         _pendingDashboardSheet = 'resources';
+        _activeTab = 0;
+      case 'cosmetics':
+        _pendingDashboardSheet = 'cosmetics';
+        _activeTab = 0;
+      case 'shop_roi':
+        _pendingDashboardSheet = 'shop_roi';
         _activeTab = 0;
       case 'club':
         _pendingDashboardSheet = 'club';
@@ -524,8 +566,10 @@ class StarrAppState extends ChangeNotifier {
       case 'ai_coach':
         _activeTab = 2;
       case 'news':
-      case 'season':
         _activeTab = 3;
+      case 'memory':
+        _pendingProfileSheet = 'memory';
+        _activeTab = 4;
       case 'profile':
       case 'settings':
         _activeTab = 4;
@@ -733,22 +777,114 @@ class StarrAppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> refreshAccount() async {
+  List<ProgressAlertEventModel> _diffLocalProgress(
+    PlayerProfileModel prev,
+    PlayerProfileModel next,
+  ) {
+    final events = <ProgressAlertEventModel>[];
+    final prevById = {for (final b in prev.brawlers) b.id: b};
+
+    for (final b in next.brawlers) {
+      final old = prevById[b.id];
+      if (old == null) continue;
+      final oldP = old.prestigeLevel > (old.trophies ~/ 1000) ? old.prestigeLevel : (old.trophies ~/ 1000);
+      final newP = b.prestigeLevel > (b.trophies ~/ 1000) ? b.prestigeLevel : (b.trophies ~/ 1000);
+      if (newP > oldP) {
+        final lvlFa = StarrFormatters.toLocalizedDigits('$newP', isFa: true);
+        events.add(
+          ProgressAlertEventModel(
+            kind: 'prestige_up',
+            titleFa: 'پرستیژ جدید برای ${b.name}!',
+            titleEn: 'New Prestige on ${b.name}!',
+            bodyFa: '${b.name} به پرستیژ $lvlFa رسید (${StarrFormatters.formatInt(b.trophies, isFa: true)} کاپ).',
+            bodyEn: '${b.name} reached Prestige $newP (${StarrFormatters.formatInt(b.trophies)} trophies)!',
+            route: 'brawler_detail:${b.id}',
+            brawlerId: b.id,
+            brawlerName: b.name,
+            newLevel: newP,
+          ),
+        );
+      } else if (b.power >= 11 && old.power < 11) {
+        events.add(
+          ProgressAlertEventModel(
+            kind: 'new_l11',
+            titleFa: '${b.name} به لول ۱۱ رسید!',
+            titleEn: '${b.name} hit Level 11!',
+            bodyFa: 'ارتقای ${b.name} به لول ۱۱ روی اکانتت ثبت شد.',
+            bodyEn: '${b.name} is now Level 11 on your account.',
+            route: 'brawler_detail:${b.id}',
+            brawlerId: b.id,
+            brawlerName: b.name,
+            newLevel: 11,
+          ),
+        );
+      }
+    }
+    if (events.isEmpty && next.prestigeCount > prev.prestigeCount) {
+      events.add(
+        ProgressAlertEventModel(
+          kind: 'new_prestige_total',
+          titleFa: 'مجموع پرستیژ اکانت افزایش یافت!',
+          titleEn: 'Total Prestige Increased!',
+          bodyFa: 'پرستیژ کل به ${StarrFormatters.toLocalizedDigits('${next.prestigeCount}', isFa: true)} رسید.',
+          bodyEn: 'Total Prestige reached ${next.prestigeCount}.',
+          route: 'prestige',
+          newLevel: next.prestigeCount,
+        ),
+      );
+    }
+    return events;
+  }
+
+  Future<void> refreshAccount({
+    bool silent = false,
+    bool bypassCache = true,
+  }) async {
     if (_player == null || _isSyncing) return;
-    _isSyncing = true;
-    notifyListeners();
+    if (silent && _lastSilentSyncAt != null) {
+      final elapsed = DateTime.now().difference(_lastSilentSyncAt!);
+      if (elapsed.inSeconds < 20) return;
+    }
+    if (silent) _lastSilentSyncAt = DateTime.now();
+
+    final previous = _player!;
+    if (!silent) {
+      _isSyncing = true;
+      notifyListeners();
+    }
     try {
       if (repository.hasConfiguredWorker) {
-        final fetched = await repository.fetchPlayer(_player!.tag);
+        final fetched = await repository.fetchPlayer(
+          previous.tag,
+          bypassCache: bypassCache,
+        );
         _player = fetched;
         _recomputeAnalysis();
+
+        // Merge server-detected events with client-side diff so no milestone is ever missed.
+        final alerts = fetched.progressEvents.isNotEmpty
+            ? fetched.progressEvents
+            : _diffLocalProgress(previous, fetched);
+        if (alerts.isNotEmpty) {
+          final top = alerts.first;
+          _pendingProgressAlert = top;
+          if (_notificationsEnabled) {
+            unawaited(
+              StarrNativeBridge.instance.showLocalAlert(
+                title: isRtl ? top.titleFa : top.titleEn,
+                body: isRtl ? top.bodyFa : top.bodyEn,
+                route: top.route,
+              ),
+            );
+          }
+        }
         await _refreshLiveExtras();
       } else {
         _recomputeAnalysis();
       }
-      StarrNativeBridge.instance.triggerHaptic('success');
+      if (!silent) StarrNativeBridge.instance.triggerHaptic('success');
     } catch (_) {
-      StarrNativeBridge.instance.triggerHaptic('error');
+      if (!silent) StarrNativeBridge.instance.triggerHaptic('error');
     } finally {
       _isSyncing = false;
       notifyListeners();

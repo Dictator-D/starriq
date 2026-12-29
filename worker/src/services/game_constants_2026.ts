@@ -72,10 +72,11 @@ export const BRAWLER_BLAST_CREDITS: Record<string, number> = {
   "ultra legendary": 5500,
 };
 
-// Path to Prestige 2026 badge rule:
-// Tier 1 (1,000-1,999): Silver-Sapphire (#60A5FA) -> prestiges/tiered/1.png
-// Tier 2 (2,000-2,999): Imperial Crimson (#F43F5E) -> prestiges/tiered/2.png
-// Tier 3+ (3,000+): Radiant Gold (#EAB949) -> prestiges/tiered/3.png (4+ shares Tier 3!)
+// Path to Prestige 2026 badge rule (verified against Brawlify CDN README):
+// 0=Wood, 1=Bronze, 2=Silver, 3=Gold mastery shields — real Prestige starts at 4!
+// Tier 1 (1,000-1,999): Silver-Sapphire (#60A5FA) -> prestiges/regular/4.png (exact P1: tiered/4.png)
+// Tier 2 (2,000-2,999): Imperial Crimson (#F43F5E) -> prestiges/regular/5.png (exact P2: tiered/5.png)
+// Tier 3+ (3,000+): Radiant Gold (#EAB949) -> prestiges/regular/6.png (exact P3..P10: tiered/6..13.png)
 export function classifyPrestigeTier(prestigeLevel: number, trophies: number): 0 | 1 | 2 | 3 {
   const effective = Math.max(prestigeLevel, Math.floor(trophies / 1000));
   if (effective >= 3) return 3;

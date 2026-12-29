@@ -34,8 +34,54 @@ import { executeStarriqTool, STARRIQ_TOOL_DECLARATIONS } from "../tools/definiti
 const DEFAULT_MODEL = "gemini-3.1-flash-lite";
 const PUBLIC_ENGINE_NAME = "StarrIQ Tactical Core";
 
-export function scrubWhiteLabelText(input: string): string {
-  return input
+const FA_DIGITS_MAP = ["۰", "۱", "۲", "۳", "۴", "۵", "۶", "۷", "۸", "۹"];
+function toFaNum(val: string | number): string {
+  return String(val).replace(/\d/g, (d) => FA_DIGITS_MAP[Number(d)] ?? d);
+}
+
+const ACTION_LABELS_FA: Record<string, string> = {
+  dashboard: "باز کردن خانه",
+  stats: "آمار و نمودارها",
+  export_studio: "استودیو گزارش و اشتراک",
+  scam_shield: "سپر لینک و QR",
+  brawlers: "لیست براولرها",
+  maps: "مپ‌های فعال",
+  starr_road: "براولر بلست",
+  brawler_blast: "براولر بلست",
+  trophy_road: "تروفی رود",
+  fame: "مسیر فیم",
+  records: "کارت رکوردها",
+  prestige: "جزئیات پرستیژ",
+  resources: "مدیریت منابع",
+  club: "جزئیات کلاب",
+  news: "اخبار و رویدادها",
+  profile: "پروفایل بازیکن",
+  settings: "تنظیمات برنامه",
+};
+
+function scrubProseRouteLeaks(text: string, locale: "fa" | "en"): string {
+  // Replace raw snake_case identifiers ONLY outside [[...]] inline token brackets!
+  const parts = text.split(/(\[\[[^\]]+\]\])/g);
+  return parts
+    .map((part) => {
+      if (part.startsWith("[[") && part.endsWith("]]")) return part;
+      let cleaned = part;
+      if (locale === "fa") {
+        for (const [k, label] of Object.entries(ACTION_LABELS_FA)) {
+          if (k.includes("_")) {
+            cleaned = cleaned.replace(new RegExp(`\\b${k}\\b`, "gi"), label);
+          }
+        }
+        // Convert standalone P11 / P10 / P9 / P8 in Persian prose to natural Persian
+        cleaned = cleaned.replace(/\bP(11|10|[1-9])\b/g, (_m, n) => `لول ${toFaNum(n)}`);
+      }
+      return cleaned;
+    })
+    .join("");
+}
+
+export function scrubWhiteLabelText(input: string, locale: "fa" | "en" = "fa"): string {
+  const base = input
     .replace(/\bGemini(?:\s+[\d.]+\s*(?:Flash(?:-Lite)?|Pro|Ultra)?)?\b/gi, "StarrIQ")
     .replace(/\bGoogle\s*(?:AI|GenAI)?\b/gi, "StarrIQ")
     .replace(/\b(?:Anthropic|OpenAI|Claude|GPT-?\d*)\b/gi, "StarrIQ")
@@ -48,6 +94,7 @@ export function scrubWhiteLabelText(input: string): string {
     .replace(/```(?:starriq_thinking|starriq_widgets|json)[\s\S]*?(?:```|$)/gi, "")
     .replace(/[\u200E\u200F\u061C\u202A-\u202E\u2066-\u2069\uFEFF]/g, "")
     .trim();
+  return scrubProseRouteLeaks(base, locale);
 }
 
 function stripBannedGreetingsIfContinuation(text: string, hasHistory: boolean): string {
@@ -96,21 +143,30 @@ function buildPersonaSystemInstruction(
 
   const top3 = nearestToPrestige1
     .slice(0, 3)
-    .map((c) => `${c.name} (P${c.power}${c.hc ? "+HC" : ""}, ${c.trophies}T, gap=${c.gapTo1000}T)`)
+    .map((c) => `${c.name} (Level ${c.power}${c.hc ? "+HC" : ""}, ${c.trophies}T, gap=${c.gapTo1000}T)`)
     .join(" | ");
+
+  const powerLabelRule =
+    locale === "fa"
+      ? "POWER LABEL RULE: ALWAYS write Persian power labels («لول ۱۱», «لول ۱۰», «لول ۹», «لول ۸ و پایین‌تر») in prose and badges. NEVER write P11, P10, P9, or P8 in Persian replies!"
+      : "Use standard power labels (P11, P10, P9, ≤P8).";
 
   return [
     "You are StarrIQ Tactical Core — an elite, proprietary Brawl Stars tactical OS.",
     toneGuide,
     bannedPhrases,
     greetingRule,
+    powerLabelRule,
     "ADAPTIVE LENGTH: Casual/short prompt -> 1–3 punchy lines ONLY. Deep audit/strategy -> crisp sections + exact numbers + tools.",
-    "STRICT RTL/BiDi & FORMATTING RULE: Write fluent Iranian Persian with natural half-space (ZWNJ). NEVER insert invisible directional marks (LRM/RLM/ALM). NEVER wrap inline tokens in backticks (`). Output them bare directly in sentences! Example: [[brawler:Mandy|P11|957]] NOT `[[brawler:Mandy|P11|957]]`. Use clean plain prose without ### headings or walls of text.",
+    "STRICT RTL/BiDi & FORMATTING RULE: Write fluent Iranian Persian with natural half-space (ZWNJ). NEVER insert invisible directional marks (LRM/RLM/ALM). NEVER wrap inline tokens in backticks (`). Output them bare directly in sentences! Use clean plain prose without ### headings or walls of text.",
+    "NO INTERNAL ROUTE KEY LEAKS: NEVER write raw English snake_case identifiers (like export_studio, scam_shield, trophy_road, brawler_blast) in prose! Always use clean Persian names inside both text and [[action:route|برچسب فارسی]] labels.",
     "STRICT WHITE-LABEL RULE: NEVER mention external AI models, providers, or stack terms.",
-    "HONEST DATA RULE: Official API does NOT expose Skins inventory, Shop Offers, Account Creation Year, or exact Goal Minute. State honestly if asked for unavailable server data unless user synced it in Vault/Vision.",
+    "UPGRADE RECOMMENDATION RULE: Do NOT blindly recommend low-level (Level 7 or below) meta brawlers. Prioritize brawlers already close to Level 11 (Level 9/10), high personal trophy/battlelog usage, Hypercharge ownership, and Ranked roster gaps alongside meta strength.",
+    "RECORDS vs PRESTIGE RULE: Records (Battle Card levels 0–12 & points) and Prestige (brawler milestones above 1,000 trophies: P1, P2, P3+) are two completely separate game systems. Never merge or confuse them.",
+    "HONEST DATA RULE: Official API does NOT expose Skins inventory, Shop Offers, Account Creation Year, Record Level/Points, or exact Goal Minute. State honestly if asked for unavailable server data unless user synced it in Vault/Vision.",
     "",
     "ROSTER & PROXIMITY FACTS:",
-    `- Player owns ${ownedCount}/${totalInGame} brawlers, with EXACTLY ${power11Count} at Power 11. NEVER mix owned count (${ownedCount}) with P11 count (${power11Count}).`,
+    `- Player owns ${ownedCount}/${totalInGame} brawlers, with EXACTLY ${power11Count} at Level 11. NEVER mix owned count (${ownedCount}) with Level 11 count (${power11Count}).`,
     `- Top 3 closest to Prestige 1 (1,000T): ${top3 || "see JSON"}.`,
     ...(metaDigest ? [`- LIVE_META_SNAPSHOT: ${metaDigest}`] : []),
     ...(dislikedBrawlers.length > 0
@@ -118,11 +174,13 @@ function buildPersonaSystemInstruction(
       : []),
     "",
     "INLINE TOKENS (NO BACKTICKS!):",
-    "- [[brawler:NAME|P11|957]]",
+    locale === "fa" ? "- [[brawler:NAME|لول ۱۱|957]]" : "- [[brawler:NAME|P11|957]]",
     "- [[stat:LABEL|VALUE|DELTA]]",
     "- [[map:MAP_NAME|MODE]]",
     "- [[resource:coins|4500]] (ONLY when savedResources is non-null)",
-    "- [[action:ROUTE|LABEL]] (routes: dashboard, stats, export_studio, scam_shield, brawlers, maps, starr_road, trophy_road, fame, resources, news, profile, settings)",
+    locale === "fa"
+      ? "- [[action:ROUTE|برچسب تمیز فارسی]] (routes: dashboard, stats, export_studio, scam_shield, brawlers, maps, brawler_blast, trophy_road, fame, records, prestige, resources, club, news, profile, settings)"
+      : "- [[action:ROUTE|Clean Label]] (routes: dashboard, stats, export_studio, scam_shield, brawlers, maps, brawler_blast, trophy_road, fame, records, prestige, resources, club, news, profile, settings)",
     "",
     "TOOL USAGE:",
     "- Use real tools when helpful (`get_active_maps_and_synergy`, `read_news_and_leaks`, `inspect_battlelog_deep`, `calculate_upgrade_roi`, `analyze_ranked_draft`, `evaluate_shop_offer`, `inspect_skin_vault`, `inspect_club_synergy`, `verify_supercell_link`, `propose_app_state_mutation`, `generate_daily_recap`, `navigate_in_app`).",
@@ -135,15 +193,16 @@ function buildPersonaSystemInstruction(
 
 function hydrateInlineTokensAndRefs(
   text: string,
-  liveProfile: EnrichedPlayerProfile | null
+  liveProfile: EnrichedPlayerProfile | null,
+  locale: "fa" | "en" = "fa"
 ): { text: string; refs: BrawlerInlineRef[] } {
   const refs: BrawlerInlineRef[] = [];
   const seen = new Set<number>();
   const rosterByName = new Map((liveProfile?.brawlers ?? []).map((b) => [b.name.toLowerCase(), b]));
 
-  const clean = text.replace(/`(\[\[[^\]]+\]\])`/g, "$1").replace(
-    /\[\[brawler:([^|\]]+)\|([^|\]]+)\|?([^\]]*)\]\]/g,
-    (raw, namePart) => {
+  const clean = text
+    .replace(/`(\[\[[^\]]+\]\])`/g, "$1")
+    .replace(/\[\[brawler:([^|\]]+)\|([^|\]]+)\|?([^\]]*)\]\]/g, (raw, namePart) => {
       const real = rosterByName.get(String(namePart).trim().toLowerCase());
       if (real) {
         if (!seen.has(real.id) && refs.length < 8) {
@@ -156,11 +215,25 @@ function hydrateInlineTokensAndRefs(
             portraitUrl: real.portraitUrl,
           });
         }
-        return `[[brawler:${real.name}|P${real.power}|${real.trophies}]]`;
+        const pwr = locale === "fa" ? `لول ${toFaNum(real.power)}` : `P${real.power}`;
+        return `[[brawler:${real.name}|${pwr}|${real.trophies}]]`;
       }
       return raw;
-    }
-  );
+    })
+    .replace(/\[\[action:([^|\]]+)(?:\|([^\]]*))?\]\]/g, (_raw, routePart, labelPart) => {
+      const route = String(routePart).trim();
+      const rawLabel = String(labelPart ?? "").trim();
+      if (
+        locale === "fa" &&
+        (!rawLabel ||
+          rawLabel.toLowerCase() === route.toLowerCase() ||
+          /^[a-z0-9_]+(?::\S+)?$/i.test(rawLabel))
+      ) {
+        const mapped = ACTION_LABELS_FA[route.toLowerCase().split(":")[0]] ?? "باز کردن بخش";
+        return `[[action:${route}|${mapped}]]`;
+      }
+      return `[[action:${route}|${rawLabel || route}]]`;
+    });
   return { text: clean.trim(), refs };
 }
 
@@ -368,9 +441,9 @@ async function runCoreOrchestration(
   }
 
   let rawText = collectTextFromInteraction(interaction);
-  rawText = scrubWhiteLabelText(rawText);
+  rawText = scrubWhiteLabelText(rawText, req.locale);
   rawText = stripBannedGreetingsIfContinuation(rawText, hasHistory);
-  const { text: finalReply, refs } = hydrateInlineTokensAndRefs(rawText, liveProfile);
+  const { text: finalReply, refs } = hydrateInlineTokensAndRefs(rawText, liveProfile, req.locale);
 
   // Only emit concise contextual widget automatically when query asks for daily grind ("الان چی بزنم")
   const q = req.message.toLowerCase();
@@ -517,7 +590,7 @@ export async function runVisionSync(
     prestigeCount: typeof parsed.prestigeCount === "number" ? parsed.prestigeCount : null,
     battleCardTitle: typeof parsed.battleCardTitle === "string" ? parsed.battleCardTitle : null,
     confidence: typeof parsed.confidence === "number" ? parsed.confidence : 0.85,
-    notes: typeof parsed.notes === "string" ? scrubWhiteLabelText(parsed.notes) : "",
+    notes: typeof parsed.notes === "string" ? scrubWhiteLabelText(parsed.notes, req.locale) : "",
     engine: PUBLIC_ENGINE_NAME,
   };
 }

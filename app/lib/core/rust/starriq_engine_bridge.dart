@@ -394,29 +394,55 @@ class StarrIqEngineBridge {
           (completeness * 0.15),
     );
 
+    final l11ByClass = <String, int>{};
+    for (final b in brawlers.where((x) => x.power >= 11)) {
+      final k = b.className.toLowerCase();
+      l11ByClass[k] = (l11ByClass[k] ?? 0) + 1;
+    }
+
     final upgrades = brawlers.where((b) => b.power < 11).map((b) {
       final lvl = b.power.clamp(1, 11);
       final coinsNeeded = _coinsTable[11] - _coinsTable[lvl];
       final ppNeeded = _ppTable[11] - _ppTable[lvl];
-      final metaNorm = ((b.metaWinRate - 44.0) / 14.0).clamp(0.15, 1.0);
-      final proximity = 1.0 - (coinsNeeded / _coinsTable[11]).clamp(0.0, 1.0);
-      final trophySig = (b.trophies / 1000.0).clamp(0.05, 1.0);
-      final hcBonus = b.hasHypercharge ? 18.0 : 0.0;
-      final spBonus = b.ownedStarPowersCount > 0 && b.power >= 9 ? 6.0 : 0.0;
+      final proximityPts = switch (b.power) {
+        10 => 36.0,
+        9 => 27.0,
+        8 => 16.0,
+        7 => 7.0,
+        6 => 4.0,
+        _ => 2.0,
+      };
+      final tSig = (b.trophies / 1000.0).clamp(0.05, 1.15);
+      final pSig = (b.highestTrophies / 1000.0).clamp(0.05, 1.15);
+      final historyPts = ((tSig * 0.65) + (pSig * 0.35)).clamp(0.05, 1.0) * 24.0;
+      final metaNorm = ((b.metaWinRate - 45.0) / 13.0).clamp(0.1, 1.0);
+      final metaPts = metaNorm * 18.0;
+      final roleL11 = l11ByClass[b.className.toLowerCase()] ?? 0;
+      final coveragePts = roleL11 == 0
+          ? 10.0
+          : roleL11 == 1
+              ? 7.0
+              : roleL11 == 2
+                  ? 4.0
+                  : 1.5;
+      final hcBonus = b.hasHypercharge ? (b.power >= 9 ? 12.0 : 7.0) : 0.0;
+      final spBonus = b.ownedStarPowersCount > 0 && b.power >= 9 ? 5.0 : 0.0;
       final score = _roundOne(
-        (metaNorm * 42) + (proximity * 24) + (trophySig * 18) + hcBonus + spBonus,
+        proximityPts + historyPts + metaPts + coveragePts + hcBonus + spBonus,
       );
       final reason = (b.hasHypercharge && b.power == 10)
           ? 'HC_READY_ONE_STEP'
-          : b.hasHypercharge
-              ? 'HYPERCHARGE_VALUE'
-              : (b.metaWinRate >= 53.5 && b.power >= 9)
-                  ? 'META_RANKED_PRIORITY'
-                  : b.power == 10
-                      ? 'LOW_COST_FINISHER'
-                      : b.trophies >= 700
-                          ? 'HIGH_COMFORT_MAIN'
-                          : 'STRONG_META_PICK';
+          : (b.power == 10 && b.trophies >= 550)
+              ? 'LOW_COST_FINISHER'
+              : (roleL11 <= 1 && b.power >= 9)
+                  ? 'RANKED_COVERAGE_GAP'
+                  : (b.hasHypercharge && b.power >= 9)
+                      ? 'HYPERCHARGE_VALUE'
+                      : (b.metaWinRate >= 53.5 && b.power >= 9)
+                          ? 'META_RANKED_PRIORITY'
+                          : b.trophies >= 700
+                              ? 'HIGH_COMFORT_MAIN'
+                              : 'ROSTER_DEPTH';
       return UpgradeRecommendation(
         id: b.id,
         name: b.name,

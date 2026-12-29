@@ -76,7 +76,7 @@ class AppLocalizationsFa extends AppLocalizations {
   String get prestigeTitle => 'پرستیژ';
 
   @override
-  String get recordsTitle => 'رکوردها و پرستیژ';
+  String get recordsTitle => 'رکوردها';
 
   @override
   String get victories3v3 => '۳v۳';
@@ -181,7 +181,7 @@ class AppLocalizationsFa extends AppLocalizations {
   String get filterAll => 'همه';
 
   @override
-  String get filterPower11 => 'پاور ۱۱';
+  String get filterPower11 => 'لول ۱۱';
 
   @override
   String get filterHypercharged => 'هایپرشارژ';
@@ -343,7 +343,7 @@ class AppLocalizationsFa extends AppLocalizations {
   String get cacheCleared => 'کش و تاریخچه با موفقیت پاک شد.';
 
   @override
-  String get versionLabel => 'نسخه 1.3.1';
+  String get versionLabel => 'نسخه 1.4.0';
 
   @override
   String get coins => 'سکه';

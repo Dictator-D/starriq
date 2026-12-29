@@ -171,7 +171,7 @@ const AiChatBodySchema = z.object({
 app.get("/", (c) =>
   c.json({
     service: "StarrIQ Tactical Gateway",
-    version: "1.3.1",
+    version: "1.4.0",
     engine: "StarrIQ Tactical Core",
     endpoints: [
       "/api/v1/health",
@@ -200,7 +200,7 @@ app.get("/api/v1/health", async (c) => {
   const supabase = await checkSupabaseStatus(c.env);
   return c.json({
     status: "ok",
-    version: "1.3.1",
+    version: "1.4.0",
     engine: "StarrIQ Tactical Core",
     timestamp: new Date().toISOString(),
     cron: "*/30 * * * *",
@@ -212,6 +212,7 @@ app.get("/api/v1/health", async (c) => {
       supabaseReachable: supabase.reachable,
       supabaseSchemaReady: supabase.schemaReady,
       liveFeeds: true,
+      progressAlerts: true,
       scamShield: true,
     },
     ...(supabase.missingTables.length > 0 ? { pendingMigrations: supabase.missingTables } : {}),
@@ -264,8 +265,12 @@ app.get("/api/v1/player/:tag", async (c) => {
   }
   const tag = sanitizePlayerTag(c.req.param("tag"));
   if (!tag) return c.json({ error: "Invalid player tag." }, 400);
+  const forceRefresh = c.req.query("force") === "1" || c.req.query("refresh") === "1";
   try {
-    const profile = await fetchEnrichedPlayer(tag, c.env, c.executionCtx);
+    const profile = await fetchEnrichedPlayer(tag, c.env, c.executionCtx, {
+      bypassCache: forceRefresh,
+      sendProgressPush: true,
+    });
     return c.json(profile);
   } catch (error) {
     const code = error instanceof Error ? error.message : "UNKNOWN_ERROR";

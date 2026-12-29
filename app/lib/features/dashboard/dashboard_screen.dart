@@ -5,6 +5,8 @@ import '../../core/l10n/generated/app_localizations.dart';
 import '../../core/motion/starr_motion.dart';
 import '../../core/state/app_state.dart';
 import '../../core/theme/obsidian_theme.dart';
+import '../../core/utils/formatters.dart';
+import '../../core/widgets/ask_coach_sheet.dart';
 import '../../core/widgets/obsidian_primitives.dart';
 import '../../data/models/starriq_models.dart';
 import '../../data/repositories/progression_data.dart';
@@ -12,13 +14,14 @@ import '../export_studio/export_studio_screen.dart';
 import '../security/scam_shield_screen.dart';
 import '../stats/stats_hub_screen.dart';
 import 'fame_timeline_sheet.dart';
+import 'records_prestige_sheets.dart';
 import 'resources_sheet.dart';
 import 'trophy_road_sheet.dart';
 
-/// Slim Executive Dashboard (v1.3.0): zero bulky charts on Home!
+/// Slim Executive Dashboard (v1.4.0):
 /// Hierarchy: Identity+Year+Resources -> Real Club -> Trophy/Victories Hero
-/// -> Fixed Trophy Road -> Progression Trio (Fame | Ranked | Records & Prestige)
-/// -> Action Hub (Stats Hub, Export Studio, Scam Shield) -> Smart ROI Upgrade Card.
+/// -> Fixed Trophy Road -> Fame | Ranked -> SEPARATE Records & Prestige cards
+/// -> Action Hub (Stats Hub, Export Studio, Scam Shield) -> Rebalanced Upgrade Card.
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key, required this.appState});
 
@@ -46,11 +49,19 @@ class _DashboardScreenState extends State<DashboardScreen> {
     if (!mounted || sheet == null) return;
     final player = widget.appState.player;
     if (sheet == 'resources') {
-      showResourcesManagerSheet(context, widget.appState);
+      showResourcesManagerSheet(context, widget.appState, initialTab: 0);
+    } else if (sheet == 'cosmetics') {
+      showResourcesManagerSheet(context, widget.appState, initialTab: 1);
+    } else if (sheet == 'shop_roi') {
+      showResourcesManagerSheet(context, widget.appState, initialTab: 2);
     } else if (sheet == 'trophy_road' && player != null) {
       showTrophyRoadSheet(context, widget.appState, player);
     } else if (sheet == 'fame' && player != null) {
       showFameTimelineSheet(context, widget.appState, player);
+    } else if (sheet == 'records' && player != null) {
+      showRecordsSheet(context, widget.appState, player);
+    } else if (sheet == 'prestige' && player != null) {
+      showPrestigeSheet(context, widget.appState, player);
     } else if (sheet == 'club' && player != null) {
       _showClubSheet(player);
     }
@@ -211,11 +222,31 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   backgroundColor: ObsidianColors.royalSapphire,
                   textColor: Colors.white,
                   onTap: () {
+                    final clubName = club?.name ?? clubBasic!.name;
+                    final badge = club?.badgeUrl ?? clubBasic!.badgeUrl;
                     Navigator.pop(ctx);
-                    state.openAiCoachWithPrompt(
-                      prompt: isRtl
-                          ? 'برای کلاب ${club?.name ?? clubBasic!.name} و مپ‌های فعال الان، بهترین تیم ۳نفره هماهنگ با براولرهای مکس من چیه؟'
-                          : 'Build the best 3-player club team synergy for active maps around my maxed roster.',
+                    showAskCoachSheet(
+                      context,
+                      state,
+                      CoachContextEntity(
+                        kind: 'club',
+                        title: clubName,
+                        subtitle: club != null
+                            ? '${club.memberCount}/${club.maxMembers} • ${_fmt(club.trophies)}'
+                            : clubBasic!.tag,
+                        iconUrl: badge,
+                        accentColor: ObsidianColors.royalSapphireSoft,
+                        suggestionsFa: const [
+                          'بهترین تیم ۳نفره برای مپ‌های فعال چیه؟',
+                          'کدوم براولرهای لول ۱۱ من مکمل خوبی هستند؟',
+                          'برای مگا پیگ چه ترکیبی بزنیم؟',
+                        ],
+                        suggestionsEn: const [
+                          'Best 3-player trio for active maps?',
+                          'Which of my Level 11 picks synergize best?',
+                          'Best Mega Pig team composition?',
+                        ],
+                      ),
                     );
                   },
                 ),
@@ -248,7 +279,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final tr = ProgressionData.getWindowForTrophies(player.trophies);
     final fame = ProgressionData.resolveFameProgress(player.fameTier, player.famePoints);
     final prestige = ProgressionData.computePrestigeSummary(player);
-    final roiPick = ProgressionData.pickBestRoiUpgrade(player, state.resources);
+    final roiPick = ProgressionData.pickBestRoiUpgrade(
+      player,
+      state.resources,
+      recentBattles: state.recentBattles,
+    );
     final creationYear = state.cosmetics.accountCreationYear;
     final club = state.clubDetails;
 
@@ -466,9 +501,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           borderRadius: BorderRadius.circular(10),
                           border: Border.all(color: ObsidianColors.emeraldMint.withValues(alpha: 0.35)),
                         ),
-                        child: LtrText(
-                          '${player.power11Count}/${player.ownedBrawlersCount} P11',
-                          style: ObsidianTypography.mono(fontSize: 11, color: ObsidianColors.emeraldMint),
+                        child: Text(
+                          isRtl
+                              ? '${StarrFormatters.formatInt(player.power11Count, isFa: true)}/${StarrFormatters.formatInt(player.ownedBrawlersCount, isFa: true)} ${StarrFormatters.formatPowerLabel(11, isFa: true)}'
+                              : '${player.power11Count}/${player.ownedBrawlersCount} P11',
+                          style: ObsidianTypography.microBadge(locale, color: ObsidianColors.emeraldMint)
+                              .copyWith(fontSize: 10.5),
                         ),
                       ),
                     ],
@@ -564,7 +602,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
             const SizedBox(height: 12),
 
-            // 5. Progression Trio (Fame | Ranked + Records & Tiered Prestige)
+            // 5. Fame & Ranked Duo (Bundled 2026 Fame PNGs + 2026 Tiered Ranked Emblems)
             Row(
               children: [
                 Expanded(
@@ -579,11 +617,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         children: [
                           Row(
                             children: [
-                              StarrNetworkImage(
-                                url: AssetRegistry.fameIconForTier(player.fameTier),
-                                width: 32,
-                                height: 32,
-                              ),
+                              AssetRegistry.fameEmblemWidget(player.fameTier, size: 34),
                               const Spacer(),
                               Icon(Icons.timeline_rounded, size: 16, color: gold),
                             ],
@@ -609,10 +643,29 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 Expanded(
                   child: StarrPressable(
                     borderRadius: 18,
-                    onTap: () => state.openAiCoachWithPrompt(
-                      prompt: isRtl
-                          ? 'برای بالا بردن رنکم (${player.rankedCurrentTier.isNotEmpty ? player.rankedCurrentTier : "رنکد"}) چه براولرهایی الان بهترین بازدهی رو دارند؟'
-                          : 'Which brawlers give me the best Ranked climb right now?',
+                    onTap: () => showAskCoachSheet(
+                      context,
+                      state,
+                      CoachContextEntity(
+                        kind: 'ranked',
+                        title: player.rankedCurrentTier.isNotEmpty ? player.rankedCurrentTier : l10n.rankedTitle,
+                        subtitle: player.rankedCurrentElo > 0 ? '${player.rankedCurrentElo} ELO' : 'Ranked',
+                        iconUrl: AssetRegistry.rankedTieredEmblem(
+                          player.rankedCurrentRankId,
+                          player.rankedCurrentTier,
+                        ),
+                        accentColor: ObsidianColors.tacticalTeal,
+                        suggestionsFa: const [
+                          'کدوم براولرهای لول ۱۱ من برای رنکد الان بهترینن؟',
+                          'برای بالا رفتن از این رنک چه بن‌هایی بزنم؟',
+                          'کمبود کلاس توی راستر رنکد من چیه؟',
+                        ],
+                        suggestionsEn: const [
+                          'Which of my Level 11 brawlers climb Ranked fastest?',
+                          'Best bans for my current Ranked tier?',
+                          'What class gap do I have in my Ranked pool?',
+                        ],
+                      ),
                     ),
                     child: GlassCard(
                       borderRadius: 18,
@@ -620,12 +673,19 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          StarrNetworkImage(
-                            url: player.rankedCurrentEmblemUrl.isNotEmpty
-                                ? player.rankedCurrentEmblemUrl
-                                : AssetRegistry.rankedEmblem(player.rankedCurrentTier),
-                            width: 32,
-                            height: 32,
+                          Row(
+                            children: [
+                              StarrNetworkImage(
+                                url: AssetRegistry.rankedTieredEmblem(
+                                  player.rankedCurrentRankId,
+                                  player.rankedCurrentTier,
+                                ),
+                                width: 34,
+                                height: 34,
+                              ),
+                              const Spacer(),
+                              const Icon(Icons.auto_awesome_rounded, size: 15, color: ObsidianColors.tacticalTeal),
+                            ],
                           ),
                           const SizedBox(height: 8),
                           Text(l10n.rankedTitle, style: ObsidianTypography.microBadge(locale, color: secondaryInk)),
@@ -649,37 +709,85 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
             const SizedBox(height: 10),
 
-            // Records & Tiered Prestige Card (P1 Silver-Sapphire | P2 Crimson | P3+ Gold!)
-            GlassCard(
+            // 5b. COMPLETELY SEPARATE Records Card (Battle Card progression 0..12)
+            StarrPressable(
               borderRadius: 18,
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              child: Row(
-                children: [
-                  StarrNetworkImage(url: AssetRegistry.recordBadge(11), width: 34, height: 34),
-                  const SizedBox(width: 10),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(l10n.recordsTitle, style: ObsidianTypography.microBadge(locale, color: secondaryInk)),
-                      LtrText(
-                        '${prestige.totalPrestigeCount}',
-                        style: ObsidianTypography.mono(fontSize: 19, fontWeight: FontWeight.w800, color: gold),
+              onTap: () => showRecordsSheet(context, state, player),
+              child: GlassCard(
+                borderRadius: 18,
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                child: Row(
+                  children: [
+                    StarrNetworkImage(
+                      url: AssetRegistry.recordBadge(state.records.level),
+                      width: 36,
+                      height: 36,
+                    ),
+                    const SizedBox(width: 11),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(l10n.recordsTitle, style: ObsidianTypography.labelSmall(locale, color: primaryInk)),
+                          const SizedBox(height: 2),
+                          Text(
+                            state.records.hasUserData
+                                ? (isRtl
+                                    ? 'سطح ${StarrFormatters.toLocalizedDigits('${state.records.level}', isFa: true)} • ${StarrFormatters.formatInt(state.records.points, isFa: true)} امتیاز'
+                                    : 'Level ${state.records.level} • ${_fmt(state.records.points)} pts')
+                                : (isRtl
+                                    ? '${StarrFormatters.formatInt(player.threeVsThreeVictories, isFa: true)} برد ۳v۳ • برای ثبت سطح لمس کن'
+                                    : '${_fmt(player.threeVsThreeVictories)} 3v3 wins • Tap to log level'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: ObsidianTypography.microBadge(locale, color: secondaryInk),
+                          ),
+                        ],
                       ),
-                    ],
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Row(
+                    ),
+                    Icon(Icons.chevron_right_rounded, size: 18, color: secondaryInk),
+                  ],
+                ),
+              ),
+            ),
+
+            const SizedBox(height: 10),
+
+            // 5c. COMPLETELY SEPARATE Prestige Card (Brawler 1,000+ Milestones, real 2026 crests 4/5/6)
+            StarrPressable(
+              borderRadius: 18,
+              onTap: () => showPrestigeSheet(context, state, player),
+              child: GlassCard(
+                borderRadius: 18,
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                child: Row(
+                  children: [
+                    StarrNetworkImage(url: AssetRegistry.prestigeTierBadge(3), width: 34, height: 34),
+                    const SizedBox(width: 10),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        _PrestigeMiniPill(tier: 1, count: prestige.tier1Count),
-                        const SizedBox(width: 6),
-                        _PrestigeMiniPill(tier: 2, count: prestige.tier2Count),
-                        const SizedBox(width: 6),
-                        _PrestigeMiniPill(tier: 3, count: prestige.tier3PlusCount),
+                        Text(l10n.prestigeTitle, style: ObsidianTypography.microBadge(locale, color: secondaryInk)),
+                        LtrText(
+                          '${prestige.totalPrestigeCount}',
+                          style: ObsidianTypography.mono(fontSize: 19, fontWeight: FontWeight.w800, color: gold),
+                        ),
                       ],
                     ),
-                  ),
-                ],
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Row(
+                        children: [
+                          _PrestigeMiniPill(tier: 1, count: prestige.tier1Count),
+                          const SizedBox(width: 6),
+                          _PrestigeMiniPill(tier: 2, count: prestige.tier2Count),
+                          const SizedBox(width: 6),
+                          _PrestigeMiniPill(tier: 3, count: prestige.tier3PlusCount),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
 
@@ -790,27 +898,48 @@ class _DashboardScreenState extends State<DashboardScreen> {
               ],
             ),
 
-            // 7. Smart ROI Upgrade Card
+            // 7. Rebalanced Level 11 Upgrade Priority Card
             if (roiPick != null) ...[
               const SizedBox(height: 12),
               StarrPressable(
                 borderRadius: 18,
-                onTap: () => state.openAiCoachWithPrompt(
-                  brawler: roiPick.brawler,
-                  prompt: isRtl
-                      ? 'آیا ارتقای ${roiPick.brawler.name} از پاور ${roiPick.brawler.power} به ۱۱ با هزینه ${_fmt(roiPick.cost.coins)} سکه و ${_fmt(roiPick.cost.powerPoints)} پاورپوینت الان بهترین ROI رو داره؟'
-                      : 'Is upgrading ${roiPick.brawler.name} from P${roiPick.brawler.power} to P11 (${_fmt(roiPick.cost.coins)}C + ${_fmt(roiPick.cost.powerPoints)}PP) my best ROI right now?',
+                onTap: () => showAskCoachSheet(
+                  context,
+                  state,
+                  CoachContextEntity(
+                    kind: 'upgrade',
+                    title: '${roiPick.brawler.name} (${StarrFormatters.formatPowerTransition(roiPick.brawler.power, 11, isFa: isRtl)})',
+                    subtitle: isRtl
+                        ? '${StarrFormatters.formatInt(roiPick.cost.coins, isFa: true)} سکه • ${StarrFormatters.formatInt(roiPick.cost.powerPoints, isFa: true)} پاورپوینت'
+                        : '${_fmt(roiPick.cost.coins)} C • ${_fmt(roiPick.cost.powerPoints)} PP',
+                    iconUrl: roiPick.brawler.portraitUrl,
+                    brawler: roiPick.brawler,
+                    accentColor: gold,
+                    suggestionsFa: [
+                      'آیا ارتقای ${roiPick.brawler.name} الان بهترین انتخاب من هست؟',
+                      'بهترین بیلد و گجت برای ${roiPick.brawler.name} چیه؟',
+                      'اگر سکه کم دارم جایگزین ارزان‌تر کیه؟',
+                    ],
+                    suggestionsEn: [
+                      'Is upgrading ${roiPick.brawler.name} my best ROI right now?',
+                      'Best Star Power, Gadget & Gears build?',
+                      'Any cheaper Level 11 finisher alternative?',
+                    ],
+                  ),
                 ),
                 child: GlassCard(
                   borderRadius: 18,
                   padding: const EdgeInsets.all(13),
                   child: Row(
                     children: [
-                      StarrNetworkImage(
-                        url: roiPick.brawler.portraitUrl,
-                        width: 46,
-                        height: 46,
-                        borderRadius: 12,
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(18),
+                        child: StarrNetworkImage(
+                          url: roiPick.brawler.portraitUrl,
+                          width: 48,
+                          height: 48,
+                          fit: BoxFit.cover,
+                        ),
                       ),
                       const SizedBox(width: 11),
                       Expanded(
@@ -822,13 +951,19 @@ class _DashboardScreenState extends State<DashboardScreen> {
                               style: ObsidianTypography.microBadge(locale, color: gold),
                             ),
                             const SizedBox(height: 2),
-                            LtrText(
-                              '${roiPick.brawler.name}  (P${roiPick.brawler.power} -> P11)',
+                            Text(
+                              isRtl
+                                  ? '${roiPick.brawler.name} • ${StarrFormatters.formatPowerTransition(roiPick.brawler.power, 11, isFa: true)}'
+                                  : '${roiPick.brawler.name}  (P${roiPick.brawler.power} → P11)',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                               style: ObsidianTypography.labelSmall(locale, color: primaryInk),
                             ),
-                            LtrText(
-                              '${_fmt(roiPick.cost.coins)} C  •  ${_fmt(roiPick.cost.powerPoints)} PP',
-                              style: ObsidianTypography.mono(fontSize: 10.5, color: secondaryInk),
+                            Text(
+                              isRtl ? roiPick.reasonFa : roiPick.reasonEn,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: ObsidianTypography.microBadge(locale, color: secondaryInk).copyWith(fontSize: 10),
                             ),
                           ],
                         ),
@@ -939,7 +1074,14 @@ class _PrestigeMiniPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final label = tier >= 3 ? 'P3+' : 'P$tier';
+    final locale = Localizations.localeOf(context);
+    final isFa = locale.languageCode == 'fa';
+    final label = isFa
+        ? (tier >= 3
+            ? 'پرستیژ ۳+'
+            : 'پرستیژ ${StarrFormatters.toLocalizedDigits('$tier', isFa: true)}')
+        : (tier >= 3 ? 'P3+' : 'P$tier');
+    final countStr = StarrFormatters.toLocalizedDigits('$count', isFa: isFa);
     final color = tier >= 3
         ? ObsidianColors.champagneGold
         : tier == 2
@@ -950,16 +1092,18 @@ class _PrestigeMiniPill extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
         decoration: BoxDecoration(
           color: color.withValues(alpha: 0.12),
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(11),
           border: Border.all(color: color.withValues(alpha: 0.35)),
         ),
         child: Column(
           children: [
-            StarrNetworkImage(url: AssetRegistry.prestigeTierBadge(tier), width: 20, height: 20),
+            StarrNetworkImage(url: AssetRegistry.prestigeTierBadge(tier), width: 22, height: 22),
             const SizedBox(height: 2),
-            LtrText(
-              '$label: $count',
-              style: ObsidianTypography.mono(fontSize: 9.5, color: color),
+            Text(
+              isFa ? '$label: $countStr' : '$label: $count',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: ObsidianTypography.microBadge(locale, color: color).copyWith(fontSize: 9.5),
             ),
           ],
         ),

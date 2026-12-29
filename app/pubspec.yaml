@@ -1,7 +1,7 @@
 name: starriq
 description: "StarrIQ — Bilingual (Persian RTL + English LTR) Brawl Stars Tactical Companion & Community Hub."
 publish_to: "none"
-version: 1.3.1+5
+version: 1.4.0+6
 
 environment:
   sdk: ">=3.8.0 <4.0.0"
@@ -43,6 +43,7 @@ flutter:
 
   assets:
     - assets/icons/
+    - assets/icons/fame/
 
   fonts:
     - family: Vazirmatn

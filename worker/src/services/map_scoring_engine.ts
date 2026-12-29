@@ -186,10 +186,12 @@ export function scoreMapForRoster(
     let composite = fit * 0.45 + readiness * 0.35 + metaNorm * 0.15 + personalNorm * 0.05;
     if (disliked.has(upper)) composite -= 35;
 
+    const faDigits = ["۰", "۱", "۲", "۳", "۴", "۵", "۶", "۷", "۸", "۹"];
+    const toFa = (n: number) => String(n).replace(/\d/g, (d) => faDigits[Number(d)] ?? d);
     const reasonFa =
       b.power >= 11
-        ? `${b.hasHypercharge ? "پاور ۱۱ + هایپرشارژ" : "پاور ۱۱"} • مچ دقیق با ${labels.fa}`
-        : `پاور ${b.power} • مناسب‌تر از پیک‌های نامرتبط روی ${event.mapName}`;
+        ? `${b.hasHypercharge ? "لول ۱۱ + هایپرشارژ" : "لول ۱۱"} • مچ دقیق با ${labels.fa}`
+        : `لول ${toFa(b.power)} • مناسب‌تر از پیک‌های نامرتبط روی ${event.mapName}`;
     const reasonEn =
       b.power >= 11
         ? `${b.hasHypercharge ? "P11 + HC" : "P11"} • strong ${labels.en} fit`

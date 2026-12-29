@@ -1,17 +1,24 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import '../../core/assets/asset_registry.dart';
 import '../../core/l10n/generated/app_localizations.dart';
 import '../../core/motion/starr_motion.dart';
 import '../../core/state/app_state.dart';
 import '../../core/theme/obsidian_theme.dart';
+import '../../core/utils/formatters.dart';
+import '../../core/widgets/ask_coach_sheet.dart';
 import '../../core/widgets/obsidian_primitives.dart';
 import '../../core/widgets/visual_guides.dart';
 import '../../data/models/starriq_models.dart';
+import '../../data/repositories/progression_data.dart';
+import '../dashboard/fame_timeline_sheet.dart';
+import '../dashboard/records_prestige_sheets.dart';
 import '../dashboard/resources_sheet.dart';
 import '../export_studio/export_studio_screen.dart';
 
-/// Player-owned Profile & Settings screen (v1.3.1):
+/// Player-owned Profile & Settings screen (v1.4.0):
 /// Zero developer identity, full Dark/Light Porcelain adaptation,
+/// authentic 2026 Fame/Ranked/Records/Prestige badges (split!),
 /// responsive AI tone picker, Smart Alerts toggle, and custom SVG visual guides.
 class SettingsAboutScreen extends StatefulWidget {
   const SettingsAboutScreen({super.key, required this.appState});
@@ -23,6 +30,26 @@ class SettingsAboutScreen extends StatefulWidget {
 }
 
 class _SettingsAboutScreenState extends State<SettingsAboutScreen> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _checkPendingSheet());
+  }
+
+  @override
+  void didUpdateWidget(covariant SettingsAboutScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _checkPendingSheet());
+  }
+
+  void _checkPendingSheet() {
+    if (!mounted) return;
+    final pending = widget.appState.consumePendingProfileSheet();
+    if (pending == 'memory') {
+      _openMemoryEditor();
+    }
+  }
+
   void _openMemoryEditor() {
     showModalBottomSheet<void>(
       context: context,
@@ -48,6 +75,20 @@ class _SettingsAboutScreenState extends State<SettingsAboutScreen> {
     final gold = isLight ? ObsidianColors.lightGold : ObsidianColors.champagneGold;
     final teal = isLight ? ObsidianColors.lightTeal : ObsidianColors.tacticalTeal;
     final green = isLight ? ObsidianColors.lightEmerald : ObsidianColors.emeraldMint;
+    final sapphire = isLight ? ObsidianColors.lightSapphire : ObsidianColors.royalSapphireSoft;
+
+    final prestige = player != null ? ProgressionData.computePrestigeSummary(player) : null;
+    final topPrestigeTier = prestige == null
+        ? 1
+        : prestige.tier3PlusCount > 0
+            ? 3
+            : prestige.tier2Count > 0
+                ? 2
+                : 1;
+    final rankedId = player == null
+        ? null
+        : (player.rankedCurrentRankId ??
+            AssetRegistry.inferRankedRankId(player.rankedCurrentTier));
 
     return SafeArea(
       bottom: false,
@@ -123,46 +164,106 @@ class _SettingsAboutScreenState extends State<SettingsAboutScreen> {
                       Expanded(
                         child: _ProfileStatBadge(
                           label: state.isRtl ? 'کاپ فعلی' : 'Trophies',
-                          value: '${player.trophies}',
+                          value: StarrFormatters.formatInt(player.trophies, isFa: state.isRtl),
                           color: gold,
+                          isRtlAware: state.isRtl,
                         ),
                       ),
                       const SizedBox(width: 8),
                       Expanded(
                         child: _ProfileStatBadge(
                           label: state.isRtl ? 'اوج' : 'Peak',
-                          value: '${player.highestTrophies}',
+                          value: StarrFormatters.formatInt(player.highestTrophies, isFa: state.isRtl),
                           color: teal,
+                          isRtlAware: state.isRtl,
                         ),
                       ),
                       const SizedBox(width: 8),
                       Expanded(
                         child: _ProfileStatBadge(
-                          label: 'P11',
-                          value: '${player.power11Count}/${player.ownedBrawlersCount}',
+                          label: StarrFormatters.formatPowerLabel(11, isFa: state.isRtl),
+                          value: StarrFormatters.toLocalizedDigits(
+                            '${player.power11Count}/${player.ownedBrawlersCount}',
+                            isFa: state.isRtl,
+                          ),
                           color: green,
+                          isRtlAware: state.isRtl,
                         ),
                       ),
                     ],
                   ),
-                  if (player.rankedCurrentTier.isNotEmpty || player.fameTier.isNotEmpty) ...[
-                    const SizedBox(height: 10),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 6,
-                      children: [
-                        if (player.rankedCurrentTier.isNotEmpty)
-                          _MetaPill(
-                            text: '${player.rankedCurrentTier} (${player.rankedCurrentElo})',
-                            color: teal,
+                  const SizedBox(height: 12),
+                  // Separate official 2026 badges: Ranked | Fame | Records | Prestige
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      if (player.rankedCurrentTier.isNotEmpty)
+                        _OfficialBadgePill(
+                          leading: StarrNetworkImage(
+                            url: AssetRegistry.rankedTieredEmblem(rankedId, player.rankedCurrentTier),
+                            width: 18,
+                            height: 18,
                           ),
-                        if (player.fameTier.isNotEmpty)
-                          _MetaPill(text: player.fameTier, color: gold),
-                        if (player.prestigeCount > 0)
-                          _MetaPill(text: 'Prestige ${player.prestigeCount}', color: green),
-                      ],
-                    ),
-                  ],
+                          label: '${player.rankedCurrentTier} (${player.rankedCurrentElo})',
+                          color: teal,
+                          onTap: () => showAskCoachSheet(
+                            context,
+                            state,
+                            CoachContextEntity(
+                              kind: 'ranked',
+                              title: player.rankedCurrentTier,
+                              subtitle: '${player.rankedCurrentElo} ELO',
+                              iconUrl: AssetRegistry.rankedTieredEmblem(rankedId, player.rankedCurrentTier),
+                              accentColor: teal,
+                              suggestionsFa: [
+                                'برای صعود در رنکد چه ترکیبی از لول ۱۱ها بسازم؟',
+                                'نقطه ضعف درفت من برای رسیدن به رنک بالاتر چیه؟',
+                                'کدوم مپ‌های رنکد به نفع اکانتم هست؟',
+                              ],
+                              suggestionsEn: [
+                                'Best Level 11 Ranked pool to climb higher?',
+                                'What draft gap holds me back in Ranked?',
+                                'Which Ranked maps favor my roster?',
+                              ],
+                            ),
+                          ),
+                        ),
+                      if (player.fameTier.isNotEmpty)
+                        _OfficialBadgePill(
+                          leading: AssetRegistry.fameEmblemWidget(player.fameTier, size: 18),
+                          label: player.fameTier,
+                          color: gold,
+                          onTap: () => showFameTimelineSheet(context, state, player),
+                        ),
+                      _OfficialBadgePill(
+                        leading: StarrNetworkImage(
+                          url: AssetRegistry.recordBadge(state.records.level),
+                          width: 18,
+                          height: 18,
+                        ),
+                        label: state.isRtl
+                            ? 'رکوردها: سطح ${StarrFormatters.toLocalizedDigits('${state.records.level}', isFa: true)}'
+                            : 'Records Lv.${state.records.level}',
+                        color: sapphire,
+                        isRtlAware: state.isRtl,
+                        onTap: () => showRecordsSheet(context, state, player),
+                      ),
+                      _OfficialBadgePill(
+                        leading: StarrNetworkImage(
+                          url: AssetRegistry.prestigeTierBadge(topPrestigeTier),
+                          width: 18,
+                          height: 18,
+                        ),
+                        label: state.isRtl
+                            ? 'پرستیژ: ${StarrFormatters.toLocalizedDigits('${prestige?.totalPrestigeCount ?? player.prestigeCount}', isFa: true)}'
+                            : 'Prestige ${prestige?.totalPrestigeCount ?? player.prestigeCount}',
+                        color: green,
+                        isRtlAware: state.isRtl,
+                        onTap: () => showPrestigeSheet(context, state, player),
+                      ),
+                    ],
+                  ),
                 ],
               ),
             ),
@@ -174,8 +275,19 @@ class _SettingsAboutScreenState extends State<SettingsAboutScreen> {
                 child: StarrPressable(
                   borderRadius: 12,
                   onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => ExportStudioScreen(appState: state),
+                    PageRouteBuilder<void>(
+                      transitionDuration: const Duration(milliseconds: 240),
+                      pageBuilder: (_, _, _) => ExportStudioScreen(appState: state),
+                      transitionsBuilder: (_, anim, _, child) => FadeTransition(
+                        opacity: CurvedAnimation(parent: anim, curve: Curves.easeOutCubic),
+                        child: SlideTransition(
+                          position: Tween<Offset>(
+                            begin: const Offset(0, 0.04),
+                            end: Offset.zero,
+                          ).animate(CurvedAnimation(parent: anim, curve: Curves.easeOutCubic)),
+                          child: child,
+                        ),
+                      ),
                     ),
                   ),
                   child: Container(
@@ -525,11 +637,13 @@ class _ProfileStatBadge extends StatelessWidget {
     required this.label,
     required this.value,
     required this.color,
+    this.isRtlAware = false,
   });
 
   final String label;
   final String value;
   final Color color;
+  final bool isRtlAware;
 
   @override
   Widget build(BuildContext context) {
@@ -546,7 +660,14 @@ class _ProfileStatBadge extends StatelessWidget {
       ),
       child: Column(
         children: [
-          LtrText(value, style: ObsidianTypography.mono(fontSize: 13.5, color: color)),
+          isRtlAware
+              ? Text(
+                  value,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: ObsidianTypography.mono(fontSize: 13.5, color: color),
+                )
+              : LtrText(value, style: ObsidianTypography.mono(fontSize: 13.5, color: color)),
           const SizedBox(height: 2),
           Text(
             label,
@@ -563,20 +684,50 @@ class _ProfileStatBadge extends StatelessWidget {
   }
 }
 
-class _MetaPill extends StatelessWidget {
-  const _MetaPill({required this.text, required this.color});
-  final String text;
+class _OfficialBadgePill extends StatelessWidget {
+  const _OfficialBadgePill({
+    required this.leading,
+    required this.label,
+    required this.color,
+    required this.onTap,
+    this.isRtlAware = false,
+  });
+
+  final Widget leading;
+  final String label;
   final Color color;
+  final VoidCallback onTap;
+  final bool isRtlAware;
 
   @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+  Widget build(BuildContext context) {
+    final locale = Localizations.localeOf(context);
+    return StarrPressable(
+      borderRadius: 10,
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8.5, vertical: 5),
         decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.14),
-          borderRadius: BorderRadius.circular(7),
+          color: color.withValues(alpha: 0.12),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: color.withValues(alpha: 0.35)),
         ),
-        child: LtrText(text, style: ObsidianTypography.mono(fontSize: 10.5, color: color)),
-      );
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            leading,
+            const SizedBox(width: 6),
+            isRtlAware
+                ? Text(
+                    label,
+                    style: ObsidianTypography.microBadge(locale, color: color).copyWith(fontSize: 10.5),
+                  )
+                : LtrText(label, style: ObsidianTypography.mono(fontSize: 10.2, color: color)),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class _PrefRow extends StatelessWidget {

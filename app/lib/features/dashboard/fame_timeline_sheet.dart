@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 import '../../core/assets/asset_registry.dart';
 import '../../core/l10n/generated/app_localizations.dart';
-import '../../core/motion/starr_motion.dart';
 import '../../core/state/app_state.dart';
 import '../../core/theme/obsidian_theme.dart';
+import '../../core/utils/formatters.dart';
+import '../../core/widgets/ask_coach_sheet.dart';
 import '../../core/widgets/obsidian_primitives.dart';
 import '../../data/models/starriq_models.dart';
 import '../../data/repositories/progression_data.dart';
@@ -113,11 +114,7 @@ class _FameTimelineSheetState extends State<_FameTimelineSheet> {
           const SizedBox(height: 12),
           Row(
             children: [
-              StarrNetworkImage(
-                url: AssetRegistry.fameIconForTier(widget.player.fameTier),
-                width: 40,
-                height: 40,
-              ),
+              AssetRegistry.fameEmblemWidget(widget.player.fameTier, size: 42),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(
@@ -228,7 +225,7 @@ class _FameTimelineSheetState extends State<_FameTimelineSheet> {
                           ),
                           child: Row(
                             children: [
-                              StarrNetworkImage(url: lvl.iconUrl, width: 34, height: 34),
+                              AssetRegistry.fameEmblemWidget(lvl.tierName, size: 34),
                               const SizedBox(width: 10),
                               Expanded(
                                 child: Column(
@@ -331,28 +328,36 @@ class _FameTimelineSheetState extends State<_FameTimelineSheet> {
             ),
           ),
           const SizedBox(height: 12),
-          StarrPressable(
-            borderRadius: 14,
+          PrimaryGradientButton(
+            label: isRtl ? 'مشاوره کردیت و فیم با مربی' : l10n.sendToCoach,
+            backgroundColor: ObsidianColors.champagneGold,
             onTap: () {
+              final state = widget.appState;
+              final tierName = info.tierName;
+              final pts = widget.player.famePoints;
               Navigator.pop(context);
-              widget.appState.openAiCoachWithPrompt(
-                prompt: isRtl
-                    ? 'الان روی ${info.tierName} با ${widget.player.famePoints} امتیاز هستم. چطور کردیت‌هام رو هوشمندانه مدیریت کنم؟'
-                    : 'I am at ${info.tierName} (${widget.player.famePoints} pts). How should I manage Credits and Fame?',
+              showAskCoachSheet(
+                context,
+                state,
+                CoachContextEntity(
+                  kind: 'fame',
+                  title: isRtl ? info.labelFa : tierName,
+                  subtitle: '${StarrFormatters.formatInt(pts, isFa: isRtl)} pts',
+                  localAsset: AssetRegistry.fameAsset(tierName),
+                  accentColor: ObsidianColors.champagneGold,
+                  suggestionsFa: const [
+                    'کردیت‌هامو بذارم روی براولر جدید یا فیم؟',
+                    'تا رده بعدی فیم چقدر مونده؟',
+                    'سریع‌ترین راه جمع کردن کردیت چیه؟',
+                  ],
+                  suggestionsEn: const [
+                    'Should I save Credits for new brawlers or Fame?',
+                    'How far am I from the next Fame tier?',
+                    'What is the fastest way to farm Credits?',
+                  ],
+                ),
               );
             },
-            child: PrimaryGradientButton(
-              label: isRtl ? 'مشاوره کردیت و فیم با مربی' : l10n.sendToCoach,
-              backgroundColor: ObsidianColors.champagneGold,
-              onTap: () {
-                Navigator.pop(context);
-                widget.appState.openAiCoachWithPrompt(
-                  prompt: isRtl
-                      ? 'الان روی ${info.tierName} با ${widget.player.famePoints} امتیاز هستم. چطور کردیت‌هام رو هوشمندانه مدیریت کنم؟'
-                      : 'I am at ${info.tierName} (${widget.player.famePoints} pts). How should I manage Credits and Fame?',
-                );
-              },
-            ),
           ),
         ],
       ),

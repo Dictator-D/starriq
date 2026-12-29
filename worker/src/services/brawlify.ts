@@ -19,7 +19,7 @@ export function buildCdnUrls(cdnBase = DEFAULT_CDN) {
     gameMode: (id: number) => `${base}/game-modes/regular/${id}.png`,
     map: (id: number) => `${base}/maps/regular/${id}.png`,
     rankedEmblem: (tierName: string) => {
-      const clean = tierName.split(" ")[0] || "Diamond";
+      const clean = tierName.split(" ")[0] || "Bronze";
       const valid = new Set([
         "Bronze",
         "Silver",
@@ -30,10 +30,37 @@ export function buildCdnUrls(cdnBase = DEFAULT_CDN) {
         "Masters",
         "Pro",
       ]);
-      return `${base}/ranked/regular/${valid.has(clean) ? clean : "Diamond"}.png`;
+      return `${base}/ranked/regular/${valid.has(clean) ? clean : "Bronze"}.png`;
     },
-    prestigeEmblem: (count: number) => {
-      const idx = Math.max(0, Math.min(13, Math.floor(count)));
+    rankedTieredEmblem: (rankId: number | undefined | null, tierName: string) => {
+      if (typeof rankId === "number" && rankId >= 58000000 && rankId <= 58000021) {
+        return `${base}/ranked/tiered/${Math.floor(rankId)}.png`;
+      }
+      if (typeof rankId === "number" && rankId >= 1 && rankId <= 22) {
+        return `${base}/ranked/tiered/${57999999 + Math.floor(rankId)}.png`;
+      }
+      const clean = tierName.split(" ")[0] || "Bronze";
+      const valid = new Set([
+        "Bronze",
+        "Silver",
+        "Gold",
+        "Diamond",
+        "Mythic",
+        "Legendary",
+        "Masters",
+        "Pro",
+      ]);
+      return `${base}/ranked/regular/${valid.has(clean) ? clean : "Bronze"}.png`;
+    },
+    // NOTE: prestiges/tiered/0..3 are Wood/Bronze/Silver/Gold mastery shields!
+    // Real Prestige 1..10 are indices 4..13.
+    prestigeEmblem: (tier: number) => {
+      const idx = Math.max(4, Math.min(6, 3 + Math.floor(tier)));
+      return `${base}/prestiges/regular/${idx}.png`;
+    },
+    prestigeExactEmblem: (prestigeLevel: number) => {
+      if (prestigeLevel <= 0) return `${base}/prestiges/regular/0.png`;
+      const idx = Math.max(4, Math.min(13, 3 + Math.floor(prestigeLevel)));
       return `${base}/prestiges/tiered/${idx}.png`;
     },
     recordIcon: (index: number) => {

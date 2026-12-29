@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import '../../core/assets/asset_registry.dart';
-import '../../core/motion/starr_motion.dart';
 import '../../core/state/app_state.dart';
 import '../../core/theme/obsidian_theme.dart';
+import '../../core/widgets/ask_coach_sheet.dart';
 import '../../core/widgets/obsidian_primitives.dart';
 import '../../data/repositories/progression_data.dart';
 
@@ -136,28 +136,38 @@ class _ShopAnalyzerTabState extends State<ShopAnalyzerTab> {
           ),
         ),
         const SizedBox(height: 12),
-        StarrPressable(
-          borderRadius: 12,
+        PrimaryGradientButton(
+          label: isRtl ? 'ارسال آفر به مربی StarrIQ' : 'Ask Coach About Offer',
+          backgroundColor: ObsidianColors.tacticalTeal,
           onTap: () {
+            final parentCtx = Navigator.of(context).context;
             Navigator.pop(context);
-            widget.appState.openAiCoachWithPrompt(
-              prompt: isRtl
-                  ? 'این آفر فروشگاه رو بررسی کن: قیمت ${verdict.effectivePriceGems.toInt()} جم، محتوا: ${verdict.itemsSummary.join(", ")}. با توجه به اکانت من ارزشش رو داره؟'
-                  : 'Evaluate this shop offer: ${verdict.effectivePriceGems.toInt()} Gems for ${verdict.itemsSummary.join(", ")}. Should I buy it for my account?',
+            showAskCoachSheet(
+              parentCtx,
+              widget.appState,
+              CoachContextEntity(
+                kind: 'shop_roi',
+                title: isRtl ? verdict.verdictFa : verdict.verdictEn,
+                subtitle: '${verdict.effectivePriceGems.toInt()}G • ${verdict.valueMultiplier}x',
+                localAsset: AssetRegistry.gemSvg,
+                accentColor: color,
+                contextPrefixFa:
+                    'درباره آفر فروشگاه (${verdict.effectivePriceGems.toInt()} جم، محتوا: ${verdict.itemsSummary.join(", ")}، ارزش ${verdict.valueMultiplier}x):',
+                contextPrefixEn:
+                    'About this shop offer (${verdict.effectivePriceGems.toInt()} Gems for ${verdict.itemsSummary.join(", ")}, ${verdict.valueMultiplier}x value):',
+                suggestionsFa: const [
+                  'با وضعیت اکانت من این آفر رو بخرم یا رد کنم؟',
+                  'این آفر از براول پس یا هایپرشارژ بهتره؟',
+                  'اگر این رو نگیرم جم‌هام رو کجا خرج کنم؟',
+                ],
+                suggestionsEn: const [
+                  'Should my account buy or skip this offer?',
+                  'Is this better value than Brawl Pass or Hypercharge?',
+                  'Where else should I spend these gems?',
+                ],
+              ),
             );
           },
-          child: PrimaryGradientButton(
-            label: isRtl ? 'ارسال آفر به مربی StarrIQ' : 'Ask Coach About Offer',
-            backgroundColor: ObsidianColors.tacticalTeal,
-            onTap: () {
-              Navigator.pop(context);
-              widget.appState.openAiCoachWithPrompt(
-                prompt: isRtl
-                    ? 'این آفر فروشگاه رو بررسی کن: قیمت ${verdict.effectivePriceGems.toInt()} جم، محتوا: ${verdict.itemsSummary.join(", ")}. با توجه به اکانت من ارزشش رو داره؟'
-                    : 'Evaluate this shop offer: ${verdict.effectivePriceGems.toInt()} Gems for ${verdict.itemsSummary.join(", ")}. Should I buy it for my account?',
-              );
-            },
-          ),
         ),
       ],
     );

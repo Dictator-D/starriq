@@ -79,6 +79,13 @@ class StarrNativePlugin(
             "openXiaomiAutostartSettings" -> {
                 result.success(openXiaomiAutostartSettings())
             }
+            "showLocalAlert" -> {
+                val title = call.argument<String>("title") ?: "StarrIQ"
+                val body = call.argument<String>("body") ?: ""
+                val route = call.argument<String>("route") ?: "dashboard"
+                val notificationId = call.argument<Int>("id") ?: (System.currentTimeMillis() and 0x7FFF).toInt()
+                result.success(showLocalAlert(title, body, route, notificationId))
+            }
             else -> result.notImplemented()
         }
     }
@@ -357,6 +364,57 @@ class StarrNativePlugin(
             }
         }
         return openAppDetailsSettings()
+    }
+
+    private fun showLocalAlert(title: String, body: String, route: String, id: Int): Boolean {
+        return try {
+            val channelId = "starriq_progress_alerts"
+            val manager = activity.getSystemService(Context.NOTIFICATION_SERVICE) as? android.app.NotificationManager
+                ?: return false
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                val channel = android.app.NotificationChannel(
+                    channelId,
+                    "StarrIQ Progress Alerts",
+                    android.app.NotificationManager.IMPORTANCE_HIGH
+                ).apply {
+                    description = "Instant Prestige, Ranked, and account milestone alerts."
+                }
+                manager.createNotificationChannel(channel)
+            }
+            val launchIntent = activity.packageManager.getLaunchIntentForPackage(activity.packageName)?.apply {
+                flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                putExtra("starriq_route", route)
+            }
+            val pendingFlags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE
+            } else {
+                android.app.PendingIntent.FLAG_UPDATE_CURRENT
+            }
+            val contentIntent = if (launchIntent != null) {
+                android.app.PendingIntent.getActivity(activity, id, launchIntent, pendingFlags)
+            } else {
+                null
+            }
+            val iconRes = activity.applicationInfo.icon
+            val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                android.app.Notification.Builder(activity, channelId)
+            } else {
+                @Suppress("DEPRECATION")
+                android.app.Notification.Builder(activity)
+            }
+            builder.setSmallIcon(if (iconRes != 0) iconRes else android.R.drawable.ic_dialog_info)
+                .setContentTitle(title)
+                .setContentText(body)
+                .setStyle(android.app.Notification.BigTextStyle().bigText(body))
+                .setAutoCancel(true)
+            if (contentIntent != null) {
+                builder.setContentIntent(contentIntent)
+            }
+            manager.notify(id, builder.build())
+            true
+        } catch (_: Throwable) {
+            false
+        }
     }
 
     fun dispose() {

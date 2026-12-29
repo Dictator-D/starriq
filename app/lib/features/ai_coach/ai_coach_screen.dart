@@ -6,6 +6,7 @@ import '../../core/motion/starr_motion.dart';
 import '../../core/native/starr_native_bridge.dart';
 import '../../core/state/app_state.dart';
 import '../../core/theme/obsidian_theme.dart';
+import '../../core/utils/formatters.dart';
 import '../../core/widgets/obsidian_primitives.dart';
 import '../../data/models/starriq_models.dart';
 import '../export_studio/export_studio_screen.dart';
@@ -234,21 +235,27 @@ class _AiCoachScreenState extends State<AiCoachScreen> {
                     ),
                     child: Row(
                       children: [
-                        StarrNetworkImage(
-                          url: state.focusedBrawlerForAi!.portraitUrl,
-                          width: 24,
-                          height: 24,
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(9),
+                          child: StarrNetworkImage(
+                            url: state.focusedBrawlerForAi!.portraitUrl,
+                            width: 24,
+                            height: 24,
+                            fit: BoxFit.cover,
+                          ),
                         ),
                         const SizedBox(width: 8),
                         Expanded(
-                          child: LtrText(
-                            '${state.focusedBrawlerForAi!.name} (P${state.focusedBrawlerForAi!.power} • ${state.focusedBrawlerForAi!.trophies})',
+                          child: Text(
+                            state.isRtl
+                                ? '${state.focusedBrawlerForAi!.name} (${StarrFormatters.formatPowerLabel(state.focusedBrawlerForAi!.power, isFa: true)} • ${StarrFormatters.formatInt(state.focusedBrawlerForAi!.trophies, isFa: true)})'
+                                : '${state.focusedBrawlerForAi!.name} (P${state.focusedBrawlerForAi!.power} • ${state.focusedBrawlerForAi!.trophies})',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: ObsidianTypography.mono(
-                              fontSize: 11,
+                            style: ObsidianTypography.microBadge(
+                              locale,
                               color: ObsidianColors.matteGold,
-                            ),
+                            ).copyWith(fontSize: 11),
                           ),
                         ),
                         GestureDetector(
@@ -552,7 +559,7 @@ class _LiveThinkingBannerState extends State<_LiveThinkingBanner> {
     final fallbackLabels = widget.isFa
         ? [
             'بررسی ${widget.ownedCount} براولر و فاصله واقعی تا هدف...',
-            'تفکیک ${widget.power11Count} براولر پاور ۱۱ و تطبیق با مپ‌های فعال...',
+            'تفکیک ${widget.power11Count} براولر لول ۱۱ و تطبیق با مپ‌های فعال...',
             'چیدمان استراتژی و کارت‌های تعاملی StarrIQ...',
           ]
         : [
@@ -798,8 +805,19 @@ class _AssistantBubbleState extends State<_AssistantBubble> {
                 onOpenMap: (mapName) => state.openMapByName(mapName),
                 onApplyMutation: (card) => state.applyStateMutation(msg.id, card),
                 onOpenExportStudio: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => ExportStudioScreen(appState: state),
+                  PageRouteBuilder<void>(
+                    transitionDuration: const Duration(milliseconds: 240),
+                    pageBuilder: (_, _, _) => ExportStudioScreen(appState: state),
+                    transitionsBuilder: (_, anim, _, child) => FadeTransition(
+                      opacity: CurvedAnimation(parent: anim, curve: Curves.easeOutCubic),
+                      child: SlideTransition(
+                        position: Tween<Offset>(
+                          begin: const Offset(0, 0.04),
+                          end: Offset.zero,
+                        ).animate(CurvedAnimation(parent: anim, curve: Curves.easeOutCubic)),
+                        child: child,
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -835,12 +853,17 @@ class _InlineRichMessageBody extends StatelessWidget {
     for (final seg in segments) {
       switch (seg) {
         case TextSegment(:final text):
-          spans.add(TextSpan(text: text, style: baseStyle));
+          spans.add(
+            TextSpan(
+              text: StarrFormatters.scrubInternalIdentifiersInProse(text, isFa: state.isRtl),
+              style: baseStyle,
+            ),
+          );
           break;
         case BoldTextSegment(:final text):
           spans.add(
             TextSpan(
-              text: text,
+              text: StarrFormatters.scrubInternalIdentifiersInProse(text, isFa: state.isRtl),
               style: baseStyle.copyWith(
                 fontWeight: FontWeight.w800,
                 color: ObsidianColors.champagneHighlight,
@@ -853,6 +876,12 @@ class _InlineRichMessageBody extends StatelessWidget {
             (b) => b.name.toLowerCase() == name.toLowerCase(),
           );
           final portraitUrl = found.isNotEmpty ? found.first.portraitUrl : '';
+          final locPower = powerLabel.isNotEmpty
+              ? StarrFormatters.localizePowerToken(powerLabel, isFa: state.isRtl)
+              : '';
+          final locTrophies = trophiesLabel.isNotEmpty
+              ? StarrFormatters.toLocalizedDigits(trophiesLabel, isFa: state.isRtl)
+              : '';
           spans.add(
             WidgetSpan(
               alignment: PlaceholderAlignment.middle,
@@ -863,37 +892,45 @@ class _InlineRichMessageBody extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                   decoration: BoxDecoration(
                     color: ObsidianColors.surfaceLevel2,
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(10),
                     border: Border.all(
                       color: ObsidianColors.matteGold.withValues(alpha: 0.45),
                     ),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
-                    textDirection: TextDirection.ltr,
+                    textDirection: state.isRtl ? TextDirection.rtl : TextDirection.ltr,
                     children: [
                       if (portraitUrl.isNotEmpty) ...[
-                        StarrNetworkImage(url: portraitUrl, width: 17, height: 17),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(6),
+                          child: StarrNetworkImage(
+                            url: portraitUrl,
+                            width: 17,
+                            height: 17,
+                            fit: BoxFit.cover,
+                          ),
+                        ),
                         const SizedBox(width: 4),
                       ],
-                      Text(
+                      LtrText(
                         name,
                         style: ObsidianTypography.microBadge(
                           locale,
                           color: ObsidianColors.textPrimary,
                         ),
                       ),
-                      if (powerLabel.isNotEmpty || trophiesLabel.isNotEmpty) ...[
+                      if (locPower.isNotEmpty || locTrophies.isNotEmpty) ...[
                         const SizedBox(width: 4),
                         Text(
                           [
-                            if (powerLabel.isNotEmpty) powerLabel,
-                            if (trophiesLabel.isNotEmpty) trophiesLabel,
-                          ].join('•'),
-                          style: ObsidianTypography.mono(
-                            fontSize: 9.5,
+                            if (locPower.isNotEmpty) locPower,
+                            if (locTrophies.isNotEmpty) locTrophies,
+                          ].join(' • '),
+                          style: ObsidianTypography.microBadge(
+                            locale,
                             color: ObsidianColors.matteGold,
-                          ),
+                          ).copyWith(fontSize: 9.5),
                         ),
                       ],
                     ],
@@ -1022,6 +1059,11 @@ class _InlineRichMessageBody extends StatelessWidget {
           );
           break;
         case ActionToken(:final route, :final label):
+          final resolvedLabel = ActionLabelResolver.resolveLabel(
+            route,
+            label,
+            isFa: state.isRtl,
+          );
           spans.add(
             WidgetSpan(
               alignment: PlaceholderAlignment.middle,
@@ -1045,7 +1087,7 @@ class _InlineRichMessageBody extends StatelessWidget {
                       ),
                       const SizedBox(width: 4),
                       Text(
-                        label,
+                        resolvedLabel,
                         style: ObsidianTypography.microBadge(
                           locale,
                           color: ObsidianColors.matteCyan,

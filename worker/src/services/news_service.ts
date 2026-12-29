@@ -10,20 +10,24 @@ import { buildCdnUrls } from "./brawlify.js";
 import { listRecentSmartAlerts, sha256Hex } from "./supabase_client.js";
 
 /**
- * Real-time Brawl Stars News Pipeline (v1.3.1)
+ * Real-time Brawl Stars News Pipeline (v1.4.0)
  *
  * - ZERO hardcoded/mocked fallback news articles.
  * - Live sources:
  *    1. Supercell Official Brawl Stars Blog (`__NEXT_DATA__.props.pageProps.articles`)
- *    2. Google News RSS (fresh 14-day Brawl Stars coverage)
- *    3. Google News RSS (balance / update / patch / early access / leak signals)
+ *    2. BrawlHub RSS (`https://brawlhub.gg/feed/`)
+ *    3. PocketGamer Brawl Stars RSS (strict title relevance filter)
+ *    4. Google News RSS (fresh 7d & 14d Brawl Stars coverage)
  * - Clean Persian summaries generated once per article hash and cached in KV.
  * - Clear error logging on upstream failures without crashing the Worker.
  */
 
-const NEWS_KV_KEY = "news:feed:v4";
-const NEWS_CACHE_TTL_SECONDS = 1200; // 20 minutes
-const TRANSLATION_KV_PREFIX = "news:fa:v1:";
+const NEWS_KV_KEY = "news:feed:v5";
+const NEWS_CACHE_TTL_SECONDS = 900; // 15 minutes
+const TRANSLATION_KV_PREFIX = "news:fa:v2:";
+const MAX_ARTICLE_AGE_MS = 60 * 24 * 60 * 60 * 1000; // 60 days staleness filter
+const BRAWL_RELEVANCE_REGEX =
+  /\b(brawl\s*stars?|brawler|starr\s*drop|hypercharge|brawlidays?|brawl\s*pass|brawler\s*blast|trophy\s*road|buffie|brawl\s*talk|jingle\s*brawls?)\b/i;
 
 function badgeForCategory(category: NewsCategory): { fa: string; en: string } {
   switch (category) {
@@ -219,7 +223,7 @@ async function fetchGoogleNewsRss(
     const url = `https://news.google.com/rss/search?q=${encodeURIComponent(query)}&hl=en-US&gl=US&ceid=US:en`;
     const res = await fetch(url, {
       headers: {
-        "User-Agent": "StarrIQ-News/1.3.1",
+        "User-Agent": "StarrIQ-News/1.4.0",
         Accept: "application/rss+xml, application/xml, text/xml;q=0.9",
       },
       signal: AbortSignal.timeout(6500),
@@ -423,16 +427,106 @@ async function enrichWithPersianSummaries(
   return hydrated;
 }
 
+async function fetchGenericRssFeed(
+  feedUrl: string,
+  sourceLabel: string,
+  tagPrefix: string,
+  limit: number,
+  options: { requireBrawlKeyword?: boolean; defaultCat?: NewsCategory; cdnBase?: string }
+): Promise<NewsArticleItem[]> {
+  try {
+    const res = await fetch(feedUrl, {
+      headers: {
+        "User-Agent": "StarrIQ-News/1.4.0",
+        Accept: "application/rss+xml, application/xml, text/xml;q=0.9",
+      },
+      signal: AbortSignal.timeout(6500),
+    });
+    if (!res.ok) {
+      console.warn(JSON.stringify({ message: "news_generic_rss_non_200", status: res.status, sourceLabel }));
+      return [];
+    }
+    const xml = await res.text();
+    const blocks = xml.match(/<item>[\s\S]*?<\/item>/g) ?? [];
+    const out: NewsArticleItem[] = [];
+
+    for (let i = 0; i < blocks.length && out.length < limit; i++) {
+      const block = blocks[i];
+      const titleRaw = /<title>([\s\S]*?)<\/title>/.exec(block)?.[1] ?? "";
+      const linkRaw = /<link>([\s\S]*?)<\/link>/.exec(block)?.[1] ?? "";
+      const descRaw = /<description>([\s\S]*?)<\/description>/.exec(block)?.[1] ?? "";
+      const guidRaw = /<guid[^>]*>([\s\S]*?)<\/guid>/.exec(block)?.[1] ?? "";
+      const pubRaw = /<pubDate>([\s\S]*?)<\/pubDate>/.exec(block)?.[1] ?? "";
+      const mediaRaw =
+        /<(?:media:content|enclosure)[^>]+url="(https:\/\/[^"]+\.(?:jpg|jpeg|png|webp)[^"]*)"/i.exec(block)?.[1] ??
+        /src="(https:\/\/[^"]+\.(?:jpg|jpeg|png|webp)[^"]*)"/i.exec(descRaw)?.[1];
+
+      const title = decodeHtml(titleRaw);
+      const descClean = decodeHtml(descRaw).slice(0, 220);
+      const lower = `${title} ${descClean}`.toLowerCase();
+      const lowerTitle = title.toLowerCase();
+      if (!title || title.length < 12) continue;
+      if (lower.includes("redeem code") || lower.includes("free gems") || lower.includes("codes (")) continue;
+      if (lowerTitle.includes("google login") || lowerTitle.includes("new design and")) continue;
+      if (options.requireBrawlKeyword && !BRAWL_RELEVANCE_REGEX.test(lowerTitle)) continue;
+
+      const category = classifyTitle(title, options.defaultCat ?? "balance");
+      const badge = badgeForCategory(category);
+      const cleanLink = decodeHtml(linkRaw);
+      const externalId = `${tagPrefix}:${decodeHtml(guidRaw) || cleanLink || title.slice(0, 48)}`;
+      const sourceHash = await sha256Hex(`${externalId}|${title.toLowerCase()}`);
+
+      out.push({
+        id: `${tagPrefix}-${sourceHash.slice(0, 10)}`,
+        externalId,
+        sourceHash,
+        title,
+        titleFa: title,
+        summary: descClean || `Live update from ${sourceLabel}.`,
+        summaryFa: `خبر تازه از ${sourceLabel}. برای جزئیات و بررسی اثر روی اکانت باز کن.`,
+        category,
+        badgeFa: badge.fa,
+        badgeEn: badge.en,
+        sourceName: sourceLabel,
+        url: cleanLink,
+        imageUrl: isSafeImageUrl(mediaRaw)
+          ? mediaRaw
+          : contextualIconUrl(title, category, i, options.cdnBase),
+        publishedAt: parseSafeIsoDate(pubRaw),
+      });
+    }
+    return out;
+  } catch (err) {
+    console.warn(
+      JSON.stringify({
+        message: "news_generic_rss_error",
+        sourceLabel,
+        error: err instanceof Error ? err.message : String(err),
+      })
+    );
+    return [];
+  }
+}
+
 export async function fetchFreshLiveNewsItems(
   env: WorkerBindings,
   ctx: WaitUntilContext
 ): Promise<NewsArticleItem[]> {
   const settled = await Promise.allSettled([
     fetchSupercellOfficialBlog(env.BRAWLIFY_CDN_BASE),
-    fetchGoogleNewsRss('"Brawl Stars" when:14d', "gn14", 8, env.BRAWLIFY_CDN_BASE),
+    fetchGenericRssFeed("https://brawlhub.gg/feed/", "BrawlHub", "bhub", 10, {
+      defaultCat: "balance",
+      cdnBase: env.BRAWLIFY_CDN_BASE,
+    }),
+    fetchGenericRssFeed("https://www.pocketgamer.com/brawl-stars/rss/", "PocketGamer", "pgbs", 10, {
+      requireBrawlKeyword: true,
+      defaultCat: "official",
+      cdnBase: env.BRAWLIFY_CDN_BASE,
+    }),
+    fetchGoogleNewsRss('"Brawl Stars" when:7d', "gn7", 8, env.BRAWLIFY_CDN_BASE),
     fetchGoogleNewsRss(
-      '"Brawl Stars" (update OR balance OR brawler OR patch OR leak OR esports) when:30d',
-      "gn30",
+      '"Brawl Stars" (update OR balance OR brawler OR patch OR leak OR esports) when:14d',
+      "gn14",
       8,
       env.BRAWLIFY_CDN_BASE
     ),
@@ -450,14 +544,24 @@ export async function fetchFreshLiveNewsItems(
   const deduped: NewsArticleItem[] = [];
   for (const item of raw) {
     const titleKey = item.title.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 42);
-    if ((item.sourceHash && seenHash.has(item.sourceHash)) || seenTitle.has(titleKey)) continue;
+    if (!titleKey || (item.sourceHash && seenHash.has(item.sourceHash)) || seenTitle.has(titleKey)) continue;
     if (item.sourceHash) seenHash.add(item.sourceHash);
     seenTitle.add(titleKey);
     deduped.push(item);
   }
 
-  deduped.sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
-  const top = deduped.slice(0, 18);
+  // Strict newest-first sort by parsed epoch timestamp
+  deduped.sort((a, b) => (Date.parse(b.publishedAt) || 0) - (Date.parse(a.publishedAt) || 0));
+
+  // Drop stale (>60 days) entries when fresh coverage exists
+  const nowMs = Date.now();
+  const fresh = deduped.filter((item) => {
+    const ts = Date.parse(item.publishedAt);
+    return Number.isFinite(ts) && nowMs - ts <= MAX_ARTICLE_AGE_MS;
+  });
+  const finalPool = fresh.length >= 4 ? fresh : deduped;
+
+  const top = finalPool.slice(0, 20);
   return enrichWithPersianSummaries(top, env, ctx);
 }
 

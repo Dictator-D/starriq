@@ -52,7 +52,7 @@ void main() {
       expect(starr1.tierName, 'Starr Force Fame I');
       expect(starr1.progress, greaterThan(0.3));
       expect(starr1.progress, lessThan(0.5));
-      expect(AssetRegistry.fameIconForTier('Starr Force Fame I'), contains('records/regular/12.png'));
+      expect(AssetRegistry.fameIconForTier('Starr Force Fame I'), contains('assets/icons/fame/starr_force.png'));
     });
 
     test('Prestige 1/2/3+ rule forces Prestige 4+ to share Tier 3 Gold badge icon', () {
@@ -64,7 +64,7 @@ void main() {
         AssetRegistry.prestigeTierBadge(4),
         equals(AssetRegistry.prestigeTierBadge(3)),
       );
-      expect(AssetRegistry.prestigeTierBadge(3), contains('prestiges/tiered/3.png'));
+      expect(AssetRegistry.prestigeTierBadge(3), contains('prestiges/regular/6.png'));
     });
 
     test('Upgrade Cost Matrix P1 -> P11 equals exact 7,765 Coins & 3,740 PP + Buffies', () {

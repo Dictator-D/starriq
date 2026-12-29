@@ -8,6 +8,8 @@ import 'package:path_provider/path_provider.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:share_plus/share_plus.dart';
+import '../../core/assets/asset_registry.dart';
+import '../../core/utils/formatters.dart';
 import '../../data/models/starriq_models.dart';
 import '../../data/repositories/cosmetics_store.dart';
 import 'persian_pdf_shaper.dart';
@@ -56,6 +58,13 @@ class ExportRenderer {
 </svg>
 ''';
 
+  static const String _svgRecords = '''
+<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <rect x="4" y="3" width="16" height="18" rx="3" stroke="#60A5FA" stroke-width="1.8" fill="#3B82F6" fill-opacity="0.14"/>
+  <path d="M8 8H16M8 12H16M8 16H12" stroke="#60A5FA" stroke-width="1.7" stroke-linecap="round"/>
+</svg>
+''';
+
   static const String _svgRank = '''
 <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
   <path d="M12 3L19 10L12 21L5 10L12 3Z" stroke="#2DD4BF" stroke-width="1.8" fill="#2DD4BF" fill-opacity="0.16"/>
@@ -95,10 +104,11 @@ class ExportRenderer {
     );
   }
 
-  /// Generates a clean Persian/English PDF report embedding Vazirmatn TTF,
-  /// explicit contextual Arabic/Persian shaping, BiDi visual ordering (preserving
-  /// ZWNJ `U+200C` word breaks while stripping invisible directional marks),
-  /// and crisp inline vector SVG icons.
+  /// Generates a high-craft Persian/English PDF report (v1.4.0) embedding:
+  /// - Vazirmatn TTF with explicit contextual shaping & BiDi ordering
+  /// - Bundled official Jan-2026 Fame PNG emblem
+  /// - Selectable clean matte theme palette (`obsidian_gold`, `royal_sapphire`, `porcelain_light`)
+  /// - Split Records & Prestige cards + isolated Club banner text
   static Future<Uint8List> buildReportPdf({
     required PlayerProfileModel player,
     required ClubDetailsModel? club,
@@ -106,25 +116,48 @@ class ExportRenderer {
     required ExportPreferencesModel prefs,
     required PrestigeSummaryModel prestige,
     required bool isRtl,
+    RecordsVaultModel records = RecordsVaultModel.empty,
+    String? themeId,
   }) async {
     final fontData = await rootBundle.load('assets/fonts/Vazirmatn-Variable.ttf');
     final ttf = pw.Font.ttf(fontData);
+    pw.MemoryImage? fameImage;
+    if (prefs.showFame && player.fameTier.isNotEmpty) {
+      try {
+        final assetPath = AssetRegistry.fameAsset(player.fameTier);
+        final rawImg = await rootBundle.load(assetPath);
+        fameImage = pw.MemoryImage(rawImg.buffer.asUint8List());
+      } catch (_) {
+        fameImage = null;
+      }
+    }
+
+    final activeTheme = themeId ?? prefs.themeId;
+    final isLight = activeTheme == 'porcelain_light';
+    final isSapphire = activeTheme == 'royal_sapphire';
+
+    final bg = isLight
+        ? PdfColor.fromHex('#F3F5F9')
+        : (isSapphire ? PdfColor.fromHex('#070E1A') : PdfColor.fromHex('#070A10'));
+    final card = isLight
+        ? PdfColor.fromHex('#FFFFFF')
+        : (isSapphire ? PdfColor.fromHex('#0E192D') : PdfColor.fromHex('#101622'));
+    final border = isLight
+        ? PdfColor.fromHex('#D1DAE8')
+        : (isSapphire ? PdfColor.fromHex('#25416E') : PdfColor.fromHex('#2B3850'));
+    final gold = isLight
+        ? PdfColor.fromHex('#B48108')
+        : (isSapphire ? PdfColor.fromHex('#60A5FA') : PdfColor.fromHex('#EAB949'));
+    final teal = isLight ? PdfColor.fromHex('#0D9488') : PdfColor.fromHex('#2DD4BF');
+    final sapphire = isLight ? PdfColor.fromHex('#2563EB') : PdfColor.fromHex('#60A5FA');
+    final emerald = isLight ? PdfColor.fromHex('#059669') : PdfColor.fromHex('#10B981');
+    final crimson = isLight ? PdfColor.fromHex('#E11D48') : PdfColor.fromHex('#F43F5E');
+    final white = isLight ? PdfColor.fromHex('#0F172A') : PdfColor.fromHex('#F8FAFC');
+    final muted = isLight ? PdfColor.fromHex('#475569') : PdfColor.fromHex('#9AA8C0');
+
     final doc = pw.Document();
 
-    final gold = PdfColor.fromHex('#EAB949');
-    final teal = PdfColor.fromHex('#2DD4BF');
-    final sapphire = PdfColor.fromHex('#60A5FA');
-    final crimson = PdfColor.fromHex('#F43F5E');
-    final bg = PdfColor.fromHex('#070A10');
-    final card = PdfColor.fromHex('#101622');
-    final border = PdfColor.fromHex('#2B3850');
-    final white = PdfColor.fromHex('#F8FAFC');
-    final muted = PdfColor.fromHex('#9AA8C0');
-
-    String fmt(int n) => n.toString().replaceAllMapped(
-          RegExp(r'(\d)(?=(\d{3})+(?!\d))'),
-          (m) => '${m[1]},',
-        );
+    String fmt(int n) => StarrFormatters.formatInt(n, isFa: isRtl);
 
     // Pre-shape every string visually so package:pdf renders strictly LTR without double-reversing.
     String t(String input, {bool? rtl}) =>
@@ -150,8 +183,13 @@ class ExportRenderer {
       required String value,
       required PdfColor accent,
       String? svgIcon,
+      pw.ImageProvider? rasterIcon,
       bool valueForceLtr = true,
     }) {
+      final iconWidget = rasterIcon != null
+          ? pw.Image(rasterIcon, width: 15, height: 15)
+          : (svgIcon != null ? pw.SvgImage(svg: svgIcon, width: 13, height: 13) : null);
+
       return pw.Expanded(
         child: pw.Container(
           padding: const pw.EdgeInsets.all(11),
@@ -168,21 +206,21 @@ class ExportRenderer {
                 mainAxisAlignment:
                     isRtl ? pw.MainAxisAlignment.end : pw.MainAxisAlignment.start,
                 children: [
-                  if (!isRtl && svgIcon != null) ...[
-                    pw.SvgImage(svg: svgIcon, width: 13, height: 13),
+                  if (!isRtl && iconWidget != null) ...[
+                    iconWidget,
                     pw.SizedBox(width: 5),
                   ],
-                  pdfText(label, fontSize: 9.5, color: muted),
-                  if (isRtl && svgIcon != null) ...[
+                  pdfText(label, fontSize: 9.2, color: muted),
+                  if (isRtl && iconWidget != null) ...[
                     pw.SizedBox(width: 5),
-                    pw.SvgImage(svg: svgIcon, width: 13, height: 13),
+                    iconWidget,
                   ],
                 ],
               ),
               pw.SizedBox(height: 5),
               pdfText(
                 value,
-                fontSize: 13,
+                fontSize: 12.5,
                 color: accent,
                 rtl: valueForceLtr ? false : isRtl,
               ),
@@ -192,17 +230,17 @@ class ExportRenderer {
       );
     }
 
-    final headerLeft = pw.Row(
+    final headerBrand = pw.Row(
       mainAxisSize: pw.MainAxisSize.min,
       children: [
-        pw.SvgImage(svg: _svgLogo, width: 28, height: 28),
-        pw.SizedBox(width: 8),
+        pw.SvgImage(svg: _svgLogo, width: 30, height: 30),
+        pw.SizedBox(width: 9),
         pw.Column(
           crossAxisAlignment: pw.CrossAxisAlignment.start,
           children: [
-            pdfText('StarrIQ', fontSize: 16, color: gold, rtl: false, textAlign: pw.TextAlign.left),
+            pdfText('StarrIQ', fontSize: 17, color: gold, rtl: false, textAlign: pw.TextAlign.left),
             pdfText(
-              isRtl ? 'گزارش تاکتیکی اکانت' : 'Tactical Account Report',
+              isRtl ? 'استودیو گزارش تاکتیکی' : 'Tactical Account Studio',
               fontSize: 9,
               color: muted,
             ),
@@ -215,21 +253,26 @@ class ExportRenderer {
       crossAxisAlignment:
           isRtl ? pw.CrossAxisAlignment.end : pw.CrossAxisAlignment.start,
       children: [
-        pdfText(player.name, fontSize: 21, color: white, rtl: PersianPdfShaper.containsPersian(player.name)),
+        pdfText(player.name, fontSize: 22, color: white, rtl: PersianPdfShaper.containsPersian(player.name)),
         pw.SizedBox(height: 2),
         pdfText(player.tag, fontSize: 11, color: muted, rtl: false),
         if (prefs.showCreationYear && cosmetics.accountCreationYear != null) ...[
           pw.SizedBox(height: 3),
           pdfText(
             isRtl
-                ? 'شروع اکانت: ${cosmetics.accountCreationYear}'
+                ? 'شروع اکانت: ${StarrFormatters.toLocalizedDigits('${cosmetics.accountCreationYear}', isFa: true)}'
                 : 'Since ${cosmetics.accountCreationYear}',
-            fontSize: 10,
+            fontSize: 9.5,
             color: gold,
           ),
         ],
       ],
     );
+
+    final clubName = club?.name ?? player.club?.name ?? '';
+    final clubBannerLabel = club != null
+        ? '$clubName  •  ${club.memberCount}/30'
+        : clubName;
 
     doc.addPage(
       pw.Page(
@@ -244,17 +287,27 @@ class ExportRenderer {
           child: pw.Column(
             crossAxisAlignment: pw.CrossAxisAlignment.stretch,
             children: [
+              // Accent top rail
+              pw.Container(
+                height: 3.5,
+                decoration: pw.BoxDecoration(
+                  color: gold,
+                  borderRadius: pw.BorderRadius.circular(2),
+                ),
+              ),
+              pw.SizedBox(height: 16),
+
               // Header
               pw.Row(
                 mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                 crossAxisAlignment: pw.CrossAxisAlignment.center,
                 children: isRtl
-                    ? [headerLeft, playerBlock]
-                    : [playerBlock, headerLeft],
+                    ? [headerBrand, playerBlock]
+                    : [playerBlock, headerBrand],
               ),
               pw.SizedBox(height: 14),
               pw.Divider(color: border, thickness: 1),
-              pw.SizedBox(height: 16),
+              pw.SizedBox(height: 14),
 
               if (prefs.showTrophyStats)
                 pw.Row(
@@ -263,8 +316,9 @@ class ExportRenderer {
                           statBox(
                             label: 'برد ۳v۳',
                             value: fmt(player.threeVsThreeVictories),
-                            accent: teal,
+                            accent: emerald,
                             svgIcon: _svgSwords,
+                            valueForceLtr: false,
                           ),
                           pw.SizedBox(width: 8),
                           statBox(
@@ -272,6 +326,7 @@ class ExportRenderer {
                             value: fmt(player.highestTrophies),
                             accent: teal,
                             svgIcon: _svgPeak,
+                            valueForceLtr: false,
                           ),
                           pw.SizedBox(width: 8),
                           statBox(
@@ -279,6 +334,7 @@ class ExportRenderer {
                             value: fmt(player.trophies),
                             accent: gold,
                             svgIcon: _svgTrophy,
+                            valueForceLtr: false,
                           ),
                         ]
                       : [
@@ -299,37 +355,37 @@ class ExportRenderer {
                           statBox(
                             label: '3v3 Wins',
                             value: fmt(player.threeVsThreeVictories),
-                            accent: teal,
+                            accent: emerald,
                             svgIcon: _svgSwords,
                           ),
                         ],
                 ),
 
+              // Club, Fame & Ranked Row (with isolated Club name • memberCount/30!)
               if (prefs.showClub || prefs.showFame || prefs.showRanked) ...[
                 pw.SizedBox(height: 12),
                 pw.Row(
                   children: [
-                    if (prefs.showClub && (club != null || player.club != null))
+                    if (prefs.showClub && clubName.isNotEmpty)
                       statBox(
                         label: isRtl ? 'کلاب' : 'Club',
-                        value: club?.name ?? player.club?.name ?? '-',
+                        value: clubBannerLabel,
                         accent: sapphire,
                         svgIcon: _svgClub,
-                        valueForceLtr: !PersianPdfShaper.containsPersian(
-                          club?.name ?? player.club?.name ?? '',
-                        ),
+                        valueForceLtr: !PersianPdfShaper.containsPersian(clubName),
                       ),
                     if (prefs.showClub &&
-                        (club != null || player.club != null) &&
+                        clubName.isNotEmpty &&
                         ((prefs.showFame && player.fameTier.isNotEmpty) ||
                             (prefs.showRanked && player.rankedCurrentTier.isNotEmpty)))
                       pw.SizedBox(width: 8),
                     if (prefs.showFame && player.fameTier.isNotEmpty)
                       statBox(
                         label: isRtl ? 'فیم' : 'Fame',
-                        value: '${player.fameTier} (${fmt(player.famePoints)})',
+                        value: '${player.fameTier} (${StarrFormatters.formatInt(player.famePoints, isFa: false)})',
                         accent: gold,
-                        svgIcon: _svgPrestige,
+                        rasterIcon: fameImage,
+                        svgIcon: fameImage == null ? _svgPrestige : null,
                       ),
                     if (prefs.showRanked && player.rankedCurrentTier.isNotEmpty) ...[
                       if (prefs.showFame && player.fameTier.isNotEmpty) pw.SizedBox(width: 8),
@@ -344,33 +400,64 @@ class ExportRenderer {
                 ),
               ],
 
+              // Separate Records Section
+              if (prefs.showRecords) ...[
+                pw.SizedBox(height: 12),
+                pw.Row(
+                  children: [
+                    statBox(
+                      label: isRtl ? 'رکوردها (بتل‌کارت)' : 'Records (Battle Card)',
+                      value: isRtl
+                          ? 'سطح ${StarrFormatters.toLocalizedDigits('${records.level}', isFa: true)}  •  ${StarrFormatters.formatInt(records.points, isFa: true)} امتیاز'
+                          : 'Level ${records.level}  •  ${StarrFormatters.formatInt(records.points, isFa: false)} pts',
+                      accent: sapphire,
+                      svgIcon: _svgRecords,
+                      valueForceLtr: !isRtl,
+                    ),
+                    pw.SizedBox(width: 8),
+                    statBox(
+                      label: isRtl ? 'بهترین استریک برد' : 'Max Win Streak',
+                      value: fmt(player.maxWinStreak),
+                      accent: emerald,
+                      svgIcon: _svgSwords,
+                      valueForceLtr: !isRtl,
+                    ),
+                  ],
+                ),
+              ],
+
+              // Separate Prestige Section
               if (prefs.showPrestige) ...[
                 pw.SizedBox(height: 12),
                 pw.Row(
                   children: [
                     statBox(
                       label: isRtl ? 'مجموع پرستیژ' : 'Prestige Total',
-                      value: '${prestige.totalPrestigeCount}',
+                      value: fmt(prestige.totalPrestigeCount),
                       accent: gold,
                       svgIcon: _svgPrestige,
+                      valueForceLtr: !isRtl,
                     ),
                     pw.SizedBox(width: 8),
                     statBox(
-                      label: isRtl ? 'نشان P1' : 'P1',
-                      value: '${prestige.tier1Count}',
+                      label: isRtl ? 'پرستیژ ۱' : 'P1',
+                      value: fmt(prestige.tier1Count),
                       accent: sapphire,
+                      valueForceLtr: !isRtl,
                     ),
                     pw.SizedBox(width: 8),
                     statBox(
-                      label: isRtl ? 'نشان P2' : 'P2',
-                      value: '${prestige.tier2Count}',
+                      label: isRtl ? 'پرستیژ ۲' : 'P2',
+                      value: fmt(prestige.tier2Count),
                       accent: crimson,
+                      valueForceLtr: !isRtl,
                     ),
                     pw.SizedBox(width: 8),
                     statBox(
-                      label: isRtl ? 'نشان P3+' : 'P3+',
-                      value: '${prestige.tier3PlusCount}',
+                      label: isRtl ? 'پرستیژ ۳+' : 'P3+',
+                      value: fmt(prestige.tier3PlusCount),
                       accent: gold,
+                      valueForceLtr: !isRtl,
                     ),
                   ],
                 ),
@@ -382,7 +469,9 @@ class ExportRenderer {
                   children: [
                     statBox(
                       label: isRtl ? 'اسکین‌های ثبت‌شده کاربر' : 'Skins Vault (User-Synced)',
-                      value: isRtl ? '${cosmetics.totalSkins} اسکین' : '${cosmetics.totalSkins} Skins',
+                      value: isRtl
+                          ? '${fmt(cosmetics.totalSkins)} اسکین'
+                          : '${cosmetics.totalSkins} Skins',
                       accent: gold,
                       valueForceLtr: !isRtl,
                     ),
@@ -397,7 +486,7 @@ class ExportRenderer {
                     statBox(
                       label: isRtl ? 'کازمتیک‌های ثبت‌شده کاربر' : 'Cosmetics (User-Synced)',
                       value: isRtl
-                          ? 'پین: ${cosmetics.pins} | اسپری: ${cosmetics.sprays} | آیکون: ${cosmetics.profileIcons}'
+                          ? 'پین: ${fmt(cosmetics.pins)} | اسپری: ${fmt(cosmetics.sprays)} | آیکون: ${fmt(cosmetics.profileIcons)}'
                           : 'Pins: ${cosmetics.pins} | Sprays: ${cosmetics.sprays} | Icons: ${cosmetics.profileIcons}',
                       accent: white,
                       valueForceLtr: !isRtl,
@@ -414,15 +503,15 @@ class ExportRenderer {
                 children: [
                   pdfText(
                     isRtl
-                        ? 'براولرها: ${player.ownedBrawlersCount}/${player.totalBrawlersInGame > 0 ? player.totalBrawlersInGame : player.brawlers.length} | مکس P11: ${player.power11Count}'
+                        ? 'براولرها: ${StarrFormatters.toLocalizedDigits('${player.ownedBrawlersCount}/${player.totalBrawlersInGame > 0 ? player.totalBrawlersInGame : player.brawlers.length}', isFa: true)} | مکس ${StarrFormatters.formatPowerLabel(11, isFa: true)}: ${fmt(player.power11Count)}'
                         : 'Brawlers: ${player.ownedBrawlersCount}/${player.totalBrawlersInGame > 0 ? player.totalBrawlersInGame : player.brawlers.length} | P11: ${player.power11Count}',
                     fontSize: 9,
                     color: gold,
                   ),
                   pdfText(
                     isRtl
-                        ? 'تولید محلی توسط StarrIQ Tactical Core | نسخه 1.3.1'
-                        : 'Generated locally by StarrIQ Tactical Core | v1.3.1',
+                        ? 'تولید محلی توسط StarrIQ Tactical Core | نسخه 1.4.0'
+                        : 'Generated locally by StarrIQ Tactical Core | v1.4.0',
                     fontSize: 9,
                     color: muted,
                   ),

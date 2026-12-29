@@ -108,6 +108,7 @@ mod tests {
                     gadgets_owned: 2,
                     gears_owned: 2,
                     meta_win_rate: 53.8,
+                    class_name: "Assassin".to_string(),
                 },
                 BrawlerStat {
                     id: 16000080,
@@ -121,6 +122,7 @@ mod tests {
                     gadgets_owned: 2,
                     gears_owned: 1,
                     meta_win_rate: 54.0,
+                    class_name: "Tank".to_string(),
                 },
                 BrawlerStat {
                     id: 16000079,
@@ -134,6 +136,7 @@ mod tests {
                     gadgets_owned: 1,
                     gears_owned: 0,
                     meta_win_rate: 53.9,
+                    class_name: "Marksman".to_string(),
                 },
                 BrawlerStat {
                     id: 16000014,
@@ -147,6 +150,7 @@ mod tests {
                     gadgets_owned: 2,
                     gears_owned: 2,
                     meta_win_rate: 54.5,
+                    class_name: "Controller".to_string(),
                 },
             ],
         }
@@ -175,6 +179,43 @@ mod tests {
         assert!(ranked[0].affordable_now);
         assert_eq!(ranked[0].coins_needed, 2800);
         assert_eq!(ranked[0].pp_needed, 1440);
+    }
+
+    #[test]
+    fn upgrade_priorities_prefer_level10_main_over_level7_meta() {
+        let brawlers = vec![
+            BrawlerStat {
+                id: 1,
+                name: "MetaLow".to_string(),
+                power: 7,
+                rank: 15,
+                trophies: 210,
+                highest_trophies: 210,
+                has_hypercharge: false,
+                star_powers_owned: 0,
+                gadgets_owned: 1,
+                gears_owned: 0,
+                meta_win_rate: 58.0,
+                class_name: "Marksman".to_string(),
+            },
+            BrawlerStat {
+                id: 2,
+                name: "MainAlmostMax".to_string(),
+                power: 10,
+                rank: 42,
+                trophies: 880,
+                highest_trophies: 910,
+                has_hypercharge: false,
+                star_powers_owned: 2,
+                gadgets_owned: 2,
+                gears_owned: 2,
+                meta_win_rate: 50.5,
+                class_name: "Tank".to_string(),
+            },
+        ];
+        let ranked = rank_upgrade_priorities(&brawlers, &HashMap::new(), 10_000, 5_000);
+        assert_eq!(ranked[0].name, "MainAlmostMax");
+        assert!(ranked[0].priority_score > ranked[1].priority_score);
     }
 
     #[test]

@@ -55,10 +55,10 @@ class FameLevelDef {
   final String rewardEn;
   final String rewardFa;
   final String accentHex;
-  final int iconIndex; // 1..12 verified records/fame badges
+  final int iconIndex; // Legacy fallback index
   final bool isNewest;
 
-  String get iconUrl => AssetRegistry.recordBadge(iconIndex);
+  String get iconUrl => AssetRegistry.fameAsset(tierName);
 }
 
 class FameTierInfo {
@@ -559,15 +559,69 @@ class ProgressionData {
     );
   }
 
-  /// Finds the true highest-ROI next upgrade from owned brawlers (never blindly recommending P7 Bo).
-  static ({BrawlerModel brawler, UpgradeCostResult cost, double roiScore})?
-      pickBestRoiUpgrade(PlayerProfileModel player, ResourcesModel resources) {
+  /// Official 2026 Records level point thresholds (matching `csv_logic/record_levels`).
+  static const List<({int level, int points})> recordLevels2026 = [
+    (level: 0, points: 0),
+    (level: 1, points: 50),
+    (level: 2, points: 300),
+    (level: 3, points: 1000),
+    (level: 4, points: 2000),
+    (level: 5, points: 7000),
+    (level: 6, points: 20000),
+    (level: 7, points: 45000),
+    (level: 8, points: 70000),
+    (level: 9, points: 95000),
+    (level: 10, points: 120000),
+    (level: 11, points: 145000),
+    (level: 12, points: 165000),
+  ];
+
+  static ({int level, int nextLevelPoints, double progress}) resolveRecordProgress(int points) {
+    var current = recordLevels2026.first;
+    var next = recordLevels2026[1];
+    for (var i = 0; i < recordLevels2026.length; i++) {
+      if (points >= recordLevels2026[i].points) {
+        current = recordLevels2026[i];
+        next = i < recordLevels2026.length - 1 ? recordLevels2026[i + 1] : current;
+      }
+    }
+    final span = (next.points - current.points).clamp(1, 200000);
+    final prog = next.level == current.level
+        ? 1.0
+        : ((points - current.points) / span).clamp(0.0, 1.0);
+    return (level: current.level, nextLevelPoints: next.points, progress: prog);
+  }
+
+  /// Rebalanced Level 11 upgrade optimizer (v1.4.0):
+  /// Heavily favors proximity (Level 9/10), personal trophy & battlelog usage,
+  /// Ranked role coverage deficits, and Hypercharge ownership over raw meta bias.
+  static ({BrawlerModel brawler, UpgradeCostResult cost, double roiScore, String reasonFa, String reasonEn})?
+      pickBestRoiUpgrade(
+    PlayerProfileModel player,
+    ResourcesModel resources, {
+    List<BattleLogEntryModel> recentBattles = const [],
+  }) {
     final candidates = player.brawlers.where((b) => b.power < 11).toList();
     if (candidates.isEmpty) return null;
+
+    final l11ByClass = <String, int>{};
+    for (final b in player.brawlers.where((x) => x.power >= 11)) {
+      final k = b.className.toLowerCase();
+      l11ByClass[k] = (l11ByClass[k] ?? 0) + 1;
+    }
+
+    final playsByBrawler = <int, int>{};
+    for (final m in recentBattles) {
+      if (m.userBrawlerId > 0) {
+        playsByBrawler[m.userBrawlerId] = (playsByBrawler[m.userBrawlerId] ?? 0) + 1;
+      }
+    }
 
     BrawlerModel? best;
     UpgradeCostResult? bestCost;
     var bestScore = -1.0;
+    var bestReasonFa = '';
+    var bestReasonEn = '';
 
     for (final b in candidates) {
       final cost = calculateUpgradeCost(
@@ -575,29 +629,72 @@ class ProgressionData {
         toPower: 11,
         hypercharge: !b.hasHypercharge,
       );
-      final trophyProx = (b.trophies / 1000.0).clamp(0.0, 1.2) * 38.0;
-      final powerBonus = b.power == 10
-          ? 34.0
-          : b.power == 9
-              ? 24.0
-              : b.power >= 8
-                  ? 12.0
-                  : 4.0;
-      final metaBonus = (b.metaWinRate - 48.0).clamp(-4.0, 10.0) * 1.8;
+      final proximityBonus = switch (b.power) {
+        10 => 38.0,
+        9 => 28.0,
+        8 => 16.0,
+        7 => 7.0,
+        _ => 3.0,
+      };
+      final trophyProx = ((b.trophies / 1000.0) * 0.65 + (b.highestTrophies / 1000.0) * 0.35)
+              .clamp(0.0, 1.15) *
+          22.0;
+      final recentPlays = playsByBrawler[b.id] ?? 0;
+      final playHistoryBonus = (recentPlays * 2.5).clamp(0.0, 10.0);
+      final roleCount = l11ByClass[b.className.toLowerCase()] ?? 0;
+      final coverageBonus = roleCount == 0
+          ? 10.0
+          : roleCount == 1
+              ? 7.0
+              : roleCount == 2
+                  ? 4.0
+                  : 1.0;
+      final metaBonus = (b.metaWinRate - 46.0).clamp(-3.0, 10.0) * 1.4;
+      final hcBonus = b.hasHypercharge ? (b.power >= 9 ? 11.0 : 5.0) : 0.0;
       final affordabilityBonus =
           resources.hasValues && resources.coins >= cost.coins && resources.powerPoints >= cost.powerPoints
-              ? 18.0
+              ? 12.0
               : 0.0;
-      final score = trophyProx + powerBonus + metaBonus + affordabilityBonus;
+
+      final score = proximityBonus +
+          trophyProx +
+          playHistoryBonus +
+          coverageBonus +
+          metaBonus +
+          hcBonus +
+          affordabilityBonus;
+
       if (score > bestScore) {
         bestScore = score;
         best = b;
         bestCost = cost;
+        if (b.power == 10 && b.hasHypercharge) {
+          bestReasonFa = 'فقط یک قدم تا لول ۱۱ با هایپرشارژ آماده';
+          bestReasonEn = 'One step to Level 11 with Hypercharge ready';
+        } else if (b.power == 10) {
+          bestReasonFa = 'کم‌ترین هزینه تا لول ۱۱ و آماده برای رنکد';
+          bestReasonEn = 'Lowest cost to finish Level 11 for Ranked';
+        } else if (roleCount <= 1 && b.power >= 9) {
+          bestReasonFa = 'پُر کردن کمبود کلاس ${b.className} در رنکد';
+          bestReasonEn = 'Fills Ranked ${b.className} roster gap';
+        } else if (recentPlays >= 2) {
+          bestReasonFa = 'پرکاربرد در بتل‌لاگ اخیر و نزدیک به مکس';
+          bestReasonEn = 'High recent battlelog usage & close to max';
+        } else {
+          bestReasonFa = 'تعادل خوب بین کاپ فعلی، سطح و متای سیزن';
+          bestReasonEn = 'Balanced proximity, trophies & season meta';
+        }
       }
     }
 
     if (best == null || bestCost == null) return null;
-    return (brawler: best, cost: bestCost, roiScore: bestScore);
+    return (
+      brawler: best,
+      cost: bestCost,
+      roiScore: bestScore,
+      reasonFa: bestReasonFa,
+      reasonEn: bestReasonEn,
+    );
   }
 
   /// December 2026 Season Balance Shifts for the diverging Buffs vs Nerfs chart.

@@ -10,7 +10,7 @@ import '../../core/widgets/obsidian_primitives.dart';
 import '../../core/widgets/visual_guides.dart';
 import '../../data/repositories/starriq_repository.dart';
 
-/// Clean v1.3.1 Player Tag onboarding & Account Restoration screen.
+/// Clean v1.4.0 Player Tag onboarding & Account Restoration screen.
 /// Zero Demo Login buttons, zero prefilled/hardcoded player tags, zero emojis.
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({super.key, required this.appState});

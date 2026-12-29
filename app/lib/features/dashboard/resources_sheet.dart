@@ -6,6 +6,8 @@ import '../../core/motion/starr_motion.dart';
 import '../../core/native/starr_native_bridge.dart';
 import '../../core/state/app_state.dart';
 import '../../core/theme/obsidian_theme.dart';
+import '../../core/utils/formatters.dart';
+import '../../core/widgets/ask_coach_sheet.dart';
 import '../../core/widgets/obsidian_primitives.dart';
 import '../../data/models/starriq_models.dart';
 import 'cosmetics_vault_sheet.dart';
@@ -306,11 +308,34 @@ class _ResourcesManagerSheetState extends State<_ResourcesManagerSheet> {
                       bling: int.tryParse(_blingCtrl.text.replaceAll(',', '').trim()) ?? 0,
                     );
                     widget.appState.saveResources(r);
+                    final parentCtx = Navigator.of(context).context;
                     Navigator.pop(context);
-                    widget.appState.openAiCoachWithPrompt(
-                      prompt: isRtl
-                          ? 'با این منابع (سکه: ${r.coins}، جم: ${r.gems}، پاورپوینت: ${r.powerPoints}، بلینگ: ${r.bling}) بهترین برنامه آپگرید اکانت من چیه؟'
-                          : 'With my recorded resources (Coins: ${r.coins}, Gems: ${r.gems}, PP: ${r.powerPoints}, Bling: ${r.bling}), what is my optimal upgrade budget plan?',
+                    showAskCoachSheet(
+                      parentCtx,
+                      widget.appState,
+                      CoachContextEntity(
+                        kind: 'resources',
+                        title: isRtl ? 'بودجه و منابع اکانت' : 'Account Resources',
+                        subtitle: isRtl
+                            ? '${StarrFormatters.formatInt(r.coins, isFa: true)} سکه • ${StarrFormatters.formatInt(r.gems, isFa: true)} جم'
+                            : '${r.coins} C • ${r.gems} G • ${r.powerPoints} PP',
+                        localAsset: AssetRegistry.coinSvg,
+                        accentColor: ObsidianColors.champagneGold,
+                        contextPrefixFa:
+                            'با این منابع واقعی اکانت (سکه: ${r.coins}، جم: ${r.gems}، پاورپوینت: ${r.powerPoints}، بلینگ: ${r.bling}):',
+                        contextPrefixEn:
+                            'With my recorded resources (Coins: ${r.coins}, Gems: ${r.gems}, PP: ${r.powerPoints}, Bling: ${r.bling}):',
+                        suggestionsFa: const [
+                          'بهترین برنامه آپگرید تا لول ۱۱ با این بودجه چیه؟',
+                          'اول گجت و استار پاور بخرم یا لول آپ کنم؟',
+                          'این جم‌ها رو برای چه آفری نگه دارم؟',
+                        ],
+                        suggestionsEn: const [
+                          'Optimal upgrade plan to Level 11 with this budget?',
+                          'Should I buy Gadgets/SPs or level up first?',
+                          'What shop offer should I save these gems for?',
+                        ],
+                      ),
                     );
                   },
                   child: Container(

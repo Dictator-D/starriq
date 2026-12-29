@@ -262,6 +262,43 @@ class ResourcesModel {
       };
 }
 
+class ProgressAlertEventModel {
+  const ProgressAlertEventModel({
+    required this.kind,
+    required this.titleFa,
+    required this.titleEn,
+    required this.bodyFa,
+    required this.bodyEn,
+    required this.route,
+    this.brawlerId,
+    this.brawlerName,
+    this.newLevel,
+  });
+
+  final String kind;
+  final String titleFa;
+  final String titleEn;
+  final String bodyFa;
+  final String bodyEn;
+  final String route;
+  final int? brawlerId;
+  final String? brawlerName;
+  final int? newLevel;
+
+  factory ProgressAlertEventModel.fromJson(Map<String, dynamic> json) =>
+      ProgressAlertEventModel(
+        kind: (json['kind'] as String?) ?? 'progress',
+        titleFa: (json['titleFa'] as String?) ?? '',
+        titleEn: (json['titleEn'] as String?) ?? '',
+        bodyFa: (json['bodyFa'] as String?) ?? '',
+        bodyEn: (json['bodyEn'] as String?) ?? '',
+        route: (json['route'] as String?) ?? 'dashboard',
+        brawlerId: (json['brawlerId'] as num?)?.toInt(),
+        brawlerName: json['brawlerName'] as String?,
+        newLevel: (json['newLevel'] as num?)?.toInt(),
+      );
+}
+
 class PlayerProfileModel {
   const PlayerProfileModel({
     required this.tag,
@@ -275,8 +312,10 @@ class PlayerProfileModel {
     required this.duoVictories,
     required this.rankedCurrentTier,
     required this.rankedCurrentElo,
+    this.rankedCurrentRankId,
     required this.rankedHighestTier,
     required this.rankedHighestElo,
+    this.rankedHighestRankId,
     required this.rankedCurrentEmblemUrl,
     required this.rankedHighestEmblemUrl,
     required this.fameTier,
@@ -289,7 +328,9 @@ class PlayerProfileModel {
     required this.ownedBrawlersCount,
     required this.power11Count,
     required this.hyperchargeCount,
+    this.maxWinStreak = 0,
     required this.brawlers,
+    this.progressEvents = const [],
     required this.fetchedAt,
     this.club,
     this.isDemo = false,
@@ -307,8 +348,10 @@ class PlayerProfileModel {
   final ClubModel? club;
   final String rankedCurrentTier;
   final int rankedCurrentElo;
+  final int? rankedCurrentRankId;
   final String rankedHighestTier;
   final int rankedHighestElo;
+  final int? rankedHighestRankId;
   final String rankedCurrentEmblemUrl;
   final String rankedHighestEmblemUrl;
   final String fameTier;
@@ -321,7 +364,9 @@ class PlayerProfileModel {
   final int ownedBrawlersCount;
   final int power11Count;
   final int hyperchargeCount;
+  final int maxWinStreak;
   final List<BrawlerModel> brawlers;
+  final List<ProgressAlertEventModel> progressEvents;
   final String fetchedAt;
   final bool isDemo;
 
@@ -345,8 +390,10 @@ class PlayerProfileModel {
         club: club,
         rankedCurrentTier: rankedCurrentTier ?? this.rankedCurrentTier,
         rankedCurrentElo: rankedCurrentElo,
+        rankedCurrentRankId: rankedCurrentRankId,
         rankedHighestTier: rankedHighestTier,
         rankedHighestElo: rankedHighestElo,
+        rankedHighestRankId: rankedHighestRankId,
         rankedCurrentEmblemUrl: rankedCurrentEmblemUrl,
         rankedHighestEmblemUrl: rankedHighestEmblemUrl,
         fameTier: fameTier ?? this.fameTier,
@@ -359,7 +406,9 @@ class PlayerProfileModel {
         ownedBrawlersCount: ownedBrawlersCount,
         power11Count: power11Count,
         hyperchargeCount: hyperchargeCount,
+        maxWinStreak: maxWinStreak,
         brawlers: brawlers,
+        progressEvents: progressEvents,
         fetchedAt: fetchedAt,
         isDemo: isDemo,
       );
@@ -391,8 +440,10 @@ class PlayerProfileModel {
       club: club,
       rankedCurrentTier: (ranked['currentTier'] as String?) ?? '',
       rankedCurrentElo: (ranked['currentElo'] as num?)?.toInt() ?? 0,
+      rankedCurrentRankId: (ranked['currentRankId'] as num?)?.toInt(),
       rankedHighestTier: (ranked['highestTier'] as String?) ?? '',
       rankedHighestElo: (ranked['highestElo'] as num?)?.toInt() ?? 0,
+      rankedHighestRankId: (ranked['highestRankId'] as num?)?.toInt(),
       rankedCurrentEmblemUrl: (ranked['currentEmblemUrl'] as String?) ?? '',
       rankedHighestEmblemUrl: (ranked['highestEmblemUrl'] as String?) ?? '',
       fameTier: (fame['tier'] as String?) ?? '',
@@ -405,8 +456,12 @@ class PlayerProfileModel {
       ownedBrawlersCount: (json['ownedBrawlersCount'] as num?)?.toInt() ?? 0,
       power11Count: (json['power11Count'] as num?)?.toInt() ?? 0,
       hyperchargeCount: (json['hyperchargeCount'] as num?)?.toInt() ?? 0,
+      maxWinStreak: (json['maxWinStreak'] as num?)?.toInt() ?? 0,
       brawlers: ((json['brawlers'] as List?) ?? const [])
           .map((e) => BrawlerModel.fromJson(Map<String, dynamic>.from(e as Map)))
+          .toList(),
+      progressEvents: ((json['progressEvents'] as List?) ?? const [])
+          .map((e) => ProgressAlertEventModel.fromJson(Map<String, dynamic>.from(e as Map)))
           .toList(),
       fetchedAt: (json['fetchedAt'] as String?) ?? DateTime.now().toIso8601String(),
       isDemo: (json['isDemo'] as bool?) ?? false,
@@ -428,8 +483,10 @@ class PlayerProfileModel {
           'ranked': {
             'currentTier': rankedCurrentTier,
             'currentElo': rankedCurrentElo,
+            if (rankedCurrentRankId != null) 'currentRankId': rankedCurrentRankId,
             'highestTier': rankedHighestTier,
             'highestElo': rankedHighestElo,
+            if (rankedHighestRankId != null) 'highestRankId': rankedHighestRankId,
             'currentEmblemUrl': rankedCurrentEmblemUrl,
             'highestEmblemUrl': rankedHighestEmblemUrl,
           },
@@ -442,6 +499,7 @@ class PlayerProfileModel {
         'ownedBrawlersCount': ownedBrawlersCount,
         'power11Count': power11Count,
         'hyperchargeCount': hyperchargeCount,
+        'maxWinStreak': maxWinStreak,
         'brawlers': brawlers.map((e) => e.toJson()).toList(),
         'fetchedAt': fetchedAt,
         'isDemo': isDemo,

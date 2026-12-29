@@ -6,6 +6,8 @@ import '../../core/l10n/generated/app_localizations.dart';
 import '../../core/motion/starr_motion.dart';
 import '../../core/state/app_state.dart';
 import '../../core/theme/obsidian_theme.dart';
+import '../../core/utils/formatters.dart';
+import '../../core/widgets/ask_coach_sheet.dart';
 import '../../core/widgets/obsidian_primitives.dart';
 import '../../data/repositories/progression_data.dart';
 
@@ -118,17 +120,32 @@ class StatsHubScreen extends StatelessWidget {
                       title: l10n.chartTrophyTrend,
                       subtitle: snapshots.length >= 2
                           ? (isRtl
-                              ? 'تغییر کل ذخیره شده: ${appState.historyStats.sessionTrophyDelta >= 0 ? '+' : ''}${appState.historyStats.sessionTrophyDelta}'
+                              ? 'تغییر کل ذخیره شده: ${appState.historyStats.sessionTrophyDelta >= 0 ? '+' : ''}${StarrFormatters.formatInt(appState.historyStats.sessionTrophyDelta, isFa: true)}'
                               : 'Stored Delta: ${appState.historyStats.sessionTrophyDelta >= 0 ? '+' : ''}${appState.historyStats.sessionTrophyDelta}')
                           : null,
-                      onAskCoach: () {
-                        Navigator.pop(context);
-                        appState.openAiCoachWithPrompt(
-                          prompt: isRtl
-                              ? 'روند کاپ اخیر اکانت منو بررسی کن و بگو چطور صعود پایدارتری داشته باشم.'
-                              : 'Analyze my recent trophy trend and give me a steady climbing plan.',
-                        );
-                      },
+                      onAskCoach: () => showAskCoachSheet(
+                        context,
+                        appState,
+                        CoachContextEntity(
+                          kind: 'chart_trophy',
+                          title: l10n.chartTrophyTrend,
+                          subtitle: isRtl
+                              ? '${StarrFormatters.formatInt(player.trophies, isFa: true)} کاپ فعلی'
+                              : '${player.trophies} current trophies',
+                          iconData: Icons.show_chart_rounded,
+                          accentColor: ObsidianColors.champagneGold,
+                          suggestionsFa: const [
+                            'چطور روند صعودم رو پایدارتر کنم؟',
+                            'تغییرات کاپ اخیرم طبیعی بوده؟',
+                            'هدف کاپ بعدی من چی باشه بهتره؟',
+                          ],
+                          suggestionsEn: const [
+                            'How do I make my trophy climb steadier?',
+                            'Are my recent swings healthy?',
+                            'What realistic next trophy goal should I set?',
+                          ],
+                        ),
+                      ),
                       child: snapshots.length < 2
                           ? Padding(
                               padding: const EdgeInsets.symmetric(vertical: 18),
@@ -206,14 +223,29 @@ class StatsHubScreen extends StatelessWidget {
                     // 2. Nearest to 1,000 / Prestige 1
                     _ChartShell(
                       title: l10n.chartPrestigeProx,
-                      onAskCoach: () {
-                        Navigator.pop(context);
-                        appState.openAiCoachWithPrompt(
-                          prompt: isRtl
-                              ? 'کدوم براولر من سریع‌تر به ۱,۰۰۰ کاپ و پرستیژ ۱ می‌رسه؟'
-                              : 'Which of my brawlers reaches 1,000 trophies / Prestige 1 fastest?',
-                        );
-                      },
+                      onAskCoach: () => showAskCoachSheet(
+                        context,
+                        appState,
+                        CoachContextEntity(
+                          kind: 'chart_prestige',
+                          title: l10n.chartPrestigeProx,
+                          subtitle: topNearest.isNotEmpty
+                              ? '${topNearest.first.name} (${StarrFormatters.formatInt(topNearest.first.trophies, isFa: isRtl)})'
+                              : l10n.prestigeTitle,
+                          iconUrl: topNearest.isNotEmpty ? topNearest.first.portraitUrl : null,
+                          accentColor: ObsidianColors.champagneGold,
+                          suggestionsFa: const [
+                            'کدوم براولر من سریع‌تر به ۱,۰۰۰ کاپ می‌رسه؟',
+                            'تیم مناسب برای پوش براولر اول لیست چیه؟',
+                            'چطور ریسک تیلت نزدیک ۱,۰۰۰ رو کم کنم؟',
+                          ],
+                          suggestionsEn: const [
+                            'Which brawler hits 1,000 trophies fastest?',
+                            'Best team for the top candidate?',
+                            'How do I reduce tilt risk near 1,000?',
+                          ],
+                        ),
+                      ),
                       child: topNearest.isEmpty
                           ? Text(
                               isRtl
@@ -229,13 +261,16 @@ class StatsHubScreen extends StatelessWidget {
                                   padding: const EdgeInsets.only(bottom: 10),
                                   child: Row(
                                     children: [
-                                      StarrNetworkImage(
-                                        url: b.portraitUrl,
-                                        width: 30,
-                                        height: 30,
-                                        borderRadius: 8,
+                                      ClipRRect(
+                                        borderRadius: BorderRadius.circular(14),
+                                        child: StarrNetworkImage(
+                                          url: b.portraitUrl,
+                                          width: 34,
+                                          height: 34,
+                                          fit: BoxFit.cover,
+                                        ),
                                       ),
-                                      const SizedBox(width: 8),
+                                      const SizedBox(width: 9),
                                       Expanded(
                                         child: Column(
                                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -243,9 +278,36 @@ class StatsHubScreen extends StatelessWidget {
                                             Row(
                                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                               children: [
-                                                LtrText(
-                                                  b.name,
-                                                  style: ObsidianTypography.labelSmall(locale, color: primaryInk),
+                                                Flexible(
+                                                  child: Row(
+                                                    mainAxisSize: MainAxisSize.min,
+                                                    children: [
+                                                      LtrText(
+                                                        b.name,
+                                                        style: ObsidianTypography.labelSmall(locale, color: primaryInk),
+                                                      ),
+                                                      const SizedBox(width: 6),
+                                                      Container(
+                                                        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                                                        decoration: BoxDecoration(
+                                                          color: (b.power >= 11
+                                                                  ? ObsidianColors.emeraldMint
+                                                                  : ObsidianColors.champagneGold)
+                                                              .withValues(alpha: 0.14),
+                                                          borderRadius: BorderRadius.circular(99),
+                                                        ),
+                                                        child: Text(
+                                                          StarrFormatters.formatPowerLabel(b.power, isFa: isRtl),
+                                                          style: ObsidianTypography.microBadge(
+                                                            locale,
+                                                            color: b.power >= 11
+                                                                ? ObsidianColors.emeraldMint
+                                                                : ObsidianColors.champagneGold,
+                                                          ).copyWith(fontSize: 9.2),
+                                                        ),
+                                                      ),
+                                                    ],
+                                                  ),
                                                 ),
                                                 LtrText(
                                                   '${b.trophies}  (-$gap)',
@@ -256,7 +318,7 @@ class StatsHubScreen extends StatelessWidget {
                                                 ),
                                               ],
                                             ),
-                                            const SizedBox(height: 4),
+                                            const SizedBox(height: 5),
                                             ClipRRect(
                                               borderRadius: BorderRadius.circular(99),
                                               child: LinearProgressIndicator(
@@ -284,26 +346,41 @@ class StatsHubScreen extends StatelessWidget {
 
                     const SizedBox(height: 14),
 
-                    // 3. Power Level Distribution
+                    // 3. Power Level Distribution (Persian لول ۱۱/۱۰/۹/۸ و پایین‌تر!)
                     _ChartShell(
                       title: l10n.chartPowerDist,
-                      onAskCoach: () {
-                        Navigator.pop(context);
-                        appState.openAiCoachWithPrompt(
-                          prompt: isRtl
-                              ? 'توزیع لول براولرهامو بررسی کن و بگو کدوم لول‌ها اولویت آپگرید دارند.'
-                              : 'Review my brawler power distribution and suggest upgrade priorities.',
-                        );
-                      },
+                      onAskCoach: () => showAskCoachSheet(
+                        context,
+                        appState,
+                        CoachContextEntity(
+                          kind: 'chart_power',
+                          title: l10n.chartPowerDist,
+                          subtitle: isRtl
+                              ? '${StarrFormatters.formatInt(p11, isFa: true)} در لول ۱۱ • ${StarrFormatters.formatInt(p10, isFa: true)} در لول ۱۰'
+                              : '$p11 at P11 • $p10 at P10',
+                          iconData: Icons.bar_chart_rounded,
+                          accentColor: ObsidianColors.emeraldMint,
+                          suggestionsFa: const [
+                            'کدوم براولرهای لول ۱۰ رو اول برسونم لول ۱۱؟',
+                            'توزیع فعلی راستر من برای رنکد کافیه؟',
+                            'بودجه سکه و پاورپوینت رو چطور تقسیم کنم؟',
+                          ],
+                          suggestionsEn: const [
+                            'Which P10 brawlers should I finish to P11 first?',
+                            'Is my current roster depth enough for Ranked?',
+                            'How should I split my Coins & Power Points?',
+                          ],
+                        ),
+                      ),
                       child: Column(
                         children: [
-                          _DistBar(label: 'P11', count: p11, total: total, color: ObsidianColors.emeraldMint),
+                          _DistBar(label: StarrFormatters.formatPowerLabel(11, isFa: isRtl), count: p11, total: total, color: ObsidianColors.emeraldMint),
                           const SizedBox(height: 8),
-                          _DistBar(label: 'P10', count: p10, total: total, color: ObsidianColors.champagneGold),
+                          _DistBar(label: StarrFormatters.formatPowerLabel(10, isFa: isRtl), count: p10, total: total, color: ObsidianColors.champagneGold),
                           const SizedBox(height: 8),
-                          _DistBar(label: 'P9', count: p9, total: total, color: ObsidianColors.royalSapphire),
+                          _DistBar(label: StarrFormatters.formatPowerLabel(9, isFa: isRtl), count: p9, total: total, color: ObsidianColors.royalSapphire),
                           const SizedBox(height: 8),
-                          _DistBar(label: '≤ P8', count: pLow, total: total, color: ObsidianColors.textMuted),
+                          _DistBar(label: StarrFormatters.formatPowerLabel(8, isFa: isRtl, orLower: true), count: pLow, total: total, color: ObsidianColors.textMuted),
                         ],
                       ),
                     ),
@@ -313,14 +390,29 @@ class StatsHubScreen extends StatelessWidget {
                     // 4. Mode Win Rates
                     _ChartShell(
                       title: l10n.chartModeWinRate,
-                      onAskCoach: () {
-                        Navigator.pop(context);
-                        appState.openAiCoachWithPrompt(
-                          prompt: isRtl
-                              ? 'وین‌ریت من توی مودهای مختلف چطوره و کدوم مود رو کمتر بازی کنم؟'
-                              : 'Analyze my win rate across game modes and tell me which mode to focus on.',
-                        );
-                      },
+                      onAskCoach: () => showAskCoachSheet(
+                        context,
+                        appState,
+                        CoachContextEntity(
+                          kind: 'chart_modes',
+                          title: l10n.chartModeWinRate,
+                          subtitle: modes.isNotEmpty
+                              ? _localizeMode(modes.first.mode, isRtl)
+                              : (isRtl ? 'آمار مودها' : 'Mode Stats'),
+                          iconData: Icons.sports_esports_rounded,
+                          accentColor: ObsidianColors.tacticalTeal,
+                          suggestionsFa: const [
+                            'روی کدوم مود تمرکز کنم وین‌ریتم بالاتر بره؟',
+                            'کدوم مود بیشترین باخت رو برام داره؟',
+                            'بهترین ترکیب ۳نفره برای مود قوی‌م چیه؟',
+                          ],
+                          suggestionsEn: const [
+                            'Which mode gives me the highest win rate?',
+                            'Which mode should I avoid right now?',
+                            'Best trio for my strongest mode?',
+                          ],
+                        ),
+                      ),
                       child: modes.isEmpty
                           ? Text(
                               isRtl
@@ -379,20 +471,33 @@ class StatsHubScreen extends StatelessWidget {
 
                     const SizedBox(height: 14),
 
-                    // 5. Season Balance Shifts (Diverging Buff vs Nerf + Gold P11 dot!)
+                    // 5. Season Balance Shifts (Diverging Buff vs Nerf + Soft Capsule Portraits + Unclipped Level 11 Dot)
                     _ChartShell(
                       title: l10n.chartBalanceShift,
                       subtitle: isRtl
-                          ? 'نقطه طلایی = این براولر را در پاور ۱۱ داری'
-                          : 'Gold dot = Owned at Power 11',
-                      onAskCoach: () {
-                        Navigator.pop(context);
-                        appState.openAiCoachWithPrompt(
-                          prompt: isRtl
-                              ? 'تغییرات بالانس این سیزن روی کدوم براولرهای مکس من بیشترین تاثیر رو داره؟'
-                              : 'How do this season’s balance changes affect my maxed brawlers?',
-                        );
-                      },
+                          ? 'نقطه طلایی = این براولر را در لول ۱۱ داری'
+                          : 'Gold dot = Owned at Level 11',
+                      onAskCoach: () => showAskCoachSheet(
+                        context,
+                        appState,
+                        CoachContextEntity(
+                          kind: 'chart_balance',
+                          title: l10n.chartBalanceShift,
+                          subtitle: isRtl ? 'تغییرات باف و نرف سیزن' : 'Season Buffs & Nerfs',
+                          iconData: Icons.balance_rounded,
+                          accentColor: ObsidianColors.champagneGold,
+                          suggestionsFa: const [
+                            'تغییرات بالانس این سیزن روی براولرهای لول ۱۱ من چه اثری داره؟',
+                            'بعد از نرف‌های اخیر چه پیک‌هایی رو جایگزین کنم؟',
+                            'کدوم براولر باف‌شده ارزش آپگرید داره؟',
+                          ],
+                          suggestionsEn: const [
+                            'How do season balance shifts affect my Level 11 picks?',
+                            'What replacements work for nerfed picks?',
+                            'Which buffed brawler is worth upgrading?',
+                          ],
+                        ),
+                      ),
                       child: Column(
                         children: ProgressionData.seasonBalanceShifts.map((s) {
                           final isBuff = s.impactPct >= 0;
@@ -403,30 +508,37 @@ class StatsHubScreen extends StatelessWidget {
                             padding: const EdgeInsets.only(bottom: 10),
                             child: Row(
                               children: [
-                                Stack(
-                                  clipBehavior: Clip.none,
-                                  children: [
-                                    StarrNetworkImage(
-                                      url: AssetRegistry.brawlerPortrait(s.brawlerId),
-                                      width: 28,
-                                      height: 28,
-                                      borderRadius: 7,
-                                    ),
-                                    if (hasP11)
-                                      Positioned(
-                                        right: -2,
-                                        bottom: -2,
-                                        child: Container(
-                                          width: 10,
-                                          height: 10,
-                                          decoration: BoxDecoration(
-                                            color: ObsidianColors.champagneGold,
-                                            shape: BoxShape.circle,
-                                            border: Border.all(color: Colors.black, width: 1.4),
-                                          ),
+                                SizedBox(
+                                  width: 34,
+                                  height: 34,
+                                  child: Stack(
+                                    clipBehavior: Clip.none,
+                                    children: [
+                                      ClipRRect(
+                                        borderRadius: BorderRadius.circular(14),
+                                        child: StarrNetworkImage(
+                                          url: AssetRegistry.brawlerPortrait(s.brawlerId),
+                                          width: 32,
+                                          height: 32,
+                                          fit: BoxFit.cover,
                                         ),
                                       ),
-                                  ],
+                                      if (hasP11)
+                                        Positioned(
+                                          right: -1,
+                                          bottom: -1,
+                                          child: Container(
+                                            width: 11,
+                                            height: 11,
+                                            decoration: BoxDecoration(
+                                              color: ObsidianColors.champagneGold,
+                                              shape: BoxShape.circle,
+                                              border: Border.all(color: Colors.black, width: 1.5),
+                                            ),
+                                          ),
+                                        ),
+                                    ],
+                                  ),
                                 ),
                                 const SizedBox(width: 8),
                                 SizedBox(
@@ -530,54 +642,66 @@ class _ChartShell extends StatelessWidget {
     final primaryInk = isLight ? ObsidianColors.lightInkPrimary : ObsidianColors.textPrimary;
     final secondaryInk = isLight ? ObsidianColors.lightInkSecondary : ObsidianColors.textSecondary;
 
-    return GlassCard(
-      borderRadius: 20,
-      padding: const EdgeInsets.all(15),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(title, style: ObsidianTypography.titleMedium(locale, color: primaryInk)),
-                    if (subtitle != null) ...[
-                      const SizedBox(height: 2),
-                      Text(subtitle!, style: ObsidianTypography.microBadge(locale, color: secondaryInk)),
-                    ],
-                  ],
-                ),
-              ),
-              StarrPressable(
-                borderRadius: 9,
-                onTap: onAskCoach,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-                  decoration: BoxDecoration(
-                    color: ObsidianColors.tacticalTeal.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(9),
-                    border: Border.all(color: ObsidianColors.tacticalTeal.withValues(alpha: 0.3)),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
+    return TweenAnimationBuilder<double>(
+      duration: const Duration(milliseconds: 340),
+      curve: Curves.easeOutCubic,
+      tween: Tween(begin: 0.0, end: 1.0),
+      builder: (_, v, childWidget) => Opacity(
+        opacity: v,
+        child: Transform.translate(
+          offset: Offset(0, 10 * (1 - v)),
+          child: childWidget,
+        ),
+      ),
+      child: GlassCard(
+        borderRadius: 20,
+        padding: const EdgeInsets.all(15),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Icon(Icons.auto_graph_rounded, size: 13, color: ObsidianColors.tacticalTeal),
-                      const SizedBox(width: 4),
-                      Text(
-                        Localizations.localeOf(context).languageCode == 'fa' ? 'تحلیل' : 'Coach',
-                        style: ObsidianTypography.microBadge(locale, color: ObsidianColors.tacticalTeal),
-                      ),
+                      Text(title, style: ObsidianTypography.titleMedium(locale, color: primaryInk)),
+                      if (subtitle != null) ...[
+                        const SizedBox(height: 2),
+                        Text(subtitle!, style: ObsidianTypography.microBadge(locale, color: secondaryInk)),
+                      ],
                     ],
                   ),
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          child,
-        ],
+                Tooltip(
+                  message: Localizations.localeOf(context).languageCode == 'fa'
+                      ? 'پرسش از مربی StarrIQ'
+                      : 'Ask StarrIQ Coach',
+                  child: StarrPressable(
+                    borderRadius: 99,
+                    onTap: onAskCoach,
+                    child: Container(
+                      width: 32,
+                      height: 32,
+                      decoration: BoxDecoration(
+                        color: ObsidianColors.tacticalTeal.withValues(alpha: 0.12),
+                        shape: BoxShape.circle,
+                        border: Border.all(color: ObsidianColors.tacticalTeal.withValues(alpha: 0.3)),
+                      ),
+                      child: const Icon(
+                        Icons.auto_awesome_rounded,
+                        size: 15,
+                        color: ObsidianColors.tacticalTeal,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            child,
+          ],
+        ),
       ),
     );
   }
@@ -598,13 +722,23 @@ class _DistBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final locale = Localizations.localeOf(context);
     final isLight = Theme.of(context).brightness == Brightness.light;
+    final isFa = locale.languageCode == 'fa';
     return Row(
       children: [
         SizedBox(
-          width: 40,
-          child: LtrText(label, style: ObsidianTypography.mono(fontSize: 11.5, color: color)),
+          width: isFa ? 98 : 48,
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: isFa
+                ? ObsidianTypography.microBadge(locale, color: color).copyWith(fontSize: 10.5)
+                : ObsidianTypography.mono(fontSize: 11.5, color: color),
+          ),
         ),
+        const SizedBox(width: 6),
         Expanded(
           child: ClipRRect(
             borderRadius: BorderRadius.circular(99),
@@ -618,9 +752,9 @@ class _DistBar extends StatelessWidget {
         ),
         const SizedBox(width: 8),
         SizedBox(
-          width: 42,
-          child: LtrText(
-            '$count',
+          width: 40,
+          child: Text(
+            StarrFormatters.formatInt(count, isFa: isFa),
             textAlign: TextAlign.end,
             style: ObsidianTypography.mono(fontSize: 12, color: color),
           ),

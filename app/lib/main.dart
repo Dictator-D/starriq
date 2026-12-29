@@ -74,20 +74,82 @@ class _MainShell extends StatefulWidget {
   State<_MainShell> createState() => _MainShellState();
 }
 
-class _MainShellState extends State<_MainShell> {
+class _MainShellState extends State<_MainShell> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     widget.appState.addListener(_onStateChange);
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     widget.appState.removeListener(_onStateChange);
     super.dispose();
   }
 
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && widget.appState.isConnected) {
+      widget.appState.refreshAccount(silent: true, bypassCache: true);
+    }
+  }
+
   void _onStateChange() {
+    final alert = widget.appState.consumePendingProgressAlert();
+    if (alert != null && mounted) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        final isRtl = widget.appState.isRtl;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            behavior: SnackBarBehavior.floating,
+            margin: const EdgeInsets.fromLTRB(16, 0, 16, 98),
+            backgroundColor: ObsidianColors.surfaceElevated,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+              side: const BorderSide(color: ObsidianColors.champagneGold),
+            ),
+            content: Row(
+              children: [
+                const Icon(Icons.workspace_premium_rounded, color: ObsidianColors.champagneGold, size: 22),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        isRtl ? alert.titleFa : alert.titleEn,
+                        style: const TextStyle(
+                          color: ObsidianColors.champagneGold,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 12.5,
+                        ),
+                      ),
+                      Text(
+                        isRtl ? alert.bodyFa : alert.bodyEn,
+                        style: const TextStyle(
+                          color: ObsidianColors.textPrimary,
+                          fontSize: 11.5,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            action: SnackBarAction(
+              label: isRtl ? 'مشاهده' : 'View',
+              textColor: ObsidianColors.champagneGold,
+              onPressed: () => widget.appState.navigateToRoute(alert.route),
+            ),
+          ),
+        );
+      });
+    }
+
     final route = widget.appState.consumePendingPushRoute();
     if (route == null || !mounted) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -99,7 +161,26 @@ class _MainShellState extends State<_MainShell> {
         _ => null,
       };
       if (page != null) {
-        Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
+        Navigator.of(context).push(
+          PageRouteBuilder<void>(
+            transitionDuration: const Duration(milliseconds: 240),
+            reverseTransitionDuration: const Duration(milliseconds: 190),
+            pageBuilder: (_, _, _) => page,
+            transitionsBuilder: (_, animation, _, child) {
+              final curved = CurvedAnimation(parent: animation, curve: Curves.easeOutCubic);
+              return FadeTransition(
+                opacity: curved,
+                child: SlideTransition(
+                  position: Tween<Offset>(
+                    begin: const Offset(0, 0.03),
+                    end: Offset.zero,
+                  ).animate(curved),
+                  child: child,
+                ),
+              );
+            },
+          ),
+        );
       }
     });
   }

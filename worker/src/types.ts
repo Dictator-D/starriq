@@ -73,6 +73,19 @@ export interface PlayerBrawlerEnriched {
   maxWinStreak?: number;
 }
 
+export interface ProgressAlertEvent {
+  kind: "prestige_up" | "new_prestige_total" | "ranked_up" | "fame_up" | "new_l11" | "trophy_milestone";
+  titleFa: string;
+  titleEn: string;
+  bodyFa: string;
+  bodyEn: string;
+  brawlerId?: number;
+  brawlerName?: string;
+  newLevel?: number;
+  route: string;
+  detectedAt: string;
+}
+
 export interface EnrichedPlayerProfile {
   tag: string;
   name: string;
@@ -96,8 +109,10 @@ export interface EnrichedPlayerProfile {
   ranked: {
     currentTier: string;
     currentElo: number;
+    currentRankId?: number | null;
     highestTier: string;
     highestElo: number;
+    highestRankId?: number | null;
     currentEmblemUrl: string;
     highestEmblemUrl: string;
   } | null;
@@ -123,7 +138,9 @@ export interface EnrichedPlayerProfile {
   ownedBrawlersCount: number;
   power11Count: number;
   hyperchargeCount: number;
+  maxWinStreak?: number;
   brawlers: PlayerBrawlerEnriched[];
+  progressEvents?: ProgressAlertEvent[];
   fetchedAt: string;
   source: "live_api" | "edge_cache" | "kv_cache";
 }

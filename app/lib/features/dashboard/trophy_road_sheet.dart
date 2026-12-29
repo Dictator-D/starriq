@@ -5,6 +5,8 @@ import '../../core/l10n/generated/app_localizations.dart';
 import '../../core/motion/starr_motion.dart';
 import '../../core/state/app_state.dart';
 import '../../core/theme/obsidian_theme.dart';
+import '../../core/utils/formatters.dart';
+import '../../core/widgets/ask_coach_sheet.dart';
 import '../../core/widgets/obsidian_primitives.dart';
 import '../../data/models/starriq_models.dart';
 import '../../data/repositories/progression_data.dart';
@@ -140,11 +142,30 @@ class _TrophyRoadSheetState extends State<_TrophyRoadSheet> {
                 return StarrPressable(
                   borderRadius: 14,
                   onTap: () {
+                    final parentCtx = Navigator.of(context).context;
                     Navigator.pop(context);
-                    widget.appState.openAiCoachWithPrompt(
-                      prompt: isRtl
-                          ? 'برای رسیدن به جایزه ${_fmt(m.trophies)} کاپ ($label) توی تروفی رود چه برنامه‌ای پیشنهاد می‌دی؟'
-                          : 'What is the fastest path to the ${_fmt(m.trophies)} Trophy Road milestone ($label)?',
+                    showAskCoachSheet(
+                      parentCtx,
+                      widget.appState,
+                      CoachContextEntity(
+                        kind: 'trophy_road',
+                        title: isRtl
+                            ? 'جایزه ${StarrFormatters.formatInt(m.trophies, isFa: true)} کاپ'
+                            : '${_fmt(m.trophies)} Trophies',
+                        subtitle: label,
+                        iconUrl: m.iconUrl,
+                        accentColor: ObsidianColors.champagneGold,
+                        suggestionsFa: [
+                          'سریع‌ترین مسیر برای رسیدن به ${_fmt(m.trophies)} کاپ چیه؟',
+                          'با کدوم براولرهای اکانتم زودتر به این جایزه می‌رسم؟',
+                          'این جایزه ارزش پوش دادن سریع رو داره؟',
+                        ],
+                        suggestionsEn: [
+                          'Fastest path to the ${_fmt(m.trophies)} milestone?',
+                          'Which owned brawlers close this trophy gap fastest?',
+                          'Is pushing hard for this reward worth it?',
+                        ],
+                      ),
                     );
                   },
                   child: Container(
