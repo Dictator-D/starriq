@@ -1,12 +1,16 @@
 import 'dart:math' as math;
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import '../motion/starr_motion.dart';
 import '../services/asset_preloader_service.dart';
 import '../theme/obsidian_theme.dart';
 
-/// Solid matte Obsidian canvas (#0B0E14) — zero neon radial haze.
+/// Atmospheric Composite Canvas (v1.3.0):
+/// Dark mode layers subtle Midnight Sapphire (#101B30) & Warm Obsidian Gold (#1B160B)
+/// radial mesh over the top 220px fading smoothly into Deep Canvas (#070A10).
+/// Light mode uses crisp Porcelain Tactical (#F3F5F9).
 class ObsidianCanvas extends StatelessWidget {
   const ObsidianCanvas({super.key, required this.child});
 
@@ -14,22 +18,73 @@ class ObsidianCanvas extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ColoredBox(
-      color: ObsidianColors.canvasPrimary,
-      child: child,
+    final isLight = Theme.of(context).brightness == Brightness.light;
+    if (isLight) {
+      return ColoredBox(
+        color: ObsidianColors.lightCanvasDeep,
+        child: child,
+      );
+    }
+
+    return Stack(
+      children: [
+        const Positioned.fill(
+          child: ColoredBox(color: ObsidianColors.canvasDeep),
+        ),
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          height: 240,
+          child: IgnorePointer(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: RadialGradient(
+                  center: const Alignment(-0.75, -0.9),
+                  radius: 1.35,
+                  colors: [
+                    const Color(0xFF101B30).withValues(alpha: 0.52),
+                    ObsidianColors.canvasDeep.withValues(alpha: 0.0),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          height: 220,
+          child: IgnorePointer(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: RadialGradient(
+                  center: const Alignment(0.85, -1.0),
+                  radius: 1.15,
+                  colors: [
+                    const Color(0xFF1B160B).withValues(alpha: 0.34),
+                    ObsidianColors.canvasDeep.withValues(alpha: 0.0),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+        Positioned.fill(child: child),
+      ],
     );
   }
 }
 
-/// Crisp matte surface card (#141923) with 1px solid border (#232A38).
-/// Replaces heavy neon blurs and rainbow gradient strokes.
+/// Hairline-bordered composite tactical card adapting cleanly to Dark & Light themes.
 class GlassCard extends StatelessWidget {
   const GlassCard({
     super.key,
     required this.child,
     this.borderRadius = ObsidianRadii.card,
-    this.padding = const EdgeInsets.all(14),
-    this.fillColor = ObsidianColors.surfaceLevel1,
+    this.padding = const EdgeInsets.all(16),
+    this.fillColor,
     this.borderColor,
     this.borderGradient,
     this.blurSigma = 0.0,
@@ -40,26 +95,49 @@ class GlassCard extends StatelessWidget {
   final Widget child;
   final double borderRadius;
   final EdgeInsetsGeometry padding;
-  final Color fillColor;
+  final Color? fillColor;
   final Color? borderColor;
-  final Gradient? borderGradient; // Kept optional for source compatibility, ignored unless matte
+  final Gradient? borderGradient;
   final double blurSigma;
   final double? width;
   final double? height;
 
   @override
   Widget build(BuildContext context) {
+    final isLight = Theme.of(context).brightness == Brightness.light;
+    final resolvedFill = fillColor ??
+        (isLight ? ObsidianColors.lightSurfacePrimary : ObsidianColors.surfacePrimary);
+    final resolvedBorder = borderColor ??
+        (isLight ? ObsidianColors.lightBorder : ObsidianColors.borderSubtle);
+
+    if (borderColor == null && !isLight) {
+      return Container(
+        width: width,
+        height: height,
+        decoration: BoxDecoration(
+          gradient: borderGradient ?? ObsidianColors.cardBorderGradient,
+          borderRadius: BorderRadius.circular(borderRadius),
+        ),
+        padding: const EdgeInsets.all(1.0),
+        child: Container(
+          padding: padding,
+          decoration: BoxDecoration(
+            color: resolvedFill,
+            borderRadius: BorderRadius.circular((borderRadius - 1).clamp(4, 48)),
+          ),
+          child: child,
+        ),
+      );
+    }
+
     return Container(
       width: width,
       height: height,
       padding: padding,
       decoration: BoxDecoration(
-        color: fillColor,
+        color: resolvedFill,
         borderRadius: BorderRadius.circular(borderRadius),
-        border: Border.all(
-          color: borderColor ?? ObsidianColors.borderSubtle,
-          width: 1.0,
-        ),
+        border: Border.all(color: resolvedBorder, width: 1.0),
       ),
       child: child,
     );
@@ -98,7 +176,7 @@ class LtrText extends StatelessWidget {
   }
 }
 
-/// Clean matte CTA button (#38BDF8 or #F5B942) with crisp edges and zero heavy outer glow.
+/// Clean matte CTA button respecting Dark/Light tactical contrast.
 class PrimaryGradientButton extends StatelessWidget {
   const PrimaryGradientButton({
     super.key,
@@ -109,7 +187,7 @@ class PrimaryGradientButton extends StatelessWidget {
     this.backgroundColor,
     this.glowColor = Colors.transparent,
     this.height = 48,
-    this.textColor = ObsidianColors.canvasPrimary,
+    this.textColor = ObsidianColors.inkOnGold,
     this.isLoading = false,
   });
 
@@ -128,8 +206,8 @@ class PrimaryGradientButton extends StatelessWidget {
     final locale = Localizations.localeOf(context);
     final bg = backgroundColor ??
         (gradient == ObsidianColors.solarGoldGradient
-            ? ObsidianColors.matteGold
-            : ObsidianColors.matteCyan);
+            ? ObsidianColors.champagneGold
+            : ObsidianColors.tacticalTeal);
     return StarrPressable(
       borderRadius: ObsidianRadii.control,
       hapticStyle: 'medium',
@@ -167,7 +245,7 @@ class PrimaryGradientButton extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: ObsidianTypography.bodyMedium(locale, color: textColor).copyWith(
                         fontWeight: FontWeight.w800,
-                        fontSize: 14,
+                        fontSize: 13.5,
                       ),
                     ),
                   ),
@@ -200,7 +278,7 @@ class StarrNetworkImage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final child = url.isEmpty
-        ? _fallback()
+        ? _fallback(context)
         : CachedNetworkImage(
             imageUrl: url,
             cacheManager: AssetPreloaderService.cacheManager,
@@ -212,7 +290,7 @@ class StarrNetworkImage extends StatelessWidget {
               height: height,
               borderRadius: borderRadius > 0 ? borderRadius : 10,
             ),
-            errorWidget: (_, _, _) => _fallback(),
+            errorWidget: (_, _, _) => _fallback(context),
             fadeInDuration: const Duration(milliseconds: 120),
           );
 
@@ -225,13 +303,14 @@ class StarrNetworkImage extends StatelessWidget {
     return child;
   }
 
-  Widget _fallback() {
+  Widget _fallback(BuildContext context) {
+    final isLight = Theme.of(context).brightness == Brightness.light;
     return Container(
       width: width,
       height: height,
       padding: EdgeInsets.all((math.min(width, height) * 0.16).clamp(2, 12)),
       decoration: BoxDecoration(
-        color: ObsidianColors.surfaceLevel2,
+        color: isLight ? ObsidianColors.lightSurfaceInset : ObsidianColors.surfaceElevated,
         borderRadius: BorderRadius.circular(borderRadius > 0 ? borderRadius : 10),
       ),
       child: SvgPicture.asset(fallbackAsset),
@@ -254,6 +333,10 @@ class PowerRingGauge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isLight = Theme.of(context).brightness == Brightness.light;
+    final accent = isLight ? ObsidianColors.lightGold : ObsidianColors.champagneGold;
+    final track = isLight ? ObsidianColors.lightBorder : ObsidianColors.borderSubtle;
+
     return SizedBox(
       width: size,
       height: size,
@@ -263,7 +346,12 @@ class PowerRingGauge extends StatelessWidget {
         curve: Curves.easeOutExpo,
         builder: (_, value, _) {
           return CustomPaint(
-            painter: _PowerRingPainter(progress: value, strokeWidth: strokeWidth),
+            painter: _PowerRingPainter(
+              progress: value,
+              strokeWidth: strokeWidth,
+              accent: accent,
+              track: track,
+            ),
             child: Center(
               child: Directionality(
                 textDirection: TextDirection.ltr,
@@ -272,7 +360,7 @@ class PowerRingGauge extends StatelessWidget {
                   style: ObsidianTypography.mono(
                     fontSize: size * 0.28,
                     fontWeight: FontWeight.w800,
-                    color: ObsidianColors.matteGold,
+                    color: accent,
                   ),
                 ),
               ),
@@ -285,10 +373,17 @@ class PowerRingGauge extends StatelessWidget {
 }
 
 class _PowerRingPainter extends CustomPainter {
-  _PowerRingPainter({required this.progress, required this.strokeWidth});
+  _PowerRingPainter({
+    required this.progress,
+    required this.strokeWidth,
+    required this.accent,
+    required this.track,
+  });
 
   final double progress;
   final double strokeWidth;
+  final Color accent;
+  final Color track;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -301,26 +396,31 @@ class _PowerRingPainter extends CustomPainter {
       Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = strokeWidth
-        ..color = ObsidianColors.borderSubtle,
+        ..color = track,
     );
 
     final sweep = progress * 2 * math.pi;
     final rect = Rect.fromCircle(center: center, radius: radius);
-    final arcPaint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = strokeWidth
-      ..strokeCap = StrokeCap.round
-      ..color = ObsidianColors.matteGold;
-
-    canvas.drawArc(rect, -math.pi / 2, sweep, false, arcPaint);
+    canvas.drawArc(
+      rect,
+      -math.pi / 2,
+      sweep,
+      false,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = strokeWidth
+        ..strokeCap = StrokeCap.round
+        ..color = accent,
+    );
   }
 
   @override
-  bool shouldRepaint(_PowerRingPainter old) => old.progress != progress;
+  bool shouldRepaint(_PowerRingPainter old) =>
+      old.progress != progress || old.accent != accent;
 }
 
-/// Matte Floating Pill Navigation Bar with spring-animated active pill slider
-/// and custom minimalist geometric SVG icon for the StarrIQ Coach tab.
+/// Matte Floating Pill Navigation Bar with spring-animated active pill slider,
+/// selectionClick haptics, and custom minimalist geometric SVG icon for StarrIQ.
 class StarrFloatingDock extends StatefulWidget {
   const StarrFloatingDock({
     super.key,
@@ -346,7 +446,7 @@ class _StarrFloatingDockState extends State<StarrFloatingDock>
   static const List<IconData> _icons = [
     Icons.home_rounded,
     Icons.explore_rounded,
-    Icons.circle, // Unused — tab 2 uses custom starriq_coach.svg
+    Icons.circle, // Tab 2 uses custom starriq_coach.svg
     Icons.newspaper_rounded,
     Icons.person_rounded,
   ];
@@ -357,7 +457,7 @@ class _StarrFloatingDockState extends State<StarrFloatingDock>
     _fromIndex = widget.currentIndex.toDouble();
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 340),
+      duration: const Duration(milliseconds: 280),
     );
     _positionAnim = AlwaysStoppedAnimation<double>(_fromIndex);
   }
@@ -369,7 +469,7 @@ class _StarrFloatingDockState extends State<StarrFloatingDock>
       final start = _positionAnim.value;
       final end = widget.currentIndex.toDouble();
       _positionAnim = Tween<double>(begin: start, end: end).animate(
-        CurvedAnimation(parent: _controller, curve: Curves.easeOutBack),
+        CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic),
       );
       _controller.forward(from: 0);
     }
@@ -386,6 +486,14 @@ class _StarrFloatingDockState extends State<StarrFloatingDock>
     final bottomPadding = MediaQuery.of(context).padding.bottom;
     final locale = Localizations.localeOf(context);
     final isRtl = Directionality.of(context) == TextDirection.rtl;
+    final isLight = Theme.of(context).brightness == Brightness.light;
+    final gold = isLight ? ObsidianColors.lightGold : ObsidianColors.champagneGold;
+    final bg = isLight
+        ? ObsidianColors.lightSurfaceElevated.withValues(alpha: 0.96)
+        : ObsidianColors.surfaceElevated.withValues(alpha: 0.96);
+    final border = isLight ? ObsidianColors.lightBorder : ObsidianColors.borderElevated;
+    final primaryInk = isLight ? ObsidianColors.lightInkPrimary : ObsidianColors.textPrimary;
+    final mutedInk = isLight ? ObsidianColors.lightInkSecondary : ObsidianColors.textMuted;
 
     return Positioned(
       left: 16,
@@ -395,17 +503,14 @@ class _StarrFloatingDockState extends State<StarrFloatingDock>
         height: 62,
         padding: const EdgeInsets.all(5),
         decoration: BoxDecoration(
-          color: ObsidianColors.surfaceLevel1.withValues(alpha: 0.96),
+          color: bg,
           borderRadius: BorderRadius.circular(999),
-          border: Border.all(
-            color: ObsidianColors.borderSubtle,
-            width: 1.0,
-          ),
-          boxShadow: const [
+          border: Border.all(color: border, width: 1.0),
+          boxShadow: [
             BoxShadow(
-              color: Color(0x66000000),
+              color: isLight ? const Color(0x1E0F172A) : const Color(0x70000000),
               blurRadius: 18,
-              offset: Offset(0, 8),
+              offset: const Offset(0, 8),
             ),
           ],
         ),
@@ -429,10 +534,10 @@ class _StarrFloatingDockState extends State<StarrFloatingDock>
                       child: Container(
                         margin: const EdgeInsets.symmetric(horizontal: 2, vertical: 1),
                         decoration: BoxDecoration(
-                          color: ObsidianColors.matteGold.withValues(alpha: 0.16),
+                          color: gold.withValues(alpha: 0.14),
                           borderRadius: BorderRadius.circular(999),
                           border: Border.all(
-                            color: ObsidianColors.matteGold.withValues(alpha: 0.45),
+                            color: gold.withValues(alpha: 0.36),
                             width: 1.0,
                           ),
                         ),
@@ -441,14 +546,15 @@ class _StarrFloatingDockState extends State<StarrFloatingDock>
                     Row(
                       children: List.generate(5, (index) {
                         final active = widget.currentIndex == index;
-                        final iconColor = active
-                            ? ObsidianColors.matteGold
-                            : ObsidianColors.textMuted;
+                        final iconColor = active ? gold : mutedInk;
                         return Expanded(
                           child: StarrPressable(
                             borderRadius: 999,
                             hapticStyle: index == 2 ? 'medium' : 'light',
-                            onTap: () => widget.onSelect(index),
+                            onTap: () {
+                              HapticFeedback.selectionClick();
+                              widget.onSelect(index);
+                            },
                             child: SizedBox(
                               height: double.infinity,
                               child: Column(
@@ -456,7 +562,7 @@ class _StarrFloatingDockState extends State<StarrFloatingDock>
                                 children: [
                                   AnimatedScale(
                                     scale: active ? 1.08 : 0.96,
-                                    duration: const Duration(milliseconds: 200),
+                                    duration: const Duration(milliseconds: 220),
                                     curve: Curves.easeOutCubic,
                                     child: index == 2
                                         ? SvgPicture.asset(
@@ -483,9 +589,7 @@ class _StarrFloatingDockState extends State<StarrFloatingDock>
                                       fontFamily: ObsidianTypography.fontForLocale(locale),
                                       fontSize: 9.5,
                                       fontWeight: active ? FontWeight.w800 : FontWeight.w600,
-                                      color: active
-                                          ? ObsidianColors.textPrimary
-                                          : ObsidianColors.textMuted,
+                                      color: active ? primaryInk : mutedInk,
                                     ),
                                   ),
                                 ],

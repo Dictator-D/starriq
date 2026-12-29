@@ -28,7 +28,7 @@ class AppLocalizationsFa extends AppLocalizations {
   String get connectAccount => 'اتصال به اکانت';
 
   @override
-  String get previewDemoMode => 'ورود آزمایشی با داده‌های نمونه';
+  String get pasteTag => 'چسباندن';
 
   @override
   String get syncStepProfile => 'دریافت آمار زنده پروفایل';
@@ -70,10 +70,13 @@ class AppLocalizationsFa extends AppLocalizations {
   String get rankedPeak => 'اوج';
 
   @override
-  String get fameTitle => 'فیم (Fame)';
+  String get fameTitle => 'فیم';
 
   @override
   String get prestigeTitle => 'پرستیژ';
+
+  @override
+  String get recordsTitle => 'رکوردها و پرستیژ';
 
   @override
   String get victories3v3 => '۳v۳';
@@ -91,11 +94,11 @@ class AppLocalizationsFa extends AppLocalizations {
   String get resourcesButton => 'منابع';
 
   @override
-  String get resourcesSheetTitle => 'مدیریت منابع اکانت';
+  String get resourcesSheetTitle => 'مدیریت منابع و فروشگاه';
 
   @override
   String get resourcesSubtitle =>
-      'مقادیر واقعی سکه، جم، پاور پوینت و بلینگ را وارد یا با اسکرین‌شات ثبت کنید.';
+      'مقادیر واقعی سکه، جم، پاور پوینت و بلینگ را ثبت یا اسکرین‌شات را اسکن کنید.';
 
   @override
   String get resourcesEmptyHint => 'هنوز منبعی ثبت نشده است.';
@@ -113,7 +116,10 @@ class AppLocalizationsFa extends AppLocalizations {
   String get trophyRoadTitle => 'تروفی رود';
 
   @override
-  String get trophyRoadNext => 'جایزه بعدی';
+  String get trophyRoadNext => 'هدف بعدی';
+
+  @override
+  String get trophyRoadPrev => 'مرحله قبل';
 
   @override
   String trophyRoadLeft(String count) {
@@ -121,13 +127,16 @@ class AppLocalizationsFa extends AppLocalizations {
   }
 
   @override
-  String get starrRoadTitle => 'استار رود';
+  String get starrRoadTitle => 'براولر بلست';
+
+  @override
+  String get brawlerBlastTitle => 'براولر بلست';
 
   @override
   String get mapsTitle => 'مپ‌های فعال';
 
   @override
-  String get nextUpgradeTitle => 'اولویت بعدی آپگرید';
+  String get nextUpgradeTitle => 'اولویت هوشمند ارتقا';
 
   @override
   String get recentPerformanceTitle => 'تحلیل عملکرد اخیر';
@@ -137,6 +146,18 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get analyzeWithCoach => 'تحلیل با StarrIQ';
+
+  @override
+  String get statsHubTitle => 'آمار و نمودارها';
+
+  @override
+  String get statsHubAction => 'مشاهده آمار و نمودارها';
+
+  @override
+  String get exportStudioTitle => 'استودیو گزارش و اشتراک';
+
+  @override
+  String get scamShieldTitle => 'سپر لینک و QR';
 
   @override
   String get chartTrophyTrend => 'روند کاپ';
@@ -149,6 +170,9 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get chartPrestigeProx => 'نزدیک‌ترین‌ها به ۱,۰۰۰';
+
+  @override
+  String get chartBalanceShift => 'تغییرات بالانس سیزن';
 
   @override
   String get searchBrawlersHint => 'جستجوی براولر...';
@@ -234,11 +258,10 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get coachWelcome =>
-      'سلام! آمار زنده اکانت، فاصله براولرها تا هدف، مپ‌های فعال و حافظه شخصی‌ات را در اختیار دارم. هر سوال تاکتیکی داری بپرس تا با کارت‌ها و دکمه‌های تعاملی جواب بدهم.';
+      'سلام رفیق! آمار زنده اکانت، بتل‌لاگ، مپ‌های فعال و منابع ثبت‌شده‌ات جلو رومه. هر چی تو سرته بپرس!';
 
   @override
-  String get coachInputPlaceholder =>
-      'سوال تاکتیکی یا درخواست خود را بنویسید...';
+  String get coachInputPlaceholder => 'چی تو سرته؟ بپرس...';
 
   @override
   String get coachQuickToggle => 'پیشنهادها';
@@ -253,13 +276,13 @@ class AppLocalizationsFa extends AppLocalizations {
   String get coachReasoningTitle => 'مسیر بررسی تاکتیکی';
 
   @override
-  String get chipPrestigePath => 'کدوم براولر سریع‌تر به پرستیژ ۱ می‌رسه؟';
+  String get chipPrestigePath => 'کدوم براولر سریع‌تر پرستیژ می‌گیره؟';
 
   @override
-  String get chipBattleLog => 'تحلیل بتل‌لاگ واقعی من';
+  String get chipBattleLog => 'بتل‌لاگمو رو بزن و تحلیل کن';
 
   @override
-  String get chipActiveMaps => 'بهترین تیم برای مپ‌های الان';
+  String get chipActiveMaps => 'بهترین تیم مپ‌های الان';
 
   @override
   String get chipNextMax => 'کدوم براولر رو بعدی مکس کنم؟';
@@ -268,14 +291,14 @@ class AppLocalizationsFa extends AppLocalizations {
   String get profileTitle => 'پروفایل بازیکن';
 
   @override
-  String get shareStatCard => 'ساخت کارت آمار قابل اشتراک';
+  String get shareStatCard => 'استودیو گزارش و اشتراک';
 
   @override
   String get memoryTitle => 'حافظه شخصی StarrIQ';
 
   @override
   String get memorySubtitle =>
-      'اهداف پوش، مودهای محبوب و یادداشت‌های تاکتیکی شما همیشه در تحلیل‌ها لحاظ می‌شوند.';
+      'اهداف پوش، مودهای محبوب، براولرهای نامحبوب و لحن مربی.';
 
   @override
   String get memoryGoalLabel => 'هدف فعلی کاپ یا پرستیژ';
@@ -285,6 +308,9 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get memoryBrawlersLabel => 'براولرهای محبوب (با ویرگول)';
+
+  @override
+  String get memoryDislikedLabel => 'براولرهایی که دوست نداری (با ویرگول)';
 
   @override
   String get memoryNotesLabel => 'یادداشت شخصی';
@@ -299,6 +325,12 @@ class AppLocalizationsFa extends AppLocalizations {
   String get languageSetting => 'زبان برنامه';
 
   @override
+  String get themeSetting => 'پوسته روشن (Porcelain)';
+
+  @override
+  String get aiToneSetting => 'لحن مربی';
+
+  @override
   String get hapticsSetting => 'بازخورد لمسی و نمایشگر ۱۲۰ هرتز';
 
   @override
@@ -311,7 +343,7 @@ class AppLocalizationsFa extends AppLocalizations {
   String get cacheCleared => 'کش و تاریخچه با موفقیت پاک شد.';
 
   @override
-  String get versionLabel => 'نسخه 1.2.0';
+  String get versionLabel => 'نسخه 1.3.0';
 
   @override
   String get coins => 'سکه';
@@ -345,4 +377,7 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get close => 'بستن';
+
+  @override
+  String get confirm => 'تأیید';
 }

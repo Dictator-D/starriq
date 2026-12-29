@@ -9,21 +9,15 @@ import 'data/repositories/starriq_repository.dart';
 import 'features/ai_coach/ai_coach_screen.dart';
 import 'features/brawlers/brawlers_screen.dart';
 import 'features/dashboard/dashboard_screen.dart';
+import 'features/export_studio/export_studio_screen.dart';
 import 'features/news/news_community_screen.dart';
 import 'features/onboarding/onboarding_screen.dart';
+import 'features/security/scam_shield_screen.dart';
 import 'features/settings_about/settings_about_screen.dart';
+import 'features/stats/stats_hub_screen.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  SystemChrome.setSystemUIOverlayStyle(
-    const SystemUiOverlayStyle(
-      statusBarColor: Colors.transparent,
-      statusBarIconBrightness: Brightness.light,
-      systemNavigationBarColor: ObsidianColors.canvasPrimary,
-      systemNavigationBarIconBrightness: Brightness.light,
-    ),
-  );
-
   final appState = StarrAppState(repository: StarrIqRepository());
   await appState.bootstrap();
   runApp(StarrIqApp(appState: appState));
@@ -39,21 +33,29 @@ class StarrIqApp extends StatelessWidget {
     return AnimatedBuilder(
       animation: appState,
       builder: (context, _) {
+        final isLight = appState.isLightMode;
+        SystemChrome.setSystemUIOverlayStyle(
+          SystemUiOverlayStyle(
+            statusBarColor: Colors.transparent,
+            statusBarIconBrightness: isLight ? Brightness.dark : Brightness.light,
+            systemNavigationBarColor:
+                isLight ? ObsidianColors.lightCanvasDeep : ObsidianColors.canvasDeep,
+            systemNavigationBarIconBrightness: isLight ? Brightness.dark : Brightness.light,
+          ),
+        );
+
         return MaterialApp(
           title: 'StarrIQ',
           debugShowCheckedModeBanner: false,
           locale: appState.locale,
-          supportedLocales: const [
-            Locale('fa'),
-            Locale('en'),
-          ],
+          supportedLocales: const [Locale('fa'), Locale('en')],
           localizationsDelegates: const [
             AppLocalizations.delegate,
             GlobalMaterialLocalizations.delegate,
             GlobalWidgetsLocalizations.delegate,
             GlobalCupertinoLocalizations.delegate,
           ],
-          theme: buildObsidianTheme(appState.locale),
+          theme: buildObsidianTheme(appState.locale, isLight: isLight),
           home: appState.isConnected
               ? _MainShell(appState: appState)
               : OnboardingScreen(appState: appState),
@@ -63,14 +65,49 @@ class StarrIqApp extends StatelessWidget {
   }
 }
 
-class _MainShell extends StatelessWidget {
+class _MainShell extends StatefulWidget {
   const _MainShell({required this.appState});
 
   final StarrAppState appState;
 
   @override
+  State<_MainShell> createState() => _MainShellState();
+}
+
+class _MainShellState extends State<_MainShell> {
+  @override
+  void initState() {
+    super.initState();
+    widget.appState.addListener(_onStateChange);
+  }
+
+  @override
+  void dispose() {
+    widget.appState.removeListener(_onStateChange);
+    super.dispose();
+  }
+
+  void _onStateChange() {
+    final route = widget.appState.consumePendingPushRoute();
+    if (route == null || !mounted) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final page = switch (route) {
+        'stats' => StatsHubScreen(appState: widget.appState),
+        'export_studio' => ExportStudioScreen(appState: widget.appState),
+        'scam_shield' => ScamShieldScreen(appState: widget.appState),
+        _ => null,
+      };
+      if (page != null) {
+        Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
+      }
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final appState = widget.appState;
     final screens = [
       DashboardScreen(appState: appState),
       BrawlersScreen(appState: appState),

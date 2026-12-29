@@ -1,6 +1,6 @@
-import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import '../../core/assets/asset_registry.dart';
 import '../../core/l10n/generated/app_localizations.dart';
 import '../../core/motion/starr_motion.dart';
 import '../../core/state/app_state.dart';
@@ -8,8 +8,17 @@ import '../../core/theme/obsidian_theme.dart';
 import '../../core/widgets/obsidian_primitives.dart';
 import '../../data/models/starriq_models.dart';
 import '../../data/repositories/progression_data.dart';
+import '../export_studio/export_studio_screen.dart';
+import '../security/scam_shield_screen.dart';
+import '../stats/stats_hub_screen.dart';
+import 'fame_timeline_sheet.dart';
 import 'resources_sheet.dart';
+import 'trophy_road_sheet.dart';
 
+/// Slim Executive Dashboard (v1.3.0): zero bulky charts on Home!
+/// Hierarchy: Identity+Year+Resources -> Real Club -> Trophy/Victories Hero
+/// -> Fixed Trophy Road -> Progression Trio (Fame | Ranked | Records & Prestige)
+/// -> Action Hub (Stats Hub, Export Studio, Scam Shield) -> Smart ROI Upgrade Card.
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key, required this.appState});
 
@@ -39,261 +48,183 @@ class _DashboardScreenState extends State<DashboardScreen> {
     if (sheet == 'resources') {
       showResourcesManagerSheet(context, widget.appState);
     } else if (sheet == 'trophy_road' && player != null) {
-      _showTrophyRoadSheet(player);
+      showTrophyRoadSheet(context, widget.appState, player);
     } else if (sheet == 'fame' && player != null) {
-      _showFameSheet(player);
+      showFameTimelineSheet(context, widget.appState, player);
+    } else if (sheet == 'club' && player != null) {
+      _showClubSheet(player);
     }
   }
 
-  void _showTrophyRoadSheet(PlayerProfileModel player) {
-    final tr = ProgressionData.getWindowForTrophies(player.trophies);
-    final isRtl = widget.appState.isRtl;
+  String _fmt(int n) => n.toString().replaceAllMapped(
+        RegExp(r'(\d)(?=(\d{3})+(?!\d))'),
+        (m) => '${m[1]},',
+      );
+
+  void _showClubSheet(PlayerProfileModel player) {
+    final state = widget.appState;
+    final club = state.clubDetails;
+    final clubBasic = player.club;
+    if (club == null && clubBasic == null) return;
+    final isRtl = state.isRtl;
+
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (ctx) {
         final locale = Localizations.localeOf(ctx);
-        final l10n = AppLocalizations.of(ctx);
+        final isLight = Theme.of(ctx).brightness == Brightness.light;
+        final surface = isLight ? ObsidianColors.lightSurfacePrimary : ObsidianColors.surfaceElevated;
+        final inset = isLight ? ObsidianColors.lightSurfaceInset : ObsidianColors.surfaceInset;
+        final border = isLight ? ObsidianColors.lightBorder : ObsidianColors.borderElevated;
+        final primaryInk = isLight ? ObsidianColors.lightInkPrimary : ObsidianColors.textPrimary;
+        final secondaryInk = isLight ? ObsidianColors.lightInkSecondary : ObsidianColors.textSecondary;
+
         return Container(
-          constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.78),
-          decoration: const BoxDecoration(
-            color: ObsidianColors.surfaceLevel1,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-            border: Border(top: BorderSide(color: ObsidianColors.borderHighlight)),
+          constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.8),
+          decoration: BoxDecoration(
+            color: surface,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+            border: Border(top: BorderSide(color: border)),
           ),
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Center(
-                child: Container(
-                  width: 38,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: ObsidianColors.borderHighlight,
-                    borderRadius: BorderRadius.circular(99),
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 22),
+          child: SingleChildScrollView(
+            physics: const BouncingScrollPhysics(),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(
+                  child: Container(
+                    width: 38,
+                    height: 4,
+                    decoration: BoxDecoration(color: border, borderRadius: BorderRadius.circular(99)),
                   ),
                 ),
-              ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  SvgPicture.asset('assets/icons/trophy.svg', width: 22, height: 22),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      l10n.trophyRoadTitle,
-                      style: ObsidianTypography.titleLarge(locale).copyWith(fontSize: 18),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    StarrNetworkImage(
+                      url: club?.badgeUrl ?? clubBasic!.badgeUrl,
+                      width: 48,
+                      height: 48,
                     ),
-                  ),
-                  LtrText(
-                    _fmt(player.trophies),
-                    style: ObsidianTypography.mono(fontSize: 14, color: ObsidianColors.matteGold),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Expanded(
-                child: ListView.separated(
-                  physics: const BouncingScrollPhysics(),
-                  itemCount: tr.window.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 8),
-                  itemBuilder: (_, i) {
-                    final m = tr.window[i];
-                    final reached = player.trophies >= m.trophies;
-                    final label = isRtl ? m.rewardLabelFa : m.rewardLabelEn;
-                    return StarrPressable(
-                      borderRadius: 14,
-                      onTap: () {
-                        Navigator.pop(ctx);
-                        widget.appState.openAiCoachWithPrompt(
-                          prompt: isRtl
-                              ? 'برای رسیدن به جایزه ${m.trophies} کاپ ($label) توی تروفی رود چطور سریع‌تر پوش بدم؟'
-                              : 'What is the fastest path to reach the ${m.trophies} Trophy Road reward ($label)?',
-                        );
-                      },
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                        decoration: BoxDecoration(
-                          color: ObsidianColors.surfaceLevel2,
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(
-                            color: reached
-                                ? ObsidianColors.matteGreen.withValues(alpha: 0.45)
-                                : m.isMajor
-                                    ? ObsidianColors.matteGold.withValues(alpha: 0.45)
-                                    : ObsidianColors.borderSubtle,
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          LtrText(
+                            club?.name ?? clubBasic!.name,
+                            style: ObsidianTypography.titleLarge(locale, color: primaryInk).copyWith(fontSize: 18),
                           ),
-                        ),
-                        child: Row(
-                          children: [
-                            StarrNetworkImage(url: m.iconUrl, width: 34, height: 34),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
+                          LtrText(
+                            club?.tag ?? clubBasic!.tag,
+                            style: ObsidianTypography.mono(fontSize: 11, color: ObsidianColors.royalSapphireSoft),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                if (club != null) ...[
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      _MiniStatBox(
+                        label: isRtl ? 'اعضا' : 'Members',
+                        value: '${club.memberCount}/${club.maxMembers}',
+                        color: ObsidianColors.royalSapphireSoft,
+                      ),
+                      const SizedBox(width: 8),
+                      _MiniStatBox(
+                        label: isRtl ? 'کاپ کلاب' : 'Trophies',
+                        value: _fmt(club.trophies),
+                        color: ObsidianColors.champagneGold,
+                      ),
+                      const SizedBox(width: 8),
+                      _MiniStatBox(
+                        label: isRtl ? 'حداقل' : 'Req',
+                        value: _fmt(club.requiredTrophies),
+                        color: ObsidianColors.tacticalTeal,
+                      ),
+                    ],
+                  ),
+                  if (club.description.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    Container(
+                      padding: const EdgeInsets.all(11),
+                      decoration: BoxDecoration(
+                        color: inset,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: border),
+                      ),
+                      child: Text(
+                        club.description,
+                        style: ObsidianTypography.bodyMedium(locale, color: secondaryInk),
+                      ),
+                    ),
+                  ],
+                  if (club.topMembers.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    Text(
+                      isRtl ? 'برترین اعضای کلاب' : 'Top Club Members',
+                      style: ObsidianTypography.labelSmall(locale, color: secondaryInk),
+                    ),
+                    const SizedBox(height: 6),
+                    ...club.topMembers.take(5).map(
+                          (m) => Padding(
+                            padding: const EdgeInsets.only(bottom: 6),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                              decoration: BoxDecoration(
+                                color: inset,
+                                borderRadius: BorderRadius.circular(11),
+                                border: Border.all(color: border),
+                              ),
+                              child: Row(
                                 children: [
-                                  Row(
-                                    children: [
-                                      LtrText(
-                                        _fmt(m.trophies),
-                                        style: ObsidianTypography.mono(
-                                          fontSize: 13.5,
-                                          color: reached
-                                              ? ObsidianColors.matteGreen
-                                              : ObsidianColors.matteGold,
-                                        ),
-                                      ),
-                                      const SizedBox(width: 8),
-                                      if (reached)
-                                        const Icon(Icons.check_circle_rounded,
-                                            size: 14, color: ObsidianColors.matteGreen),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    '$label (${m.amountLabel})',
-                                    style: ObsidianTypography.microBadge(
-                                      locale,
-                                      color: ObsidianColors.textSecondary,
+                                  StarrNetworkImage(url: m.iconUrl, width: 28, height: 28, borderRadius: 7),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: LtrText(
+                                      m.name,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: ObsidianTypography.labelSmall(locale, color: primaryInk),
                                     ),
+                                  ),
+                                  LtrText(
+                                    _fmt(m.trophies),
+                                    style: ObsidianTypography.mono(fontSize: 11.5, color: ObsidianColors.champagneGold),
                                   ),
                                 ],
                               ),
                             ),
-                            const Icon(
-                              Icons.chevron_right_rounded,
-                              size: 18,
-                              color: ObsidianColors.textMuted,
-                            ),
-                          ],
+                          ),
                         ),
-                      ),
+                  ],
+                ],
+                const SizedBox(height: 14),
+                PrimaryGradientButton(
+                  label: isRtl ? 'چیدمان تیم ۳نفره کلاب با مربی' : 'Build 3-Player Club Trio with Coach',
+                  backgroundColor: ObsidianColors.royalSapphire,
+                  textColor: Colors.white,
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    state.openAiCoachWithPrompt(
+                      prompt: isRtl
+                          ? 'برای کلاب ${club?.name ?? clubBasic!.name} و مپ‌های فعال الان، بهترین تیم ۳نفره هماهنگ با براولرهای مکس من چیه؟'
+                          : 'Build the best 3-player club team synergy for active maps around my maxed roster.',
                     );
                   },
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         );
       },
     );
-  }
-
-  void _showFameSheet(PlayerProfileModel player) {
-    final fameInfo = ProgressionData.resolveFameProgress(player.fameTier, player.famePoints);
-    final isRtl = widget.appState.isRtl;
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) {
-        final locale = Localizations.localeOf(ctx);
-        final l10n = AppLocalizations.of(ctx);
-        return Container(
-          decoration: const BoxDecoration(
-            color: ObsidianColors.surfaceLevel1,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-            border: Border(top: BorderSide(color: ObsidianColors.borderHighlight)),
-          ),
-          padding: const EdgeInsets.fromLTRB(18, 12, 18, 24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Center(
-                child: Container(
-                  width: 38,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: ObsidianColors.borderHighlight,
-                    borderRadius: BorderRadius.circular(99),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 14),
-              Row(
-                children: [
-                  StarrNetworkImage(
-                    url: player.fameEmblemUrl.isNotEmpty
-                        ? player.fameEmblemUrl
-                        : fameInfo.emblemUrl,
-                    width: 48,
-                    height: 48,
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(l10n.fameTitle,
-                            style: ObsidianTypography.microBadge(locale,
-                                color: ObsidianColors.textMuted)),
-                        LtrText(
-                          fameInfo.tierName,
-                          style: ObsidianTypography.titleLarge(locale).copyWith(
-                            fontSize: 18,
-                            color: ObsidianColors.matteGold,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 14),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  LtrText(
-                    '${_fmt(player.famePoints)} pts',
-                    style: ObsidianTypography.mono(fontSize: 13, color: ObsidianColors.textPrimary),
-                  ),
-                  LtrText(
-                    '${fameInfo.nextTierName} (${_fmt(fameInfo.nextPoints)})',
-                    style: ObsidianTypography.mono(fontSize: 11, color: ObsidianColors.textSecondary),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(99),
-                child: LinearProgressIndicator(
-                  value: fameInfo.progress,
-                  minHeight: 9,
-                  backgroundColor: ObsidianColors.surfaceLevel2,
-                  valueColor: const AlwaysStoppedAnimation<Color>(ObsidianColors.matteGold),
-                ),
-              ),
-              const SizedBox(height: 16),
-              PrimaryGradientButton(
-                label: l10n.sendToCoach,
-                backgroundColor: ObsidianColors.matteCyan,
-                onTap: () {
-                  Navigator.pop(ctx);
-                  widget.appState.openAiCoachWithPrompt(
-                    prompt: isRtl
-                        ? 'وضعیت Fame من (${fameInfo.tierName} با ${player.famePoints} امتیاز) رو بررسی کن و بگو چطور کردیت‌هام رو هوشمندانه خرج کنم.'
-                        : 'Review my Fame status (${fameInfo.tierName}, ${player.famePoints} pts) and suggest how to manage future credits.',
-                  );
-                },
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-
-  String _fmt(int v) {
-    final s = v.toString();
-    final buf = StringBuffer();
-    for (var i = 0; i < s.length; i++) {
-      final pos = s.length - i;
-      buf.write(s[i]);
-      if (pos > 1 && pos % 3 == 1) buf.write(',');
-    }
-    return buf.toString();
   }
 
   @override
@@ -302,41 +233,36 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final locale = Localizations.localeOf(context);
     final state = widget.appState;
     final player = state.player;
-    if (player == null) return const SizedBox.shrink();
+    final isRtl = state.isRtl;
+    final isLight = Theme.of(context).brightness == Brightness.light;
+    final primaryInk = isLight ? ObsidianColors.lightInkPrimary : ObsidianColors.textPrimary;
+    final secondaryInk = isLight ? ObsidianColors.lightInkSecondary : ObsidianColors.textSecondary;
+    final gold = isLight ? ObsidianColors.lightGold : ObsidianColors.champagneGold;
+    final inset = isLight ? ObsidianColors.lightSurfaceInset : ObsidianColors.surfaceInset;
+    final border = isLight ? ObsidianColors.lightBorder : ObsidianColors.borderInset;
 
-    final analysis = state.analysis;
+    if (player == null) {
+      return const Center(child: StarrShimmer(width: 240, height: 120));
+    }
+
     final tr = ProgressionData.getWindowForTrophies(player.trophies);
-    final topUpgrade = (analysis?.upgradePriorities ?? const []).isNotEmpty
-        ? analysis!.upgradePriorities.first
-        : null;
-    final fameInfo = player.fameTier.isNotEmpty
-        ? ProgressionData.resolveFameProgress(player.fameTier, player.famePoints)
-        : null;
-
-    // Proximity list for Prestige 1 chart (closest brawlers < 1000)
-    final closest = player.brawlers
-        .where((b) => b.trophies < 1000)
-        .toList()
-      ..sort((a, b) => (1000 - a.trophies).compareTo(1000 - b.trophies));
-    final topClosest = closest.take(6).toList();
-
-    // Power distribution counts
-    final p11 = player.brawlers.where((b) => b.power >= 11).length;
-    final p10 = player.brawlers.where((b) => b.power == 10).length;
-    final p9 = player.brawlers.where((b) => b.power == 9).length;
-    final pLow = player.brawlers.where((b) => b.power <= 8).length;
+    final fame = ProgressionData.resolveFameProgress(player.fameTier, player.famePoints);
+    final prestige = ProgressionData.computePrestigeSummary(player);
+    final roiPick = ProgressionData.pickBestRoiUpgrade(player, state.resources);
+    final creationYear = state.cosmetics.accountCreationYear;
+    final club = state.clubDetails;
 
     return SafeArea(
       bottom: false,
       child: RefreshIndicator(
-        color: ObsidianColors.matteGold,
-        backgroundColor: ObsidianColors.surfaceLevel1,
+        color: gold,
+        backgroundColor: isLight ? ObsidianColors.lightSurfacePrimary : ObsidianColors.surfacePrimary,
         onRefresh: state.refreshAccount,
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 126),
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 126),
           children: [
-            // Compact Player Header + Resources Button
+            // 1. Identity & Resources Top Bar
             Row(
               children: [
                 Container(
@@ -345,7 +271,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   padding: const EdgeInsets.all(2),
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    border: Border.all(color: ObsidianColors.matteGold, width: 1.5),
+                    border: Border.all(color: gold.withValues(alpha: 0.7), width: 1.5),
                   ),
                   child: ClipOval(
                     child: StarrNetworkImage(url: player.iconUrl, width: 40, height: 40, fit: BoxFit.cover),
@@ -360,63 +286,58 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         player.name,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: ObsidianTypography.titleMedium(locale),
+                        style: ObsidianTypography.titleMedium(locale, color: primaryInk),
                       ),
-                      Row(
+                      const SizedBox(height: 2),
+                      Wrap(
+                        spacing: 6,
+                        crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
                           LtrText(
                             player.tag,
-                            style: ObsidianTypography.mono(
-                              fontSize: 11,
-                              color: ObsidianColors.textSecondary,
-                            ),
+                            style: ObsidianTypography.mono(fontSize: 11, color: secondaryInk),
                           ),
-                          if (player.club != null && player.club!.name.isNotEmpty) ...[
-                            const Text('  •  ', style: TextStyle(color: ObsidianColors.textMuted, fontSize: 10)),
-                            Flexible(
-                              child: LtrText(
-                                player.club!.name,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: ObsidianTypography.microBadge(
-                                  locale,
-                                  color: ObsidianColors.matteGold,
-                                ),
+                          GestureDetector(
+                            onTap: () => showResourcesManagerSheet(context, state, initialTab: 1),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                              decoration: BoxDecoration(
+                                color: gold.withValues(alpha: 0.12),
+                                borderRadius: BorderRadius.circular(6),
+                                border: Border.all(color: gold.withValues(alpha: 0.3)),
+                              ),
+                              child: Text(
+                                creationYear != null
+                                    ? (isRtl ? 'از $creationYear' : 'Since $creationYear')
+                                    : (isRtl ? '+ سال ساخت' : '+ Year'),
+                                style: ObsidianTypography.microBadge(locale, color: gold).copyWith(fontSize: 9.5),
                               ),
                             ),
-                          ],
+                          ),
                         ],
                       ),
                     ],
                   ),
                 ),
-                // Compact Resources button (no fake defaults)
                 StarrPressable(
-                  borderRadius: 11,
-                  onTap: () => showResourcesManagerSheet(context, state),
+                  borderRadius: 99,
+                  onTap: () => showResourcesManagerSheet(context, state, initialTab: 0),
                   child: Container(
                     height: 36,
-                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    padding: const EdgeInsets.symmetric(horizontal: 11),
                     decoration: BoxDecoration(
-                      color: ObsidianColors.surfaceLevel1,
-                      borderRadius: BorderRadius.circular(11),
-                      border: Border.all(
-                        color: state.resources.hasValues
-                            ? ObsidianColors.matteGold.withValues(alpha: 0.45)
-                            : ObsidianColors.borderSubtle,
-                      ),
+                      color: gold.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(99),
+                      border: Border.all(color: gold.withValues(alpha: 0.4)),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        SvgPicture.asset('assets/icons/coin.svg', width: 15, height: 15),
+                        SvgPicture.asset(AssetRegistry.coinSvg, width: 15, height: 15),
                         const SizedBox(width: 5),
                         Text(
                           l10n.resourcesButton,
-                          style: ObsidianTypography.microBadge(
-                            locale,
-                            color: ObsidianColors.textPrimary,
-                          ),
+                          style: ObsidianTypography.microBadge(locale, color: gold),
                         ),
                       ],
                     ),
@@ -424,68 +345,99 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 ),
                 const SizedBox(width: 6),
                 StarrPressable(
-                  borderRadius: 10,
+                  borderRadius: 11,
                   onTap: state.isSyncing ? null : state.refreshAccount,
                   child: Container(
                     width: 36,
                     height: 36,
                     decoration: BoxDecoration(
-                      color: ObsidianColors.surfaceLevel1,
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: ObsidianColors.borderSubtle),
+                      color: inset,
+                      borderRadius: BorderRadius.circular(11),
+                      border: Border.all(color: border),
                     ),
-                    child: state.isSyncing
-                        ? const Padding(
-                            padding: EdgeInsets.all(10),
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: ObsidianColors.matteGold,
-                            ),
-                          )
-                        : const Icon(
-                            Icons.refresh_rounded,
-                            size: 18,
-                            color: ObsidianColors.textSecondary,
-                          ),
+                    child: AnimatedRotation(
+                      turns: state.isSyncing ? 1.0 : 0.0,
+                      duration: const Duration(milliseconds: 650),
+                      child: Icon(Icons.sync_rounded, size: 18, color: secondaryInk),
+                    ),
                   ),
                 ),
               ],
             ),
 
-            // Recorded Resources Mini-Strip (ONLY shown if user explicitly entered/scanned them!)
-            if (state.resources.hasValues) ...[
-              const SizedBox(height: 10),
+            const SizedBox(height: 14),
+
+            // 2. Real Club Card (Sapphire Tinted)
+            if (player.club != null)
               StarrPressable(
-                borderRadius: 14,
-                onTap: () => showResourcesManagerSheet(context, state),
+                borderRadius: 18,
+                onTap: () => _showClubSheet(player),
                 child: GlassCard(
-                  borderRadius: 14,
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                  borderRadius: 18,
+                  borderColor: ObsidianColors.royalSapphire.withValues(alpha: 0.34),
+                  fillColor: isLight
+                      ? ObsidianColors.lightSurfacePrimary
+                      : const Color(0xFF0E1729),
+                  padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
                   child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceAround,
                     children: [
-                      _MiniResChip(asset: 'assets/icons/coin.svg', value: _fmt(state.resources.coins)),
-                      _MiniResChip(asset: 'assets/icons/gem.svg', value: _fmt(state.resources.gems)),
-                      _MiniResChip(asset: 'assets/icons/power_point.svg', value: _fmt(state.resources.powerPoints)),
-                      _MiniResChip(asset: 'assets/icons/bling.svg', value: _fmt(state.resources.bling)),
+                      StarrNetworkImage(
+                        url: club?.badgeUrl ?? player.club!.badgeUrl,
+                        width: 38,
+                        height: 38,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            LtrText(
+                              club?.name ?? player.club!.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: ObsidianTypography.titleMedium(locale, color: primaryInk).copyWith(fontSize: 14.5),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              club != null
+                                  ? (isRtl
+                                      ? '${club.memberCount} / ${club.maxMembers} عضو  •  ${_fmt(club.trophies)} کاپ'
+                                      : '${club.memberCount}/${club.maxMembers} members • ${_fmt(club.trophies)} T')
+                                  : player.club!.tag,
+                              style: ObsidianTypography.microBadge(locale, color: ObsidianColors.royalSapphireSoft),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const Icon(Icons.chevron_right_rounded, size: 18, color: ObsidianColors.royalSapphireSoft),
                     ],
                   ),
                 ),
+              )
+            else
+              GlassCard(
+                borderRadius: 16,
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                child: Text(
+                  isRtl ? 'عضو کلابی نیستید' : 'Not currently in a club',
+                  style: ObsidianTypography.microBadge(locale, color: secondaryInk),
+                ),
               ),
-            ],
 
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
 
-            // Compact Profile Stats Card (Trophies + 3v3 / Solo / Duo)
+            // 3. Trophy & Victories Hero Card
             GlassCard(
-              borderRadius: 18,
-              padding: const EdgeInsets.all(14),
+              borderRadius: 22,
+              padding: const EdgeInsets.all(16),
               child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
-                      SvgPicture.asset('assets/icons/trophy.svg', width: 26, height: 26),
-                      const SizedBox(width: 8),
+                      SvgPicture.asset(AssetRegistry.trophySvg, width: 32, height: 32),
+                      const SizedBox(width: 10),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -493,50 +445,42 @@ class _DashboardScreenState extends State<DashboardScreen> {
                             LtrText(
                               _fmt(player.trophies),
                               style: ObsidianTypography.mono(
-                                fontSize: 24,
+                                fontSize: 28,
                                 fontWeight: FontWeight.w800,
-                                color: ObsidianColors.matteGold,
+                                color: gold,
                               ),
                             ),
                             LtrText(
-                              'Peak ${_fmt(player.highestTrophies)}',
-                              style: ObsidianTypography.mono(
-                                fontSize: 11,
-                                color: ObsidianColors.textSecondary,
-                              ),
+                              isRtl
+                                  ? 'Peak ${_fmt(player.highestTrophies)}'
+                                  : 'Peak ${_fmt(player.highestTrophies)}',
+                              style: ObsidianTypography.mono(fontSize: 11, color: secondaryInk),
                             ),
                           ],
                         ),
                       ),
-                      if (analysis != null) PowerRingGauge(score: analysis.powerIndex.overallScore, size: 46),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                        decoration: BoxDecoration(
+                          color: ObsidianColors.emeraldMint.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: ObsidianColors.emeraldMint.withValues(alpha: 0.35)),
+                        ),
+                        child: LtrText(
+                          '${player.power11Count}/${player.ownedBrawlersCount} P11',
+                          style: ObsidianTypography.mono(fontSize: 11, color: ObsidianColors.emeraldMint),
+                        ),
+                      ),
                     ],
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 14),
                   Row(
                     children: [
-                      Expanded(
-                        child: _CompactWinPill(
-                          label: l10n.victories3v3,
-                          value: _fmt(player.threeVsThreeVictories),
-                          color: ObsidianColors.matteCyan,
-                        ),
-                      ),
+                      _MiniStatBox(label: l10n.victories3v3, value: _fmt(player.threeVsThreeVictories), color: ObsidianColors.tacticalTeal),
                       const SizedBox(width: 8),
-                      Expanded(
-                        child: _CompactWinPill(
-                          label: l10n.victoriesSolo,
-                          value: _fmt(player.soloVictories),
-                          color: ObsidianColors.matteGreen,
-                        ),
-                      ),
+                      _MiniStatBox(label: l10n.victoriesSolo, value: _fmt(player.soloVictories), color: ObsidianColors.solarAmber),
                       const SizedBox(width: 8),
-                      Expanded(
-                        child: _CompactWinPill(
-                          label: l10n.victoriesDuo,
-                          value: _fmt(player.duoVictories),
-                          color: ObsidianColors.matteGold,
-                        ),
-                      ),
+                      _MiniStatBox(label: l10n.victoriesDuo, value: _fmt(player.duoVictories), color: ObsidianColors.royalSapphireSoft),
                     ],
                   ),
                 ],
@@ -545,38 +489,39 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
             const SizedBox(height: 12),
 
-            // Accurate Trophy Road Progress Card (clickable!)
+            // 4. Fixed Trophy Road Card (Previous Received + Next Target + Gap)
             StarrPressable(
-              borderRadius: 16,
-              onTap: () => _showTrophyRoadSheet(player),
+              borderRadius: 20,
+              onTap: () => showTrophyRoadSheet(context, state, player),
               child: GlassCard(
-                borderRadius: 16,
-                padding: const EdgeInsets.all(13),
+                borderRadius: 20,
+                padding: const EdgeInsets.all(14),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Row(
                       children: [
-                        StarrNetworkImage(url: tr.next.iconUrl, width: 32, height: 32),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                l10n.trophyRoadTitle,
-                                style: ObsidianTypography.labelSmall(locale, color: ObsidianColors.textPrimary),
-                              ),
-                              Text(
-                                state.isRtl ? tr.next.rewardLabelFa : tr.next.rewardLabelEn,
-                                style: ObsidianTypography.microBadge(locale, color: ObsidianColors.matteGold),
-                              ),
-                            ],
+                        Text(
+                          l10n.trophyRoadTitle,
+                          style: ObsidianTypography.titleMedium(locale, color: primaryInk),
+                        ),
+                        const SizedBox(width: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: gold.withValues(alpha: 0.14),
+                            borderRadius: BorderRadius.circular(99),
+                            border: Border.all(color: gold.withValues(alpha: 0.38)),
+                          ),
+                          child: LtrText(
+                            '${l10n.trophyRoadNext}: ${_fmt(tr.next.trophies)}',
+                            style: ObsidianTypography.microBadge(locale, color: gold).copyWith(fontSize: 10),
                           ),
                         ),
-                        LtrText(
-                          _fmt(tr.next.trophies),
-                          style: ObsidianTypography.mono(fontSize: 14, color: ObsidianColors.matteGold),
+                        const Spacer(),
+                        Text(
+                          l10n.trophyRoadLeft(_fmt(tr.remaining)),
+                          style: ObsidianTypography.microBadge(locale, color: secondaryInk),
                         ),
                       ],
                     ),
@@ -585,15 +530,32 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       borderRadius: BorderRadius.circular(99),
                       child: LinearProgressIndicator(
                         value: tr.progress,
-                        minHeight: 7,
-                        backgroundColor: ObsidianColors.surfaceLevel2,
-                        valueColor: const AlwaysStoppedAnimation<Color>(ObsidianColors.matteGold),
+                        minHeight: 9,
+                        backgroundColor: inset,
+                        valueColor: AlwaysStoppedAnimation(gold),
                       ),
                     ),
-                    const SizedBox(height: 6),
-                    Text(
-                      l10n.trophyRoadLeft(_fmt((tr.next.trophies - player.trophies).clamp(0, 200000))),
-                      style: ObsidianTypography.microBadge(locale, color: ObsidianColors.textSecondary),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _RewardStripPill(
+                            prefix: isRtl ? 'مرحله قبل (دریافت‌شده):' : 'Previous:',
+                            rewardName: '${isRtl ? tr.previous.rewardLabelFa : tr.previous.rewardLabelEn} (${_fmt(tr.previous.trophies)})',
+                            iconUrl: tr.previous.iconUrl,
+                            accent: ObsidianColors.emeraldMint,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: _RewardStripPill(
+                            prefix: isRtl ? 'مرحله بعدی:' : 'Next Reward:',
+                            rewardName: '${isRtl ? tr.next.rewardLabelFa : tr.next.rewardLabelEn} (${_fmt(tr.next.trophies)})',
+                            iconUrl: tr.next.iconUrl,
+                            accent: gold,
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
@@ -602,379 +564,276 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
             const SizedBox(height: 12),
 
-            // Dual Ranked + Fame / Prestige Cards
+            // 5. Progression Trio (Fame | Ranked + Records & Tiered Prestige)
             Row(
               children: [
-                if (player.rankedCurrentTier.isNotEmpty)
-                  Expanded(
+                Expanded(
+                  child: StarrPressable(
+                    borderRadius: 18,
+                    onTap: () => showFameTimelineSheet(context, state, player),
                     child: GlassCard(
-                      borderRadius: 16,
-                      padding: const EdgeInsets.all(12),
-                      child: Row(
+                      borderRadius: 18,
+                      padding: const EdgeInsets.all(13),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          if (player.rankedCurrentEmblemUrl.isNotEmpty)
-                            StarrNetworkImage(
-                              url: player.rankedCurrentEmblemUrl,
-                              width: 40,
-                              height: 40,
-                            ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(l10n.rankedTitle,
-                                    style: ObsidianTypography.microBadge(locale, color: ObsidianColors.textMuted)),
-                                LtrText(
-                                  player.rankedCurrentTier,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: ObsidianTypography.labelSmall(locale, color: ObsidianColors.textPrimary),
-                                ),
-                                LtrText(
-                                  '${player.rankedCurrentElo} ELO',
-                                  style: ObsidianTypography.mono(fontSize: 10.5, color: ObsidianColors.matteCyan),
-                                ),
-                              ],
-                            ),
+                          Row(
+                            children: [
+                              StarrNetworkImage(
+                                url: AssetRegistry.fameIconForTier(player.fameTier),
+                                width: 32,
+                                height: 32,
+                              ),
+                              const Spacer(),
+                              Icon(Icons.timeline_rounded, size: 16, color: gold),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          Text(l10n.fameTitle, style: ObsidianTypography.microBadge(locale, color: secondaryInk)),
+                          LtrText(
+                            player.fameTier.isNotEmpty ? player.fameTier : '—',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: ObsidianTypography.labelSmall(locale, color: primaryInk),
+                          ),
+                          LtrText(
+                            '${_fmt(player.famePoints)} pts • ${((fame.progress) * 100).round()}%',
+                            style: ObsidianTypography.mono(fontSize: 10, color: gold),
                           ),
                         ],
                       ),
                     ),
                   ),
-                if (player.rankedCurrentTier.isNotEmpty && fameInfo != null)
-                  const SizedBox(width: 10),
-                if (fameInfo != null)
-                  Expanded(
-                    child: StarrPressable(
-                      borderRadius: 16,
-                      onTap: () => _showFameSheet(player),
-                      child: GlassCard(
-                        borderRadius: 16,
-                        padding: const EdgeInsets.all(12),
-                        child: Row(
-                          children: [
-                            StarrNetworkImage(
-                              url: player.fameEmblemUrl.isNotEmpty
-                                  ? player.fameEmblemUrl
-                                  : fameInfo.emblemUrl,
-                              width: 36,
-                              height: 36,
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(l10n.fameTitle,
-                                      style: ObsidianTypography.microBadge(locale, color: ObsidianColors.textMuted)),
-                                  LtrText(
-                                    fameInfo.tierName,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: ObsidianTypography.labelSmall(locale, color: ObsidianColors.matteGold),
-                                  ),
-                                  if (player.prestigeCount > 0)
-                                    LtrText(
-                                      'Prestige ${player.prestigeCount}',
-                                      style: ObsidianTypography.mono(fontSize: 10, color: ObsidianColors.textSecondary),
-                                    ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: StarrPressable(
+                    borderRadius: 18,
+                    onTap: () => state.openAiCoachWithPrompt(
+                      prompt: isRtl
+                          ? 'برای بالا بردن رنکم (${player.rankedCurrentTier.isNotEmpty ? player.rankedCurrentTier : "رنکد"}) چه براولرهایی الان بهترین بازدهی رو دارند؟'
+                          : 'Which brawlers give me the best Ranked climb right now?',
+                    ),
+                    child: GlassCard(
+                      borderRadius: 18,
+                      padding: const EdgeInsets.all(13),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          StarrNetworkImage(
+                            url: player.rankedCurrentEmblemUrl.isNotEmpty
+                                ? player.rankedCurrentEmblemUrl
+                                : AssetRegistry.rankedEmblem(player.rankedCurrentTier),
+                            width: 32,
+                            height: 32,
+                          ),
+                          const SizedBox(height: 8),
+                          Text(l10n.rankedTitle, style: ObsidianTypography.microBadge(locale, color: secondaryInk)),
+                          LtrText(
+                            player.rankedCurrentTier.isNotEmpty ? player.rankedCurrentTier : '—',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: ObsidianTypography.labelSmall(locale, color: primaryInk),
+                          ),
+                          LtrText(
+                            player.rankedCurrentElo > 0 ? '${player.rankedCurrentElo} ELO' : 'Live Sync',
+                            style: ObsidianTypography.mono(fontSize: 10, color: ObsidianColors.tacticalTeal),
+                          ),
+                        ],
                       ),
                     ),
                   ),
+                ),
               ],
+            ),
+
+            const SizedBox(height: 10),
+
+            // Records & Tiered Prestige Card (P1 Silver-Sapphire | P2 Crimson | P3+ Gold!)
+            GlassCard(
+              borderRadius: 18,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              child: Row(
+                children: [
+                  StarrNetworkImage(url: AssetRegistry.recordBadge(11), width: 34, height: 34),
+                  const SizedBox(width: 10),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(l10n.recordsTitle, style: ObsidianTypography.microBadge(locale, color: secondaryInk)),
+                      LtrText(
+                        '${prestige.totalPrestigeCount}',
+                        style: ObsidianTypography.mono(fontSize: 19, fontWeight: FontWeight.w800, color: gold),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Row(
+                      children: [
+                        _PrestigeMiniPill(tier: 1, count: prestige.tier1Count),
+                        const SizedBox(width: 6),
+                        _PrestigeMiniPill(tier: 2, count: prestige.tier2Count),
+                        const SizedBox(width: 6),
+                        _PrestigeMiniPill(tier: 3, count: prestige.tier3PlusCount),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
 
             const SizedBox(height: 14),
 
-            // Chart 1: Real Prestige Proximity to 1,000 Trophies
-            if (topClosest.isNotEmpty)
-              _ChartCard(
-                title: l10n.chartPrestigeProx,
-                onSendToCoach: () => state.openAiCoachWithPrompt(
-                  prompt: state.isRtl
-                      ? 'الان می‌خوام پرستیژ یک رو بزنم کدوم براولر سریع‌تر می‌رسه؟'
-                      : 'Which brawler can reach Prestige 1 (1,000 trophies) fastest on my account?',
-                ),
-                child: SizedBox(
-                  height: 155,
-                  child: BarChart(
-                    BarChartData(
-                      maxY: 1000,
-                      minY: 0,
-                      gridData: FlGridData(
-                        show: true,
-                        drawVerticalLine: false,
-                        horizontalInterval: 250,
-                        getDrawingHorizontalLine: (_) => const FlLine(
-                          color: ObsidianColors.borderSubtle,
-                          strokeWidth: 0.8,
-                        ),
+            // 6. Primary Action Hub
+            StarrPressable(
+              borderRadius: 18,
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => StatsHubScreen(appState: state)),
+              ),
+              child: GlassCard(
+                borderRadius: 18,
+                borderColor: ObsidianColors.tacticalTeal.withValues(alpha: 0.4),
+                padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 14),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        color: ObsidianColors.tacticalTeal.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(12),
                       ),
-                      borderData: FlBorderData(show: false),
-                      titlesData: FlTitlesData(
-                        topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-                        rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-                        leftTitles: AxisTitles(
-                          sideTitles: SideTitles(
-                            showTitles: true,
-                            reservedSize: 34,
-                            interval: 500,
-                            getTitlesWidget: (v, _) => LtrText(
-                              '${v.toInt()}',
-                              style: ObsidianTypography.mono(fontSize: 9.5, color: ObsidianColors.textMuted),
-                            ),
-                          ),
-                        ),
-                        bottomTitles: AxisTitles(
-                          sideTitles: SideTitles(
-                            showTitles: true,
-                            getTitlesWidget: (v, _) {
-                              final idx = v.toInt();
-                              if (idx < 0 || idx >= topClosest.length) return const SizedBox.shrink();
-                              final n = topClosest[idx].name;
-                              return Padding(
-                                padding: const EdgeInsets.only(top: 5),
-                                child: LtrText(
-                                  n.length > 6 ? n.substring(0, 6) : n,
-                                  style: ObsidianTypography.microBadge(locale, color: ObsidianColors.textSecondary)
-                                      .copyWith(fontSize: 9.5),
-                                ),
-                              );
-                            },
-                          ),
-                        ),
-                      ),
-                      barTouchData: BarTouchData(
-                        touchTooltipData: BarTouchTooltipData(
-                          getTooltipColor: (_) => ObsidianColors.surfaceLevel2,
-                          getTooltipItem: (group, _, rod, _) {
-                            final b = topClosest[group.x.toInt()];
-                            return BarTooltipItem(
-                              '${b.name}\n${b.trophies} / 1000',
-                              ObsidianTypography.mono(fontSize: 10.5, color: ObsidianColors.matteGold),
-                            );
-                          },
-                        ),
-                      ),
-                      barGroups: List.generate(topClosest.length, (i) {
-                        final b = topClosest[i];
-                        return BarChartGroupData(
-                          x: i,
-                          barRods: [
-                            BarChartRodData(
-                              toY: b.trophies.toDouble(),
-                              width: 18,
-                              color: i == 0 ? ObsidianColors.matteGold : ObsidianColors.matteCyan,
-                              borderRadius: const BorderRadius.vertical(top: Radius.circular(6)),
-                            ),
-                          ],
-                        );
-                      }),
+                      child: const Icon(Icons.query_stats_rounded, color: ObsidianColors.tacticalTeal, size: 22),
                     ),
-                  ),
-                ),
-              ),
-
-            const SizedBox(height: 12),
-
-            // Chart 2: Power Level Distribution
-            _ChartCard(
-              title: '${l10n.chartPowerDist}  (${player.ownedBrawlersCount}/${player.totalBrawlersInGame})',
-              onSendToCoach: () => state.openAiCoachWithPrompt(
-                prompt: state.isRtl
-                    ? 'توزیع پاور اکانتم (${p11} پاور ۱۱، ${p10} پاور ۱۰، ${p9} پاور ۹ و ${pLow} زیر ۹) رو تحلیل کن.'
-                    : 'Analyze my Power Level distribution ($p11 P11, $p10 P10, $p9 P9, $pLow <=P8).',
-              ),
-              child: SizedBox(
-                height: 132,
-                child: BarChart(
-                  BarChartData(
-                    alignment: BarChartAlignment.spaceAround,
-                    borderData: FlBorderData(show: false),
-                    gridData: const FlGridData(show: false),
-                    titlesData: FlTitlesData(
-                      topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-                      rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-                      leftTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-                      bottomTitles: AxisTitles(
-                        sideTitles: SideTitles(
-                          showTitles: true,
-                          getTitlesWidget: (v, _) {
-                            const labels = ['P11', 'P10', 'P9', '≤P8'];
-                            final i = v.toInt();
-                            if (i < 0 || i >= labels.length) return const SizedBox.shrink();
-                            return Padding(
-                              padding: const EdgeInsets.only(top: 5),
-                              child: LtrText(
-                                labels[i],
-                                style: ObsidianTypography.mono(fontSize: 10.5, color: ObsidianColors.textSecondary),
-                              ),
-                            );
-                          },
-                        ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            l10n.statsHubAction,
+                            style: ObsidianTypography.titleMedium(locale, color: primaryInk).copyWith(fontSize: 15),
+                          ),
+                          Text(
+                            isRtl
+                                ? 'روند کاپ، پاور، وین‌ریت مودها و بالانس سیزن'
+                                : 'Trend curve, power tiers, modes & balance shifts',
+                            style: ObsidianTypography.microBadge(locale, color: secondaryInk),
+                          ),
+                        ],
                       ),
                     ),
-                    barGroups: [
-                      _distBar(0, p11, ObsidianColors.matteGold),
-                      _distBar(1, p10, ObsidianColors.matteCyan),
-                      _distBar(2, p9, ObsidianColors.matteGreen),
-                      _distBar(3, pLow, ObsidianColors.textMuted),
-                    ],
-                  ),
+                    const Icon(Icons.chevron_right_rounded, color: ObsidianColors.tacticalTeal),
+                  ],
                 ),
               ),
             ),
 
-            const SizedBox(height: 12),
+            const SizedBox(height: 10),
 
-            // Chart 3: Trophy Trend Line (from local HistoryStore snapshots)
-            _ChartCard(
-              title: l10n.chartTrophyTrend,
-              onSendToCoach: () => state.openAiCoachWithPrompt(
-                prompt: state.isRtl
-                    ? 'روند تغییر کاپ‌های اخیر اکانتم رو بررسی کن و بگو روی چی تمرکز کنم.'
-                    : 'Analyze my recent trophy progression trend and suggest my next focus.',
-              ),
-              child: state.trophySnapshots.length >= 2
-                  ? SizedBox(
-                      height: 130,
-                      child: LineChart(
-                        LineChartData(
-                          gridData: const FlGridData(show: false),
-                          borderData: FlBorderData(show: false),
-                          titlesData: const FlTitlesData(show: false),
-                          lineBarsData: [
-                            LineChartBarData(
-                              isCurved: true,
-                              color: ObsidianColors.matteGold,
-                              barWidth: 2.5,
-                              dotData: const FlDotData(show: true),
-                              belowBarData: BarAreaData(
-                                show: true,
-                                color: ObsidianColors.matteGold.withValues(alpha: 0.12),
-                              ),
-                              spots: List.generate(
-                                state.trophySnapshots.length,
-                                (i) => FlSpot(
-                                  i.toDouble(),
-                                  state.trophySnapshots[i].trophies.toDouble(),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    )
-                  : Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      child: Text(
-                        state.isRtl
-                            ? 'با هر بار باز کردن یا رفرش اپ، نقاط واقعی روند کاپ اینجا ثبت می‌شوند.'
-                            : 'Real trophy trend points are recorded automatically each time you refresh.',
-                        style: ObsidianTypography.microBadge(locale, color: ObsidianColors.textMuted)
-                            .copyWith(fontSize: 11.5),
-                      ),
+            Row(
+              children: [
+                Expanded(
+                  child: StarrPressable(
+                    borderRadius: 16,
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(builder: (_) => ExportStudioScreen(appState: state)),
                     ),
-            ),
-
-            // Chart 4: Mode Win-Rate Breakdown (from real battlelog)
-            if (state.historyStats.modeBreakdown.isNotEmpty) ...[
-              const SizedBox(height: 12),
-              _ChartCard(
-                title: l10n.chartModeWinRate,
-                onSendToCoach: () => state.openAiCoachWithPrompt(
-                  prompt: state.isRtl ? l10n.chipBattleLog : l10n.chipBattleLog,
-                ),
-                child: Column(
-                  children: state.historyStats.modeBreakdown.take(5).map((m) {
-                    final color = m.winRate >= 60
-                        ? ObsidianColors.matteGreen
-                        : m.winRate >= 48
-                            ? ObsidianColors.matteGold
-                            : ObsidianColors.softRed;
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
+                    child: GlassCard(
+                      borderRadius: 16,
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
                       child: Row(
                         children: [
-                          SizedBox(
-                            width: 96,
-                            child: LtrText(
-                              m.mode,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: ObsidianTypography.microBadge(locale, color: ObsidianColors.textPrimary),
-                            ),
-                          ),
-                          Expanded(
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(99),
-                              child: LinearProgressIndicator(
-                                value: (m.winRate / 100).clamp(0.0, 1.0),
-                                minHeight: 7,
-                                backgroundColor: ObsidianColors.surfaceLevel2,
-                                valueColor: AlwaysStoppedAnimation<Color>(color),
-                              ),
-                            ),
-                          ),
+                          const Icon(Icons.ios_share_rounded, color: ObsidianColors.champagneGold, size: 20),
                           const SizedBox(width: 8),
-                          SizedBox(
-                            width: 46,
-                            child: LtrText(
-                              '${m.winRate.toStringAsFixed(0)}%',
-                              textAlign: TextAlign.end,
-                              style: ObsidianTypography.mono(fontSize: 11, color: color),
+                          Expanded(
+                            child: Text(
+                              l10n.exportStudioTitle,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: ObsidianTypography.microBadge(locale, color: primaryInk),
                             ),
                           ),
                         ],
                       ),
-                    );
-                  }).toList(),
+                    ),
+                  ),
                 ),
-              ),
-            ],
+                const SizedBox(width: 10),
+                Expanded(
+                  child: StarrPressable(
+                    borderRadius: 16,
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(builder: (_) => ScamShieldScreen(appState: state)),
+                    ),
+                    child: GlassCard(
+                      borderRadius: 16,
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.shield_rounded, color: ObsidianColors.emeraldMint, size: 20),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              l10n.scamShieldTitle,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: ObsidianTypography.microBadge(locale, color: primaryInk),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
 
-            if (topUpgrade != null) ...[
+            // 7. Smart ROI Upgrade Card
+            if (roiPick != null) ...[
               const SizedBox(height: 12),
               StarrPressable(
-                borderRadius: 16,
+                borderRadius: 18,
                 onTap: () => state.openAiCoachWithPrompt(
-                  prompt: state.isRtl
-                      ? 'آیا ${topUpgrade.name} بهترین گزینه بعدی من برای آپگرید به پاور ۱۱ است؟'
-                      : 'Is ${topUpgrade.name} my best next Power 11 upgrade?',
+                  brawler: roiPick.brawler,
+                  prompt: isRtl
+                      ? 'آیا ارتقای ${roiPick.brawler.name} از پاور ${roiPick.brawler.power} به ۱۱ با هزینه ${_fmt(roiPick.cost.coins)} سکه و ${_fmt(roiPick.cost.powerPoints)} پاورپوینت الان بهترین ROI رو داره؟'
+                      : 'Is upgrading ${roiPick.brawler.name} from P${roiPick.brawler.power} to P11 (${_fmt(roiPick.cost.coins)}C + ${_fmt(roiPick.cost.powerPoints)}PP) my best ROI right now?',
                 ),
                 child: GlassCard(
-                  borderRadius: 16,
+                  borderRadius: 18,
                   padding: const EdgeInsets.all(13),
                   child: Row(
                     children: [
                       StarrNetworkImage(
-                        url: 'https://cdn.brawlify.com/brawlers/borderless/${topUpgrade.id}.png',
-                        width: 44,
-                        height: 44,
+                        url: roiPick.brawler.portraitUrl,
+                        width: 46,
+                        height: 46,
+                        borderRadius: 12,
                       ),
-                      const SizedBox(width: 10),
+                      const SizedBox(width: 11),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
                               l10n.nextUpgradeTitle,
-                              style: ObsidianTypography.microBadge(locale, color: ObsidianColors.matteGold),
+                              style: ObsidianTypography.microBadge(locale, color: gold),
+                            ),
+                            const SizedBox(height: 2),
+                            LtrText(
+                              '${roiPick.brawler.name}  (P${roiPick.brawler.power} -> P11)',
+                              style: ObsidianTypography.labelSmall(locale, color: primaryInk),
                             ),
                             LtrText(
-                              '${topUpgrade.name} (P${topUpgrade.currentPower} -> 11)',
-                              style: ObsidianTypography.titleMedium(locale).copyWith(fontSize: 14.5),
+                              '${_fmt(roiPick.cost.coins)} C  •  ${_fmt(roiPick.cost.powerPoints)} PP',
+                              style: ObsidianTypography.mono(fontSize: 10.5, color: secondaryInk),
                             ),
                           ],
                         ),
                       ),
-                      const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: ObsidianColors.textMuted),
+                      const Icon(Icons.bolt_rounded, color: ObsidianColors.champagneGold, size: 22),
                     ],
                   ),
                 ),
@@ -985,47 +844,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
       ),
     );
   }
-
-  BarChartGroupData _distBar(int x, int value, Color color) => BarChartGroupData(
-        x: x,
-        barRods: [
-          BarChartRodData(
-            toY: value.toDouble(),
-            width: 28,
-            color: color,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(6)),
-          ),
-        ],
-      );
 }
 
-class _MiniResChip extends StatelessWidget {
-  const _MiniResChip({required this.asset, required this.value});
-  final String asset;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) => Row(
-        mainAxisSize: MainAxisSize.min,
-        textDirection: TextDirection.ltr,
-        children: [
-          SvgPicture.asset(asset, width: 15, height: 15),
-          const SizedBox(width: 4),
-          Text(
-            value,
-            style: ObsidianTypography.mono(fontSize: 11.5, color: ObsidianColors.textPrimary),
-          ),
-        ],
-      );
-}
-
-class _CompactWinPill extends StatelessWidget {
-  const _CompactWinPill({
-    required this.label,
-    required this.value,
-    required this.color,
-  });
-
+class _MiniStatBox extends StatelessWidget {
+  const _MiniStatBox({required this.label, required this.value, required this.color});
   final String label;
   final String value;
   final Color color;
@@ -1033,78 +855,114 @@ class _CompactWinPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final locale = Localizations.localeOf(context);
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
-      decoration: BoxDecoration(
-        color: ObsidianColors.surfaceLevel2,
-        borderRadius: BorderRadius.circular(11),
-        border: Border.all(color: ObsidianColors.borderSubtle),
+    final isLight = Theme.of(context).brightness == Brightness.light;
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
+        decoration: BoxDecoration(
+          color: isLight ? ObsidianColors.lightSurfaceInset : ObsidianColors.surfaceInset,
+          borderRadius: BorderRadius.circular(11),
+          border: Border.all(color: isLight ? ObsidianColors.lightBorder : ObsidianColors.borderInset),
+        ),
+        child: Column(
+          children: [
+            LtrText(value, style: ObsidianTypography.mono(fontSize: 12.5, color: color)),
+            const SizedBox(height: 2),
+            Text(label, style: ObsidianTypography.microBadge(locale, color: ObsidianColors.textMuted)),
+          ],
+        ),
       ),
-      child: Column(
+    );
+  }
+}
+
+class _RewardStripPill extends StatelessWidget {
+  const _RewardStripPill({
+    required this.prefix,
+    required this.rewardName,
+    required this.iconUrl,
+    required this.accent,
+  });
+
+  final String prefix;
+  final String rewardName;
+  final String iconUrl;
+  final Color accent;
+
+  @override
+  Widget build(BuildContext context) {
+    final locale = Localizations.localeOf(context);
+    final isLight = Theme.of(context).brightness == Brightness.light;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+      decoration: BoxDecoration(
+        color: isLight ? ObsidianColors.lightSurfaceInset : ObsidianColors.surfaceInset,
+        borderRadius: BorderRadius.circular(11),
+        border: Border.all(color: accent.withValues(alpha: 0.3)),
+      ),
+      child: Row(
         children: [
-          LtrText(value, style: ObsidianTypography.mono(fontSize: 13.5, color: color)),
-          const SizedBox(height: 2),
-          Text(label, style: ObsidianTypography.microBadge(locale, color: ObsidianColors.textMuted)),
+          StarrNetworkImage(url: iconUrl, width: 24, height: 24),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  prefix,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: ObsidianTypography.microBadge(locale, color: accent).copyWith(fontSize: 9),
+                ),
+                Text(
+                  rewardName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: ObsidianTypography.microBadge(
+                    locale,
+                    color: isLight ? ObsidianColors.lightInkPrimary : ObsidianColors.textPrimary,
+                  ).copyWith(fontSize: 9.5),
+                ),
+              ],
+            ),
+          ),
         ],
       ),
     );
   }
 }
 
-class _ChartCard extends StatelessWidget {
-  const _ChartCard({
-    required this.title,
-    required this.onSendToCoach,
-    required this.child,
-  });
-
-  final String title;
-  final VoidCallback onSendToCoach;
-  final Widget child;
+class _PrestigeMiniPill extends StatelessWidget {
+  const _PrestigeMiniPill({required this.tier, required this.count});
+  final int tier;
+  final int count;
 
   @override
   Widget build(BuildContext context) {
-    final locale = Localizations.localeOf(context);
-    return GlassCard(
-      borderRadius: 16,
-      padding: const EdgeInsets.all(13),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  title,
-                  style: ObsidianTypography.labelSmall(locale, color: ObsidianColors.textPrimary),
-                ),
-              ),
-              StarrPressable(
-                borderRadius: 8,
-                onTap: onSendToCoach,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: ObsidianColors.surfaceLevel2,
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: ObsidianColors.borderSubtle),
-                  ),
-                  child: SvgPicture.asset(
-                    'assets/icons/starriq_coach.svg',
-                    width: 14,
-                    height: 14,
-                    colorFilter: const ColorFilter.mode(
-                      ObsidianColors.matteGold,
-                      BlendMode.srcIn,
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          child,
-        ],
+    final label = tier >= 3 ? 'P3+' : 'P$tier';
+    final color = tier >= 3
+        ? ObsidianColors.champagneGold
+        : tier == 2
+            ? ObsidianColors.imperialCrimson
+            : ObsidianColors.royalSapphireSoft;
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.12),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: color.withValues(alpha: 0.35)),
+        ),
+        child: Column(
+          children: [
+            StarrNetworkImage(url: AssetRegistry.prestigeTierBadge(tier), width: 20, height: 20),
+            const SizedBox(height: 2),
+            LtrText(
+              '$label: $count',
+              style: ObsidianTypography.mono(fontSize: 9.5, color: color),
+            ),
+          ],
+        ),
       ),
     );
   }

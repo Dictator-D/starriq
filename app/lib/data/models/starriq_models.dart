@@ -597,6 +597,7 @@ class ActiveEventMetaBrawler {
 class ActiveEventModel {
   const ActiveEventModel({
     required this.slotId,
+    this.mapId = 0,
     required this.modeName,
     required this.modeColor,
     required this.modeIconUrl,
@@ -607,6 +608,7 @@ class ActiveEventModel {
   });
 
   final int slotId;
+  final int mapId;
   final String modeName;
   final String modeColor;
   final String modeIconUrl;
@@ -615,9 +617,12 @@ class ActiveEventModel {
   final DateTime endTime;
   final List<ActiveEventMetaBrawler> topMetaBrawlers;
 
+  int get effectiveMapId => mapId > 0 ? mapId : slotId;
+
   factory ActiveEventModel.fromJson(Map<String, dynamic> json) =>
       ActiveEventModel(
         slotId: (json['slotId'] as num?)?.toInt() ?? 0,
+        mapId: (json['mapId'] as num?)?.toInt() ?? 0,
         modeName: (json['modeName'] as String?) ?? 'Gem Grab',
         modeColor: (json['modeColor'] as String?) ?? '#D850FF',
         modeIconUrl: (json['modeIconUrl'] as String?) ?? '',
@@ -895,6 +900,94 @@ sealed class ChatWidgetModel {
             headline: (json['headline'] as String?) ?? '',
             steps: steps,
           );
+        case 'draft_card':
+          final counters = ((json['counters'] as List?) ?? const [])
+              .map((e) {
+                final c = Map<String, dynamic>.from(e as Map);
+                return DraftCounterItem(
+                  brawlerId: (c['brawlerId'] as num?)?.toInt() ?? 0,
+                  name: (c['name'] as String?) ?? '',
+                  portraitUrl: (c['portraitUrl'] as String?) ?? '',
+                  power: (c['power'] as num?)?.toInt() ?? 1,
+                  hasHypercharge: (c['hasHypercharge'] as bool?) ?? false,
+                  reason: (c['reason'] as String?) ?? '',
+                );
+              })
+              .toList();
+          final trapRaw = Map<String, dynamic>.from((json['trapWarning'] as Map?) ?? {});
+          return DraftChatWidget(
+            mapName: (json['mapName'] as String?) ?? '',
+            enemies: ((json['enemies'] as List?) ?? const []).map((e) => e.toString()).toList(),
+            counters: counters,
+            trapName: (trapRaw['name'] as String?) ?? '',
+            trapReason: (trapRaw['reason'] as String?) ?? '',
+          );
+        case 'daily_grind_card':
+          final pt = Map<String, dynamic>.from((json['primaryTarget'] as Map?) ?? {});
+          final bm = Map<String, dynamic>.from((json['bestLiveMap'] as Map?) ?? {});
+          final am = Map<String, dynamic>.from((json['avoidMode'] as Map?) ?? {});
+          return DailyGrindChatWidget(
+            targetName: (pt['name'] as String?) ?? '',
+            targetBrawlerId: (pt['brawlerId'] as num?)?.toInt() ?? 0,
+            targetPortraitUrl: (pt['portraitUrl'] as String?) ?? '',
+            winsNeeded: (pt['winsNeeded'] as num?)?.toInt() ?? 1,
+            targetNote: (pt['note'] as String?) ?? '',
+            bestMapName: (bm['mapName'] as String?) ?? '',
+            bestModeName: (bm['modeName'] as String?) ?? '',
+            bestMapReason: (bm['reason'] as String?) ?? '',
+            avoidModeName: (am['modeName'] as String?) ?? '',
+            avoidModeReason: (am['reason'] as String?) ?? '',
+          );
+        case 'daily_recap_card':
+          return DailyRecapChatWidget(
+            trophyDelta24h: (json['trophyDelta24h'] as num?)?.toInt() ?? 0,
+            matches24h: (json['matches24h'] as num?)?.toInt() ?? 0,
+            wins24h: (json['wins24h'] as num?)?.toInt() ?? 0,
+            losses24h: (json['losses24h'] as num?)?.toInt() ?? 0,
+            winRate24h: (json['winRate24h'] as num?)?.toDouble() ?? 0,
+            starPlayerCount: (json['starPlayerCount'] as num?)?.toInt() ?? 0,
+            bestMap: (json['bestMap'] as String?) ?? '',
+            peakHourLabel: (json['peakHourLabel'] as String?) ?? '',
+            verdict: (json['verdict'] as String?) ?? '',
+          );
+        case 'shop_verdict_card':
+          return ShopVerdictChatWidget(
+            priceGems: (json['priceGems'] as num?)?.toDouble() ?? 0,
+            estimatedGemValue: (json['estimatedGemValue'] as num?)?.toDouble() ?? 0,
+            multiplier: (json['multiplier'] as num?)?.toDouble() ?? 0,
+            verdictCode: (json['verdictCode'] as String?) ?? 'TRAP_SKIP',
+            verdictLabel: (json['verdictLabel'] as String?) ?? '',
+            itemsSummary: ((json['itemsSummary'] as List?) ?? const [])
+                .map((e) => e.toString())
+                .toList(),
+          );
+        case 'battlelog_roast_card':
+          return BattlelogRoastChatWidget(
+            winRate: (json['winRate'] as num?)?.toDouble() ?? 0,
+            streak: (json['streak'] as num?)?.toInt() ?? 0,
+            avgPowerDiff: (json['avgPowerDiff'] as num?)?.toDouble() ?? 0,
+            avgTrophyDiff: (json['avgTrophyDiff'] as num?)?.toDouble() ?? 0,
+            starPlayerRate: (json['starPlayerRate'] as num?)?.toDouble() ?? 0,
+            peakWindow: (json['peakWindow'] as String?) ?? '',
+            bleedingMode: (json['bleedingMode'] as String?) ?? '',
+            roastLine: (json['roastLine'] as String?) ?? '',
+          );
+        case 'state_mutation_card':
+          final muts = ((json['mutations'] as List?) ?? const [])
+              .map((e) {
+                final m = Map<String, dynamic>.from(e as Map);
+                return StateMutationItem(
+                  domain: (m['domain'] as String?) ?? 'resources',
+                  key: (m['key'] as String?) ?? '',
+                  value: m['value'] ?? '',
+                  label: (m['label'] as String?) ?? '',
+                );
+              })
+              .toList();
+          return StateMutationChatWidget(
+            title: (json['title'] as String?) ?? '',
+            mutations: muts,
+          );
         default:
           return null;
       }
@@ -1124,6 +1217,248 @@ class BattleStatsChatWidget extends ChatWidgetModel {
       };
 }
 
+class DraftCounterItem {
+  const DraftCounterItem({
+    required this.brawlerId,
+    required this.name,
+    required this.portraitUrl,
+    required this.power,
+    required this.hasHypercharge,
+    required this.reason,
+  });
+
+  final int brawlerId;
+  final String name;
+  final String portraitUrl;
+  final int power;
+  final bool hasHypercharge;
+  final String reason;
+
+  Map<String, dynamic> toJson() => {
+        'brawlerId': brawlerId,
+        'name': name,
+        'portraitUrl': portraitUrl,
+        'power': power,
+        'hasHypercharge': hasHypercharge,
+        'reason': reason,
+      };
+}
+
+class DraftChatWidget extends ChatWidgetModel {
+  const DraftChatWidget({
+    required this.mapName,
+    required this.enemies,
+    required this.counters,
+    required this.trapName,
+    required this.trapReason,
+  });
+
+  final String mapName;
+  final List<String> enemies;
+  final List<DraftCounterItem> counters;
+  final String trapName;
+  final String trapReason;
+
+  @override
+  Map<String, dynamic> toJson() => {
+        'type': 'draft_card',
+        'mapName': mapName,
+        'enemies': enemies,
+        'counters': counters.map((c) => c.toJson()).toList(),
+        'trapWarning': {'name': trapName, 'reason': trapReason},
+      };
+}
+
+class DailyGrindChatWidget extends ChatWidgetModel {
+  const DailyGrindChatWidget({
+    required this.targetName,
+    required this.targetBrawlerId,
+    required this.targetPortraitUrl,
+    required this.winsNeeded,
+    required this.targetNote,
+    required this.bestMapName,
+    required this.bestModeName,
+    required this.bestMapReason,
+    required this.avoidModeName,
+    required this.avoidModeReason,
+  });
+
+  final String targetName;
+  final int targetBrawlerId;
+  final String targetPortraitUrl;
+  final int winsNeeded;
+  final String targetNote;
+  final String bestMapName;
+  final String bestModeName;
+  final String bestMapReason;
+  final String avoidModeName;
+  final String avoidModeReason;
+
+  @override
+  Map<String, dynamic> toJson() => {
+        'type': 'daily_grind_card',
+        'primaryTarget': {
+          'name': targetName,
+          'brawlerId': targetBrawlerId,
+          'portraitUrl': targetPortraitUrl,
+          'winsNeeded': winsNeeded,
+          'note': targetNote,
+        },
+        'bestLiveMap': {
+          'mapName': bestMapName,
+          'modeName': bestModeName,
+          'reason': bestMapReason,
+        },
+        'avoidMode': {
+          'modeName': avoidModeName,
+          'reason': avoidModeReason,
+        },
+      };
+}
+
+class DailyRecapChatWidget extends ChatWidgetModel {
+  const DailyRecapChatWidget({
+    required this.trophyDelta24h,
+    required this.matches24h,
+    required this.wins24h,
+    required this.losses24h,
+    required this.winRate24h,
+    required this.starPlayerCount,
+    required this.bestMap,
+    required this.peakHourLabel,
+    required this.verdict,
+  });
+
+  final int trophyDelta24h;
+  final int matches24h;
+  final int wins24h;
+  final int losses24h;
+  final double winRate24h;
+  final int starPlayerCount;
+  final String bestMap;
+  final String peakHourLabel;
+  final String verdict;
+
+  @override
+  Map<String, dynamic> toJson() => {
+        'type': 'daily_recap_card',
+        'trophyDelta24h': trophyDelta24h,
+        'matches24h': matches24h,
+        'wins24h': wins24h,
+        'losses24h': losses24h,
+        'winRate24h': winRate24h,
+        'starPlayerCount': starPlayerCount,
+        'bestMap': bestMap,
+        'peakHourLabel': peakHourLabel,
+        'verdict': verdict,
+      };
+}
+
+class ShopVerdictChatWidget extends ChatWidgetModel {
+  const ShopVerdictChatWidget({
+    required this.priceGems,
+    required this.estimatedGemValue,
+    required this.multiplier,
+    required this.verdictCode,
+    required this.verdictLabel,
+    required this.itemsSummary,
+  });
+
+  final double priceGems;
+  final double estimatedGemValue;
+  final double multiplier;
+  final String verdictCode;
+  final String verdictLabel;
+  final List<String> itemsSummary;
+
+  @override
+  Map<String, dynamic> toJson() => {
+        'type': 'shop_verdict_card',
+        'priceGems': priceGems,
+        'estimatedGemValue': estimatedGemValue,
+        'multiplier': multiplier,
+        'verdictCode': verdictCode,
+        'verdictLabel': verdictLabel,
+        'itemsSummary': itemsSummary,
+      };
+}
+
+class BattlelogRoastChatWidget extends ChatWidgetModel {
+  const BattlelogRoastChatWidget({
+    required this.winRate,
+    required this.streak,
+    required this.avgPowerDiff,
+    required this.avgTrophyDiff,
+    required this.starPlayerRate,
+    required this.peakWindow,
+    required this.bleedingMode,
+    required this.roastLine,
+  });
+
+  final double winRate;
+  final int streak;
+  final double avgPowerDiff;
+  final double avgTrophyDiff;
+  final double starPlayerRate;
+  final String peakWindow;
+  final String bleedingMode;
+  final String roastLine;
+
+  @override
+  Map<String, dynamic> toJson() => {
+        'type': 'battlelog_roast_card',
+        'winRate': winRate,
+        'streak': streak,
+        'avgPowerDiff': avgPowerDiff,
+        'avgTrophyDiff': avgTrophyDiff,
+        'starPlayerRate': starPlayerRate,
+        'peakWindow': peakWindow,
+        'bleedingMode': bleedingMode,
+        'roastLine': roastLine,
+      };
+}
+
+class StateMutationItem {
+  const StateMutationItem({
+    required this.domain,
+    required this.key,
+    required this.value,
+    required this.label,
+  });
+
+  final String domain; // resources | cosmetics | profile | export_toggle | memory | settings
+  final String key;
+  final dynamic value;
+  final String label;
+
+  Map<String, dynamic> toJson() => {
+        'domain': domain,
+        'key': key,
+        'value': value,
+        'label': label,
+      };
+}
+
+class StateMutationChatWidget extends ChatWidgetModel {
+  const StateMutationChatWidget({
+    required this.title,
+    required this.mutations,
+    this.applied = false,
+  });
+
+  final String title;
+  final List<StateMutationItem> mutations;
+  final bool applied;
+
+  @override
+  Map<String, dynamic> toJson() => {
+        'type': 'state_mutation_card',
+        'title': title,
+        'mutations': mutations.map((m) => m.toJson()).toList(),
+        'applied': applied,
+      };
+}
+
 class ChatMessageModel {
   const ChatMessageModel({
     required this.id,
@@ -1225,13 +1560,17 @@ class PersonalMemoryModel {
     this.pushGoal = '',
     this.preferredModes = const [],
     this.favoriteBrawlers = const [],
+    this.dislikedBrawlers = const [],
     this.notes = '',
+    this.aiTone = 'bro',
   });
 
   final String pushGoal;
   final List<String> preferredModes;
   final List<String> favoriteBrawlers;
+  final List<String> dislikedBrawlers;
   final String notes;
+  final String aiTone; // 'bro' | 'balanced' | 'concise'
 
   static const PersonalMemoryModel empty = PersonalMemoryModel();
 
@@ -1239,7 +1578,26 @@ class PersonalMemoryModel {
       pushGoal.trim().isNotEmpty ||
       preferredModes.isNotEmpty ||
       favoriteBrawlers.isNotEmpty ||
-      notes.trim().isNotEmpty;
+      dislikedBrawlers.isNotEmpty ||
+      notes.trim().isNotEmpty ||
+      aiTone != 'bro';
+
+  PersonalMemoryModel copyWith({
+    String? pushGoal,
+    List<String>? preferredModes,
+    List<String>? favoriteBrawlers,
+    List<String>? dislikedBrawlers,
+    String? notes,
+    String? aiTone,
+  }) =>
+      PersonalMemoryModel(
+        pushGoal: pushGoal ?? this.pushGoal,
+        preferredModes: preferredModes ?? this.preferredModes,
+        favoriteBrawlers: favoriteBrawlers ?? this.favoriteBrawlers,
+        dislikedBrawlers: dislikedBrawlers ?? this.dislikedBrawlers,
+        notes: notes ?? this.notes,
+        aiTone: aiTone ?? this.aiTone,
+      );
 
   factory PersonalMemoryModel.fromJson(Map<String, dynamic> json) =>
       PersonalMemoryModel(
@@ -1250,14 +1608,20 @@ class PersonalMemoryModel {
         favoriteBrawlers: ((json['favoriteBrawlers'] as List?) ?? const [])
             .map((e) => e.toString())
             .toList(),
+        dislikedBrawlers: ((json['dislikedBrawlers'] as List?) ?? const [])
+            .map((e) => e.toString())
+            .toList(),
         notes: (json['notes'] as String?) ?? '',
+        aiTone: (json['aiTone'] as String?) ?? 'bro',
       );
 
   Map<String, dynamic> toJson() => {
         'pushGoal': pushGoal,
         'preferredModes': preferredModes,
         'favoriteBrawlers': favoriteBrawlers,
+        'dislikedBrawlers': dislikedBrawlers,
         'notes': notes,
+        'aiTone': aiTone,
       };
 }
 
@@ -1633,5 +1997,278 @@ class DeepIntelligenceModel {
             ? TrophyPushForecastModel.fromJson(
                 Map<String, dynamic>.from(json['pushForecast'] as Map))
             : null,
+      );
+}
+
+class ClubMemberSummary {
+  const ClubMemberSummary({
+    required this.tag,
+    required this.name,
+    required this.role,
+    required this.trophies,
+    required this.iconUrl,
+  });
+
+  final String tag;
+  final String name;
+  final String role;
+  final int trophies;
+  final String iconUrl;
+
+  factory ClubMemberSummary.fromJson(Map<String, dynamic> json) =>
+      ClubMemberSummary(
+        tag: (json['tag'] as String?) ?? '',
+        name: (json['name'] as String?) ?? '',
+        role: (json['role'] as String?) ?? 'member',
+        trophies: (json['trophies'] as num?)?.toInt() ?? 0,
+        iconUrl: (json['iconUrl'] as String?) ?? '',
+      );
+}
+
+class ClubDetailsModel {
+  const ClubDetailsModel({
+    required this.tag,
+    required this.name,
+    required this.description,
+    required this.badgeId,
+    required this.badgeUrl,
+    required this.trophies,
+    required this.requiredTrophies,
+    required this.type,
+    required this.memberCount,
+    required this.maxMembers,
+    required this.topMembers,
+    required this.fetchedAt,
+  });
+
+  final String tag;
+  final String name;
+  final String description;
+  final int badgeId;
+  final String badgeUrl;
+  final int trophies;
+  final int requiredTrophies;
+  final String type;
+  final int memberCount;
+  final int maxMembers;
+  final List<ClubMemberSummary> topMembers;
+  final String fetchedAt;
+
+  factory ClubDetailsModel.fromJson(Map<String, dynamic> json) =>
+      ClubDetailsModel(
+        tag: (json['tag'] as String?) ?? '',
+        name: (json['name'] as String?) ?? '',
+        description: (json['description'] as String?) ?? '',
+        badgeId: (json['badgeId'] as num?)?.toInt() ?? 8000000,
+        badgeUrl: (json['badgeUrl'] as String?) ?? '',
+        trophies: (json['trophies'] as num?)?.toInt() ?? 0,
+        requiredTrophies: (json['requiredTrophies'] as num?)?.toInt() ?? 0,
+        type: (json['type'] as String?) ?? 'open',
+        memberCount: (json['memberCount'] as num?)?.toInt() ?? 0,
+        maxMembers: (json['maxMembers'] as num?)?.toInt() ?? 30,
+        topMembers: ((json['topMembers'] as List?) ?? const [])
+            .map((e) =>
+                ClubMemberSummary.fromJson(Map<String, dynamic>.from(e as Map)))
+            .toList(),
+        fetchedAt: (json['fetchedAt'] as String?) ?? '',
+      );
+}
+
+class PrestigeSummaryModel {
+  const PrestigeSummaryModel({
+    required this.totalPrestigeCount,
+    required this.tier1Count,
+    required this.tier2Count,
+    required this.tier3PlusCount,
+  });
+
+  final int totalPrestigeCount;
+  final int tier1Count; // Silver-Sapphire (1,000-1,999)
+  final int tier2Count; // Imperial Crimson (2,000-2,999)
+  final int tier3PlusCount; // Radiant Gold (3,000+, 4+ shares Tier 3 icon)
+}
+
+class TimeWindowStatModel {
+  const TimeWindowStatModel({
+    required this.bucket,
+    required this.labelFa,
+    required this.labelEn,
+    required this.matches,
+    required this.wins,
+    required this.winRate,
+  });
+
+  final String bucket;
+  final String labelFa;
+  final String labelEn;
+  final int matches;
+  final int wins;
+  final double winRate;
+
+  factory TimeWindowStatModel.fromJson(Map<String, dynamic> json) =>
+      TimeWindowStatModel(
+        bucket: (json['bucket'] as String?) ?? '',
+        labelFa: (json['labelFa'] as String?) ?? '',
+        labelEn: (json['labelEn'] as String?) ?? '',
+        matches: (json['matches'] as num?)?.toInt() ?? 0,
+        wins: (json['wins'] as num?)?.toInt() ?? 0,
+        winRate: (json['winRate'] as num?)?.toDouble() ?? 0,
+      );
+}
+
+class BattleLogForensicsModel {
+  const BattleLogForensicsModel({
+    required this.matchesAnalyzed,
+    required this.wins,
+    required this.losses,
+    required this.draws,
+    required this.winRate,
+    required this.netTrophyDelta,
+    required this.currentStreak,
+    required this.maxLossStreak,
+    required this.starPlayerCount,
+    required this.starPlayerRate,
+    this.topStarPlayerBrawler,
+    required this.avgPowerDiff,
+    required this.avgTrophyDiff,
+    required this.unfairMatchCount,
+    this.peakWindow,
+    this.tiltWindow,
+    this.timeWindows = const [],
+    this.bestTeammateName,
+    this.bestTeammateWinRate,
+    this.premadeWinRate,
+    this.soloWinRate,
+    this.bleedingMode,
+    this.bleedingBrawler,
+    required this.tiltRisk,
+    this.recentResults = const [],
+    required this.summaryLineFa,
+    required this.summaryLineEn,
+  });
+
+  final int matchesAnalyzed;
+  final int wins;
+  final int losses;
+  final int draws;
+  final double winRate;
+  final int netTrophyDelta;
+  final int currentStreak;
+  final int maxLossStreak;
+  final int starPlayerCount;
+  final double starPlayerRate;
+  final String? topStarPlayerBrawler;
+  final double avgPowerDiff;
+  final double avgTrophyDiff;
+  final int unfairMatchCount;
+  final TimeWindowStatModel? peakWindow;
+  final TimeWindowStatModel? tiltWindow;
+  final List<TimeWindowStatModel> timeWindows;
+  final String? bestTeammateName;
+  final double? bestTeammateWinRate;
+  final double? premadeWinRate;
+  final double? soloWinRate;
+  final String? bleedingMode;
+  final String? bleedingBrawler;
+  final String tiltRisk;
+  final List<String> recentResults;
+  final String summaryLineFa;
+  final String summaryLineEn;
+
+  factory BattleLogForensicsModel.fromJson(Map<String, dynamic> json) {
+    final tm = json['bestTeammate'] is Map
+        ? Map<String, dynamic>.from(json['bestTeammate'] as Map)
+        : null;
+    return BattleLogForensicsModel(
+      matchesAnalyzed: (json['matchesAnalyzed'] as num?)?.toInt() ?? 0,
+      wins: (json['wins'] as num?)?.toInt() ?? 0,
+      losses: (json['losses'] as num?)?.toInt() ?? 0,
+      draws: (json['draws'] as num?)?.toInt() ?? 0,
+      winRate: (json['winRate'] as num?)?.toDouble() ?? 0,
+      netTrophyDelta: (json['netTrophyDelta'] as num?)?.toInt() ?? 0,
+      currentStreak: (json['currentStreak'] as num?)?.toInt() ?? 0,
+      maxLossStreak: (json['maxLossStreak'] as num?)?.toInt() ?? 0,
+      starPlayerCount: (json['starPlayerCount'] as num?)?.toInt() ?? 0,
+      starPlayerRate: (json['starPlayerRate'] as num?)?.toDouble() ?? 0,
+      topStarPlayerBrawler: json['topStarPlayerBrawler'] as String?,
+      avgPowerDiff: (json['avgPowerDiff'] as num?)?.toDouble() ?? 0,
+      avgTrophyDiff: (json['avgTrophyDiff'] as num?)?.toDouble() ?? 0,
+      unfairMatchCount: (json['unfairMatchCount'] as num?)?.toInt() ?? 0,
+      peakWindow: json['peakWindow'] is Map
+          ? TimeWindowStatModel.fromJson(
+              Map<String, dynamic>.from(json['peakWindow'] as Map))
+          : null,
+      tiltWindow: json['tiltWindow'] is Map
+          ? TimeWindowStatModel.fromJson(
+              Map<String, dynamic>.from(json['tiltWindow'] as Map))
+          : null,
+      timeWindows: ((json['timeWindows'] as List?) ?? const [])
+          .map((e) => TimeWindowStatModel.fromJson(Map<String, dynamic>.from(e as Map)))
+          .toList(),
+      bestTeammateName: tm?['name'] as String?,
+      bestTeammateWinRate: (tm?['winRate'] as num?)?.toDouble(),
+      premadeWinRate: (json['premadeWinRate'] as num?)?.toDouble(),
+      soloWinRate: (json['soloWinRate'] as num?)?.toDouble(),
+      bleedingMode: json['bleedingMode'] as String?,
+      bleedingBrawler: json['bleedingBrawler'] as String?,
+      tiltRisk: (json['tiltRisk'] as String?) ?? 'STABLE',
+      recentResults: ((json['recentResults'] as List?) ?? const [])
+          .map((e) => e.toString())
+          .toList(),
+      summaryLineFa: (json['summaryLineFa'] as String?) ?? '',
+      summaryLineEn: (json['summaryLineEn'] as String?) ?? '',
+    );
+  }
+}
+
+class LinkInspectionResultModel {
+  const LinkInspectionResultModel({
+    required this.originalUrl,
+    required this.finalUrl,
+    required this.finalHost,
+    required this.verdict,
+    required this.badgeFa,
+    required this.badgeEn,
+    required this.purposeFa,
+    required this.purposeEn,
+    required this.redFlagsFa,
+    required this.redFlagsEn,
+    required this.redirectChain,
+    required this.isOfficialSupercell,
+  });
+
+  final String originalUrl;
+  final String finalUrl;
+  final String finalHost;
+  final String verdict; // SAFE | SUSPICIOUS | SCAM
+  final String badgeFa;
+  final String badgeEn;
+  final String purposeFa;
+  final String purposeEn;
+  final List<String> redFlagsFa;
+  final List<String> redFlagsEn;
+  final List<String> redirectChain;
+  final bool isOfficialSupercell;
+
+  factory LinkInspectionResultModel.fromJson(Map<String, dynamic> json) =>
+      LinkInspectionResultModel(
+        originalUrl: (json['originalUrl'] as String?) ?? '',
+        finalUrl: (json['finalUrl'] as String?) ?? '',
+        finalHost: (json['finalHost'] as String?) ?? '',
+        verdict: (json['verdict'] as String?) ?? 'SUSPICIOUS',
+        badgeFa: (json['badgeFa'] as String?) ?? '',
+        badgeEn: (json['badgeEn'] as String?) ?? '',
+        purposeFa: (json['purposeFa'] as String?) ?? '',
+        purposeEn: (json['purposeEn'] as String?) ?? '',
+        redFlagsFa: ((json['redFlagsFa'] as List?) ?? const [])
+            .map((e) => e.toString())
+            .toList(),
+        redFlagsEn: ((json['redFlagsEn'] as List?) ?? const [])
+            .map((e) => e.toString())
+            .toList(),
+        redirectChain: ((json['redirectChain'] as List?) ?? const [])
+            .map((e) => e.toString())
+            .toList(),
+        isOfficialSupercell: (json['isOfficialSupercell'] as bool?) ?? false,
       );
 }

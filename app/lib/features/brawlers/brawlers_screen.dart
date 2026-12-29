@@ -6,6 +6,7 @@ import '../../core/state/app_state.dart';
 import '../../core/theme/obsidian_theme.dart';
 import '../../core/widgets/obsidian_primitives.dart';
 import '../../data/models/starriq_models.dart';
+import '../../data/repositories/map_analysis_cache.dart';
 
 class BrawlersScreen extends StatefulWidget {
   const BrawlersScreen({super.key, required this.appState});
@@ -206,156 +207,15 @@ class _BrawlersScreenState extends State<BrawlersScreen> {
   }
 
   void _openMapSheet(ActiveEventModel ev) {
-    final state = widget.appState;
-    final isRtl = state.isRtl;
-    final roster = state.player?.brawlers ?? const [];
-
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (ctx) {
-        final locale = Localizations.localeOf(ctx);
-        final l10n = AppLocalizations.of(ctx);
-        return Container(
-          constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.8),
-          decoration: const BoxDecoration(
-            color: ObsidianColors.surfaceLevel1,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-            border: Border(top: BorderSide(color: ObsidianColors.borderHighlight)),
-          ),
-          padding: const EdgeInsets.fromLTRB(18, 12, 18, 22),
-          child: SingleChildScrollView(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Center(
-                  child: Container(
-                    width: 38,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: ObsidianColors.borderHighlight,
-                      borderRadius: BorderRadius.circular(99),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 14),
-                Row(
-                  children: [
-                    StarrNetworkImage(
-                      url: ev.mapImageUrl,
-                      width: 96,
-                      height: 96,
-                      borderRadius: 14,
-                      fit: BoxFit.cover,
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              if (ev.modeIconUrl.isNotEmpty) ...[
-                                StarrNetworkImage(url: ev.modeIconUrl, width: 18, height: 18),
-                                const SizedBox(width: 6),
-                              ],
-                              Flexible(
-                                child: LtrText(
-                                  ev.modeName,
-                                  style: ObsidianTypography.microBadge(
-                                    locale,
-                                    color: ObsidianColors.matteGold,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 4),
-                          LtrText(
-                            ev.mapName,
-                            style: ObsidianTypography.titleLarge(locale).copyWith(fontSize: 18),
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            isRtl
-                                ? 'براولرهای دارای حاشیه سبز در اکانت شما پاور ۱۱ هستند.'
-                                : 'Green-bordered picks are already Power 11 on your account.',
-                            style: ObsidianTypography.microBadge(
-                              locale,
-                              color: ObsidianColors.textSecondary,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: ev.topMetaBrawlers.map((m) {
-                    final owned = roster.where((b) => b.id == m.id);
-                    final isP11 = owned.isNotEmpty && owned.first.power >= 11;
-                    return GestureDetector(
-                      onTap: () {
-                        if (owned.isNotEmpty) {
-                          Navigator.pop(ctx);
-                          _openBrawlerSheet(owned.first);
-                        }
-                      },
-                      child: Container(
-                        width: 96,
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(
-                          color: ObsidianColors.surfaceLevel2,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: isP11 ? ObsidianColors.matteGreen : ObsidianColors.borderSubtle,
-                          ),
-                        ),
-                        child: Column(
-                          children: [
-                            StarrNetworkImage(url: m.portraitUrl, width: 42, height: 42),
-                            const SizedBox(height: 4),
-                            LtrText(
-                              m.name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: ObsidianTypography.microBadge(locale, color: ObsidianColors.textPrimary),
-                            ),
-                            LtrText(
-                              '${m.winRate.toStringAsFixed(1)}% WR',
-                              style: ObsidianTypography.mono(
-                                fontSize: 9.5,
-                                color: isP11 ? ObsidianColors.matteGreen : ObsidianColors.matteGold,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    );
-                  }).toList(),
-                ),
-                const SizedBox(height: 18),
-                PrimaryGradientButton(
-                  label: l10n.sendToCoach,
-                  backgroundColor: ObsidianColors.matteCyan,
-                  onTap: () {
-                    Navigator.pop(ctx);
-                    state.openAiCoachWithPrompt(
-                      prompt: isRtl
-                          ? 'برای مپ ${ev.mapName} در مود ${ev.modeName} با توجه به براولرهای پاور ۱۱ اکانتم بهترین تیم و لاین‌بندی رو بگو.'
-                          : 'Recommend the best draft team and lane tips for ${ev.mapName} (${ev.modeName}) using my Power 11 roster.',
-                    );
-                  },
-                ),
-              ],
-            ),
-          ),
-        );
-      },
+      builder: (_) => _SmartMapAnalysisSheet(
+        appState: widget.appState,
+        event: ev,
+        onOpenBrawler: (b) => _openBrawlerSheet(b),
+      ),
     );
   }
 
@@ -931,6 +791,294 @@ class _EquipmentSection extends StatelessWidget {
           }).toList(),
         ),
       ],
+    );
+  }
+}
+
+class _SmartMapAnalysisSheet extends StatefulWidget {
+  const _SmartMapAnalysisSheet({
+    required this.appState,
+    required this.event,
+    required this.onOpenBrawler,
+  });
+
+  final StarrAppState appState;
+  final ActiveEventModel event;
+  final ValueChanged<BrawlerModel> onOpenBrawler;
+
+  @override
+  State<_SmartMapAnalysisSheet> createState() => _SmartMapAnalysisSheetState();
+}
+
+class _SmartMapAnalysisSheetState extends State<_SmartMapAnalysisSheet> {
+  SmartMapAnalysisModel? _analysis;
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadAnalysis();
+  }
+
+  Future<void> _loadAnalysis() async {
+    final state = widget.appState;
+    final player = state.player;
+    final ev = widget.event;
+    if (player == null) {
+      if (mounted) setState(() => _loading = false);
+      return;
+    }
+
+    final rosterHash = MapAnalysisCache.computeRosterHash(player.brawlers);
+    final cached = await state.mapAnalysisCache.get(ev.effectiveMapId, rosterHash);
+    if (cached != null) {
+      if (mounted) {
+        setState(() {
+          _analysis = cached;
+          _loading = false;
+        });
+      }
+      return;
+    }
+
+    final fetched = await state.repository.analyzeMap(
+      playerTag: player.tag,
+      event: ev,
+      dislikedBrawlers: state.memory.dislikedBrawlers,
+    );
+    if (fetched != null) {
+      await state.mapAnalysisCache.put(ev.effectiveMapId, rosterHash, fetched);
+    }
+    if (mounted) {
+      setState(() {
+        _analysis = fetched;
+        _loading = false;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = widget.appState;
+    final isRtl = state.isRtl;
+    final locale = Localizations.localeOf(context);
+    final l10n = AppLocalizations.of(context);
+    final ev = widget.event;
+    final roster = state.player?.brawlers ?? const [];
+    final data = _analysis;
+
+    return Container(
+      constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.84),
+      decoration: const BoxDecoration(
+        color: ObsidianColors.surfaceElevated,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        border: Border(top: BorderSide(color: ObsidianColors.borderElevated)),
+      ),
+      padding: const EdgeInsets.fromLTRB(18, 12, 18, 22),
+      child: SingleChildScrollView(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(
+              child: Container(
+                width: 38,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: ObsidianColors.borderElevated,
+                  borderRadius: BorderRadius.circular(99),
+                ),
+              ),
+            ),
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                StarrNetworkImage(
+                  url: ev.mapImageUrl,
+                  width: 88,
+                  height: 88,
+                  borderRadius: 14,
+                  fit: BoxFit.cover,
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          if (ev.modeIconUrl.isNotEmpty) ...[
+                            StarrNetworkImage(url: ev.modeIconUrl, width: 18, height: 18),
+                            const SizedBox(width: 6),
+                          ],
+                          Flexible(
+                            child: LtrText(
+                              ev.modeName,
+                              style: ObsidianTypography.microBadge(locale, color: ObsidianColors.champagneGold),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      LtrText(ev.mapName, style: ObsidianTypography.titleLarge(locale).copyWith(fontSize: 18)),
+                      if (data != null) ...[
+                        const SizedBox(height: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: ObsidianColors.royalSapphire.withValues(alpha: 0.16),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            isRtl ? data.archetypeLabelFa : data.archetypeLabelEn,
+                            style: ObsidianTypography.microBadge(locale, color: ObsidianColors.royalSapphireSoft),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            if (_loading)
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: ObsidianColors.surfaceInset,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: ObsidianColors.tacticalTeal.withValues(alpha: 0.35)),
+                ),
+                child: Row(
+                  children: [
+                    const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2, color: ObsidianColors.tacticalTeal),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        isRtl
+                            ? 'در حال تحلیل مپ و تطبیق با براولرهای شما...'
+                            : 'Analyzing map geometry against your roster...',
+                        style: ObsidianTypography.microBadge(locale, color: ObsidianColors.tacticalTeal),
+                      ),
+                    ),
+                  ],
+                ),
+              )
+            else if (data != null && data.picks.isNotEmpty) ...[
+              ...data.picks.take(5).map((p) {
+                final owned = roster.where((b) => b.id == p.brawlerId);
+                final isP11 = p.power >= 11;
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: GestureDetector(
+                    onTap: () {
+                      if (owned.isNotEmpty) {
+                        Navigator.pop(context);
+                        widget.onOpenBrawler(owned.first);
+                      }
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: ObsidianColors.surfaceInset,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: isP11
+                              ? ObsidianColors.emeraldMint.withValues(alpha: 0.45)
+                              : ObsidianColors.borderInset,
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          StarrNetworkImage(url: p.portraitUrl, width: 40, height: 40, borderRadius: 10),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                LtrText(
+                                  '${p.name}  (P${p.power}${p.hasHypercharge ? " • HC" : ""})',
+                                  style: ObsidianTypography.labelSmall(locale, color: ObsidianColors.textPrimary),
+                                ),
+                                Text(
+                                  isRtl ? p.reasonFa : p.reasonEn,
+                                  style: ObsidianTypography.microBadge(locale, color: ObsidianColors.textSecondary),
+                                ),
+                              ],
+                            ),
+                          ),
+                          LtrText(
+                            '${p.compositeScore.toStringAsFixed(0)}',
+                            style: ObsidianTypography.mono(
+                              fontSize: 13,
+                              color: isP11 ? ObsidianColors.emeraldMint : ObsidianColors.champagneGold,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                );
+              }),
+              if ((isRtl ? data.avoidTipFa : data.avoidTipEn).isNotEmpty)
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: ObsidianColors.imperialCrimson.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(11),
+                    border: Border.all(color: ObsidianColors.imperialCrimson.withValues(alpha: 0.35)),
+                  ),
+                  child: Text(
+                    isRtl ? data.avoidTipFa : data.avoidTipEn,
+                    style: ObsidianTypography.microBadge(locale, color: ObsidianColors.crimsonSoft),
+                  ),
+                ),
+            ] else
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: ev.topMetaBrawlers.map((m) {
+                  final owned = roster.where((b) => b.id == m.id);
+                  final isP11 = owned.isNotEmpty && owned.first.power >= 11;
+                  return Container(
+                    width: 96,
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: ObsidianColors.surfaceInset,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: isP11 ? ObsidianColors.emeraldMint : ObsidianColors.borderInset,
+                      ),
+                    ),
+                    child: Column(
+                      children: [
+                        StarrNetworkImage(url: m.portraitUrl, width: 42, height: 42),
+                        const SizedBox(height: 4),
+                        LtrText(m.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: ObsidianTypography.microBadge(locale, color: ObsidianColors.textPrimary)),
+                      ],
+                    ),
+                  );
+                }).toList(),
+              ),
+            const SizedBox(height: 16),
+            PrimaryGradientButton(
+              label: l10n.sendToCoach,
+              backgroundColor: ObsidianColors.tacticalTeal,
+              onTap: () {
+                Navigator.pop(context);
+                state.openAiCoachWithPrompt(
+                  prompt: isRtl
+                      ? 'برای مپ ${ev.mapName} در مود ${ev.modeName} با توجه به براولرهای پاور ۱۱ اکانتم بهترین تیم و درفت رو بچین.'
+                      : 'Build the best team draft and lane tips for ${ev.mapName} (${ev.modeName}) using my Power 11 roster.',
+                );
+              },
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

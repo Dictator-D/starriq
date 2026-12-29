@@ -28,7 +28,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get connectAccount => 'Connect Account';
 
   @override
-  String get previewDemoMode => 'Explore Preview Mode';
+  String get pasteTag => 'Paste';
 
   @override
   String get syncStepProfile => 'Loading live player profile';
@@ -76,6 +76,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get prestigeTitle => 'Prestige';
 
   @override
+  String get recordsTitle => 'Records & Prestige';
+
+  @override
   String get victories3v3 => '3v3';
 
   @override
@@ -91,11 +94,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get resourcesButton => 'Resources';
 
   @override
-  String get resourcesSheetTitle => 'Account Resources';
+  String get resourcesSheetTitle => 'Resources & Shop ROI';
 
   @override
   String get resourcesSubtitle =>
-      'Log your real Coins, Gems, Power Points, and Bling manually or scan a lobby screenshot.';
+      'Log your real Coins, Gems, Power Points, and Bling or scan a lobby screenshot.';
 
   @override
   String get resourcesEmptyHint => 'No resources recorded yet.';
@@ -113,7 +116,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get trophyRoadTitle => 'Trophy Road';
 
   @override
-  String get trophyRoadNext => 'Next Reward';
+  String get trophyRoadNext => 'Next Target';
+
+  @override
+  String get trophyRoadPrev => 'Previous';
 
   @override
   String trophyRoadLeft(String count) {
@@ -121,13 +127,16 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get starrRoadTitle => 'Starr Road';
+  String get starrRoadTitle => 'Brawler Blast';
+
+  @override
+  String get brawlerBlastTitle => 'Brawler Blast';
 
   @override
   String get mapsTitle => 'Active Maps';
 
   @override
-  String get nextUpgradeTitle => 'Next Upgrade Priority';
+  String get nextUpgradeTitle => 'Smart Upgrade ROI';
 
   @override
   String get recentPerformanceTitle => 'Recent Performance';
@@ -137,6 +146,18 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get analyzeWithCoach => 'Analyze with StarrIQ';
+
+  @override
+  String get statsHubTitle => 'Stats & Charts';
+
+  @override
+  String get statsHubAction => 'View Stats & Charts';
+
+  @override
+  String get exportStudioTitle => 'Export & Share Studio';
+
+  @override
+  String get scamShieldTitle => 'Link & QR Shield';
 
   @override
   String get chartTrophyTrend => 'Trophy Trend';
@@ -149,6 +170,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get chartPrestigeProx => 'Closest to 1,000';
+
+  @override
+  String get chartBalanceShift => 'Season Balance Shifts';
 
   @override
   String get searchBrawlersHint => 'Search brawlers...';
@@ -234,10 +258,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get coachWelcome =>
-      'Ready to strategize. I see your live roster, exact trophy gaps, active maps, and saved memory. Ask anything for inline interactive tactics.';
+      'Yo! I can see your live roster, recent battlelog, active maps, and saved vault. Ask whatever is on your mind!';
 
   @override
-  String get coachInputPlaceholder => 'Ask a tactical question or request...';
+  String get coachInputPlaceholder => 'What\'s on your mind? Ask...';
 
   @override
   String get coachQuickToggle => 'Prompts';
@@ -252,10 +276,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get coachReasoningTitle => 'Tactical Reasoning';
 
   @override
-  String get chipPrestigePath => 'Fastest brawler to Prestige 1?';
+  String get chipPrestigePath => 'Fastest brawler to Prestige?';
 
   @override
-  String get chipBattleLog => 'Analyze my real battle log';
+  String get chipBattleLog => 'Roast my battlelog';
 
   @override
   String get chipActiveMaps => 'Best team for active maps';
@@ -267,14 +291,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get profileTitle => 'Player Profile';
 
   @override
-  String get shareStatCard => 'Share Stat Card';
+  String get shareStatCard => 'Export & Share Studio';
 
   @override
   String get memoryTitle => 'Personal Memory';
 
   @override
   String get memorySubtitle =>
-      'Your push goals, favorite modes, and notes are factored into every StarrIQ analysis.';
+      'Goals, preferred modes, disliked brawlers, and coach tone.';
 
   @override
   String get memoryGoalLabel => 'Current push / prestige goal';
@@ -284,6 +308,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get memoryBrawlersLabel => 'Favorite brawlers (comma-separated)';
+
+  @override
+  String get memoryDislikedLabel => 'Disliked brawlers (comma-separated)';
 
   @override
   String get memoryNotesLabel => 'Personal tactical notes';
@@ -298,6 +325,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get languageSetting => 'App Language';
 
   @override
+  String get themeSetting => 'Porcelain Light Theme';
+
+  @override
+  String get aiToneSetting => 'Coach Tone';
+
+  @override
   String get hapticsSetting => 'Tactile Haptics & 120Hz Display';
 
   @override
@@ -310,7 +343,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cacheCleared => 'Cache and history cleared.';
 
   @override
-  String get versionLabel => 'v1.2.0';
+  String get versionLabel => 'v1.3.0';
 
   @override
   String get coins => 'Coins';
@@ -344,4 +377,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get close => 'Close';
+
+  @override
+  String get confirm => 'Confirm';
 }

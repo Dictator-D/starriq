@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import '../../core/assets/asset_registry.dart';
 import '../../core/l10n/generated/app_localizations.dart';
 import '../../core/motion/starr_motion.dart';
 import '../../core/native/starr_native_bridge.dart';
@@ -7,30 +8,38 @@ import '../../core/state/app_state.dart';
 import '../../core/theme/obsidian_theme.dart';
 import '../../core/widgets/obsidian_primitives.dart';
 import '../../data/models/starriq_models.dart';
+import 'cosmetics_vault_sheet.dart';
+import 'shop_analyzer_sheet.dart';
 
-/// Opens the Account Resources Manager bottom sheet (Manual Entry + Screenshot OCR).
-/// Never displays fabricated default values.
+/// Opens the 3-tab Account Vault sheet:
+/// Tab 0: Resources (Manual + Screenshot OCR)
+/// Tab 1: Cosmetics & Creation Year Vault
+/// Tab 2: 2026 Shop Gem ROI Evaluator
 Future<void> showResourcesManagerSheet(
   BuildContext context,
-  StarrAppState state,
-) {
+  StarrAppState state, {
+  int initialTab = 0,
+}) {
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
-    builder: (_) => _ResourcesManagerSheet(appState: state),
+    builder: (_) => _ResourcesManagerSheet(appState: state, initialTab: initialTab),
   );
 }
 
 class _ResourcesManagerSheet extends StatefulWidget {
-  const _ResourcesManagerSheet({required this.appState});
+  const _ResourcesManagerSheet({required this.appState, required this.initialTab});
+
   final StarrAppState appState;
+  final int initialTab;
 
   @override
   State<_ResourcesManagerSheet> createState() => _ResourcesManagerSheetState();
 }
 
 class _ResourcesManagerSheetState extends State<_ResourcesManagerSheet> {
+  late int _tab;
   late final TextEditingController _coinsCtrl;
   late final TextEditingController _gemsCtrl;
   late final TextEditingController _ppCtrl;
@@ -41,6 +50,7 @@ class _ResourcesManagerSheetState extends State<_ResourcesManagerSheet> {
   @override
   void initState() {
     super.initState();
+    _tab = widget.initialTab.clamp(0, 2);
     final r = widget.appState.resources;
     _coinsCtrl = TextEditingController(text: r.coins > 0 ? '${r.coins}' : '');
     _gemsCtrl = TextEditingController(text: r.gems > 0 ? '${r.gems}' : '');
@@ -95,7 +105,7 @@ class _ResourcesManagerSheetState extends State<_ResourcesManagerSheet> {
     }
   }
 
-  Future<void> _save() async {
+  Future<void> _saveResources() async {
     final updated = ResourcesModel(
       coins: int.tryParse(_coinsCtrl.text.replaceAll(',', '').trim()) ?? 0,
       gems: int.tryParse(_gemsCtrl.text.replaceAll(',', '').trim()) ?? 0,
@@ -111,20 +121,32 @@ class _ResourcesManagerSheetState extends State<_ResourcesManagerSheet> {
     final l10n = AppLocalizations.of(context);
     final locale = Localizations.localeOf(context);
     final isRtl = widget.appState.isRtl;
+    final isLight = Theme.of(context).brightness == Brightness.light;
+    final surface = isLight ? ObsidianColors.lightSurfacePrimary : ObsidianColors.surfaceElevated;
+    final inset = isLight ? ObsidianColors.lightSurfaceInset : ObsidianColors.surfaceInset;
+    final border = isLight ? ObsidianColors.lightBorder : ObsidianColors.borderElevated;
+    final primaryInk = isLight ? ObsidianColors.lightInkPrimary : ObsidianColors.textPrimary;
+    final secondaryInk = isLight ? ObsidianColors.lightInkSecondary : ObsidianColors.textSecondary;
     final viewInsets = MediaQuery.of(context).viewInsets.bottom;
+
+    final tabs = [
+      isRtl ? 'منابع' : 'Resources',
+      isRtl ? 'اسکین و سال' : 'Cosmetics',
+      isRtl ? 'فروشگاه ROI' : 'Shop ROI',
+    ];
 
     return Padding(
       padding: EdgeInsets.only(bottom: viewInsets),
       child: Container(
-        decoration: const BoxDecoration(
-          color: ObsidianColors.surfaceLevel1,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-          border: Border(
-            top: BorderSide(color: ObsidianColors.borderHighlight),
-          ),
+        constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.88),
+        decoration: BoxDecoration(
+          color: surface,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+          border: Border(top: BorderSide(color: border)),
         ),
-        padding: const EdgeInsets.fromLTRB(18, 12, 18, 24),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 22),
         child: SingleChildScrollView(
+          physics: const BouncingScrollPhysics(),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -133,181 +155,193 @@ class _ResourcesManagerSheetState extends State<_ResourcesManagerSheet> {
                 child: Container(
                   width: 38,
                   height: 4,
-                  decoration: BoxDecoration(
-                    color: ObsidianColors.borderHighlight,
-                    borderRadius: BorderRadius.circular(99),
-                  ),
+                  decoration: BoxDecoration(color: border, borderRadius: BorderRadius.circular(99)),
                 ),
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 12),
               Row(
                 children: [
                   Expanded(
                     child: Text(
                       l10n.resourcesSheetTitle,
-                      style: ObsidianTypography.titleLarge(locale).copyWith(fontSize: 18),
+                      style: ObsidianTypography.titleLarge(locale, color: primaryInk).copyWith(fontSize: 18),
                     ),
                   ),
                   IconButton(
-                    icon: const Icon(Icons.close_rounded, color: ObsidianColors.textSecondary),
+                    icon: Icon(Icons.close_rounded, color: secondaryInk),
                     onPressed: () => Navigator.pop(context),
                   ),
                 ],
               ),
-              Text(
-                l10n.resourcesSubtitle,
-                style: ObsidianTypography.microBadge(
-                  locale,
-                  color: ObsidianColors.textSecondary,
-                ).copyWith(fontSize: 12, height: 1.5),
-              ),
-              const SizedBox(height: 14),
-              StarrPressable(
-                borderRadius: 12,
-                onTap: _scanning ? null : _scanScreenshot,
-                child: Container(
-                  height: 44,
-                  decoration: BoxDecoration(
-                    color: ObsidianColors.surfaceLevel2,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: ObsidianColors.matteCyan.withValues(alpha: 0.4)),
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      if (_scanning)
-                        const SizedBox(
-                          width: 16,
-                          height: 16,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: ObsidianColors.matteCyan,
+              const SizedBox(height: 8),
+              Container(
+                padding: const EdgeInsets.all(4),
+                decoration: BoxDecoration(
+                  color: inset,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: border),
+                ),
+                child: Row(
+                  children: List.generate(3, (i) {
+                    final active = _tab == i;
+                    return Expanded(
+                      child: StarrPressable(
+                        borderRadius: 9,
+                        onTap: () => setState(() => _tab = i),
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 200),
+                          padding: const EdgeInsets.symmetric(vertical: 8),
+                          decoration: BoxDecoration(
+                            color: active
+                                ? ObsidianColors.champagneGold.withValues(alpha: 0.16)
+                                : Colors.transparent,
+                            borderRadius: BorderRadius.circular(9),
+                            border: active
+                                ? Border.all(color: ObsidianColors.champagneGold.withValues(alpha: 0.45))
+                                : null,
                           ),
-                        )
-                      else
-                        const Icon(
-                          Icons.document_scanner_rounded,
-                          size: 18,
-                          color: ObsidianColors.matteCyan,
-                        ),
-                      const SizedBox(width: 8),
-                      Text(
-                        l10n.resourcesScanScreenshot,
-                        style: ObsidianTypography.labelSmall(
-                          locale,
-                          color: ObsidianColors.matteCyan,
+                          alignment: Alignment.center,
+                          child: Text(
+                            tabs[i],
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: ObsidianTypography.microBadge(
+                              locale,
+                              color: active ? ObsidianColors.champagneGold : secondaryInk,
+                            ),
+                          ),
                         ),
                       ),
-                    ],
-                  ),
+                    );
+                  }),
                 ),
               ),
-              if (_statusMsg != null) ...[
-                const SizedBox(height: 8),
-                Text(
-                  _statusMsg!,
-                  style: ObsidianTypography.microBadge(
-                    locale,
-                    color: ObsidianColors.matteGold,
-                  ),
-                ),
-              ],
               const SizedBox(height: 14),
-              Row(
-                children: [
-                  Expanded(
-                    child: _ResourceField(
-                      label: l10n.coins,
-                      asset: 'assets/icons/coin.svg',
-                      controller: _coinsCtrl,
+              if (_tab == 0) ...[
+                Text(
+                  l10n.resourcesSubtitle,
+                  style: ObsidianTypography.microBadge(locale, color: secondaryInk)
+                      .copyWith(fontSize: 12, height: 1.5),
+                ),
+                const SizedBox(height: 12),
+                StarrPressable(
+                  borderRadius: 12,
+                  onTap: _scanning ? null : _scanScreenshot,
+                  child: Container(
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: inset,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: ObsidianColors.tacticalTeal.withValues(alpha: 0.4)),
                     ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: _ResourceField(
-                      label: l10n.gems,
-                      asset: 'assets/icons/gem.svg',
-                      controller: _gemsCtrl,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  Expanded(
-                    child: _ResourceField(
-                      label: l10n.powerPoints,
-                      asset: 'assets/icons/power_point.svg',
-                      controller: _ppCtrl,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: _ResourceField(
-                      label: l10n.bling,
-                      asset: 'assets/icons/bling.svg',
-                      controller: _blingCtrl,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              PrimaryGradientButton(
-                label: l10n.resourcesSave,
-                icon: Icons.check_rounded,
-                backgroundColor: ObsidianColors.matteGold,
-                onTap: _save,
-              ),
-              const SizedBox(height: 10),
-              StarrPressable(
-                borderRadius: 12,
-                onTap: () {
-                  final r = ResourcesModel(
-                    coins: int.tryParse(_coinsCtrl.text.replaceAll(',', '').trim()) ?? 0,
-                    gems: int.tryParse(_gemsCtrl.text.replaceAll(',', '').trim()) ?? 0,
-                    powerPoints: int.tryParse(_ppCtrl.text.replaceAll(',', '').trim()) ?? 0,
-                    bling: int.tryParse(_blingCtrl.text.replaceAll(',', '').trim()) ?? 0,
-                  );
-                  widget.appState.saveResources(r);
-                  Navigator.pop(context);
-                  widget.appState.openAiCoachWithPrompt(
-                    prompt: isRtl
-                        ? 'با این منابع (سکه: ${r.coins}، جم: ${r.gems}، پاورپوینت: ${r.powerPoints}، بلینگ: ${r.bling}) بهترین برنامه آپگرید اکانت من چیه؟'
-                        : 'With my recorded resources (Coins: ${r.coins}, Gems: ${r.gems}, PP: ${r.powerPoints}, Bling: ${r.bling}), what is my optimal upgrade budget plan?',
-                  );
-                },
-                child: Container(
-                  height: 44,
-                  decoration: BoxDecoration(
-                    color: ObsidianColors.surfaceLevel2,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: ObsidianColors.borderSubtle),
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      SvgPicture.asset(
-                        'assets/icons/starriq_coach.svg',
-                        width: 17,
-                        height: 17,
-                        colorFilter: const ColorFilter.mode(
-                          ObsidianColors.matteGold,
-                          BlendMode.srcIn,
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        if (_scanning)
+                          const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: ObsidianColors.tacticalTeal,
+                            ),
+                          )
+                        else
+                          const Icon(Icons.document_scanner_rounded, size: 18, color: ObsidianColors.tacticalTeal),
+                        const SizedBox(width: 8),
+                        Text(
+                          l10n.resourcesScanScreenshot,
+                          style: ObsidianTypography.labelSmall(locale, color: ObsidianColors.tacticalTeal),
                         ),
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        l10n.resourcesAnalyzeWithCoach,
-                        style: ObsidianTypography.labelSmall(
-                          locale,
-                          color: ObsidianColors.textPrimary,
-                        ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
-              ),
+                if (_statusMsg != null) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    _statusMsg!,
+                    style: ObsidianTypography.microBadge(locale, color: ObsidianColors.champagneGold),
+                  ),
+                ],
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _ResourceField(label: l10n.coins, asset: AssetRegistry.coinSvg, controller: _coinsCtrl),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: _ResourceField(label: l10n.gems, asset: AssetRegistry.gemSvg, controller: _gemsCtrl),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _ResourceField(label: l10n.powerPoints, asset: AssetRegistry.powerPointSvg, controller: _ppCtrl),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: _ResourceField(label: l10n.bling, asset: AssetRegistry.blingSvg, controller: _blingCtrl),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                PrimaryGradientButton(
+                  label: l10n.resourcesSave,
+                  icon: Icons.check_rounded,
+                  backgroundColor: ObsidianColors.champagneGold,
+                  onTap: _saveResources,
+                ),
+                const SizedBox(height: 10),
+                StarrPressable(
+                  borderRadius: 12,
+                  onTap: () {
+                    final r = ResourcesModel(
+                      coins: int.tryParse(_coinsCtrl.text.replaceAll(',', '').trim()) ?? 0,
+                      gems: int.tryParse(_gemsCtrl.text.replaceAll(',', '').trim()) ?? 0,
+                      powerPoints: int.tryParse(_ppCtrl.text.replaceAll(',', '').trim()) ?? 0,
+                      bling: int.tryParse(_blingCtrl.text.replaceAll(',', '').trim()) ?? 0,
+                    );
+                    widget.appState.saveResources(r);
+                    Navigator.pop(context);
+                    widget.appState.openAiCoachWithPrompt(
+                      prompt: isRtl
+                          ? 'با این منابع (سکه: ${r.coins}، جم: ${r.gems}، پاورپوینت: ${r.powerPoints}، بلینگ: ${r.bling}) بهترین برنامه آپگرید اکانت من چیه؟'
+                          : 'With my recorded resources (Coins: ${r.coins}, Gems: ${r.gems}, PP: ${r.powerPoints}, Bling: ${r.bling}), what is my optimal upgrade budget plan?',
+                    );
+                  },
+                  child: Container(
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: inset,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: border),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        SvgPicture.asset(
+                          AssetRegistry.coachSvg,
+                          width: 17,
+                          height: 17,
+                          colorFilter: const ColorFilter.mode(ObsidianColors.champagneGold, BlendMode.srcIn),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          l10n.resourcesAnalyzeWithCoach,
+                          style: ObsidianTypography.labelSmall(locale, color: primaryInk),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ] else if (_tab == 1)
+                CosmeticsVaultTab(appState: widget.appState)
+              else
+                ShopAnalyzerTab(appState: widget.appState),
             ],
           ),
         ),
@@ -330,12 +364,18 @@ class _ResourceField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final locale = Localizations.localeOf(context);
+    final isLight = Theme.of(context).brightness == Brightness.light;
+    final inset = isLight ? ObsidianColors.lightSurfaceInset : ObsidianColors.surfaceInset;
+    final border = isLight ? ObsidianColors.lightBorder : ObsidianColors.borderInset;
+    final primaryInk = isLight ? ObsidianColors.lightInkPrimary : ObsidianColors.textPrimary;
+    final secondaryInk = isLight ? ObsidianColors.lightInkSecondary : ObsidianColors.textSecondary;
+
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: BoxDecoration(
-        color: ObsidianColors.surfaceLevel2,
+        color: inset,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: ObsidianColors.borderSubtle),
+        border: Border.all(color: border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -344,23 +384,14 @@ class _ResourceField extends StatelessWidget {
             children: [
               SvgPicture.asset(asset, width: 16, height: 16),
               const SizedBox(width: 6),
-              Text(
-                label,
-                style: ObsidianTypography.microBadge(
-                  locale,
-                  color: ObsidianColors.textSecondary,
-                ),
-              ),
+              Text(label, style: ObsidianTypography.microBadge(locale, color: secondaryInk)),
             ],
           ),
           TextField(
             controller: controller,
             keyboardType: TextInputType.number,
             textDirection: TextDirection.ltr,
-            style: ObsidianTypography.mono(
-              fontSize: 15,
-              color: ObsidianColors.textPrimary,
-            ),
+            style: ObsidianTypography.mono(fontSize: 15, color: primaryInk),
             decoration: const InputDecoration(
               isDense: true,
               border: InputBorder.none,

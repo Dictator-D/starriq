@@ -14,6 +14,7 @@ import {
   fetchMapsLookup,
   getMetaWinRate,
 } from "./brawlify.js";
+import { classifyPrestigeTier, resolveFameLevel } from "./game_constants_2026.js";
 
 const DEFAULT_BRAWL_API_BASE = "https://api.brawlstars.com/v1";
 const PLAYER_CACHE_TTL_SECONDS = 120;
@@ -290,25 +291,28 @@ export async function fetchEnrichedPlayer(
 
   const fame =
     raw.fameTierName && typeof raw.fame === "number"
-      ? {
-          tier: toTitleCase(raw.fameTierName),
-          points: raw.fame,
-          emblemUrl: cdn.recordIcon(
-            raw.fameTierName.toUpperCase().includes("SOLAR")
-              ? 11
-              : raw.fameTierName.toUpperCase().includes("SATURNIAN")
-              ? 10
-              : 8
-          ),
-        }
+      ? (() => {
+          const lvl = resolveFameLevel(raw.fameTierName, raw.fame);
+          return {
+            tier: toTitleCase(raw.fameTierName),
+            points: raw.fame,
+            emblemUrl: cdn.recordIcon(lvl.iconIndex),
+          };
+        })()
       : null;
 
   const prestige =
     typeof raw.totalPrestigeLevel === "number" && raw.totalPrestigeLevel > 0
-      ? {
-          count: raw.totalPrestigeLevel,
-          emblemUrl: cdn.prestigeEmblem(Math.min(13, raw.totalPrestigeLevel)),
-        }
+      ? (() => {
+          const maxTier = brawlers.reduce(
+            (m, b) => Math.max(m, classifyPrestigeTier(b.prestigeLevel ?? 0, b.trophies)),
+            1
+          );
+          return {
+            count: raw.totalPrestigeLevel,
+            emblemUrl: cdn.prestigeEmblem(maxTier),
+          };
+        })()
       : null;
 
   const enriched: EnrichedPlayerProfile = {
@@ -636,3 +640,118 @@ export async function fetchPlayerBattleLog(
 
   return entries;
 }
+
+export interface ClubDetailsPayload {
+  tag: string;
+  name: string;
+  description: string;
+  badgeId: number;
+  badgeUrl: string;
+  trophies: number;
+  requiredTrophies: number;
+  type: string;
+  memberCount: number;
+  maxMembers: number;
+  topMembers: Array<{
+    tag: string;
+    name: string;
+    role: string;
+    trophies: number;
+    iconUrl: string;
+  }>;
+  fetchedAt: string;
+}
+
+export async function fetchClubDetails(
+  sanitizedClubTag: string,
+  env: WorkerBindings,
+  ctx: WaitUntilContext
+): Promise<ClubDetailsPayload> {
+  const cache = caches.default;
+  const cacheReq = new Request(`https://starriq-edge-cache.local/v1/club/${sanitizedClubTag}`);
+  const cached = await cache.match(cacheReq);
+  if (cached) {
+    return (await cached.json()) as ClubDetailsPayload;
+  }
+
+  const kvKey = `club:v1:${sanitizedClubTag}`;
+  const kvCached = await env.STARRIQ_KV.get<ClubDetailsPayload>(kvKey, "json").catch(() => null);
+  if (kvCached) return kvCached;
+
+  const apiBase = resolveBrawlApiBase(env);
+  const usingCustomProxy = apiBase !== DEFAULT_BRAWL_API_BASE;
+  const token = env.BRAWL_STARS_API_TOKEN?.trim();
+  if (!token && !usingCustomProxy) {
+    throw new Error("MISSING_BRAWL_STARS_API_TOKEN");
+  }
+
+  const encodedTag = encodeURIComponent(`#${sanitizedClubTag}`);
+  const upstream = await fetch(`${apiBase}/clubs/${encodedTag}`, {
+    headers: buildSupercellHeaders(env),
+  });
+  if (upstream.status === 404) {
+    throw new Error("CLUB_NOT_FOUND");
+  }
+  if (!upstream.ok) {
+    throw new Error(`SUPERCELL_CLUB_${upstream.status}`);
+  }
+
+  const raw = (await upstream.json()) as {
+    tag?: string;
+    name?: string;
+    description?: string;
+    badgeId?: number;
+    trophies?: number;
+    requiredTrophies?: number;
+    type?: string;
+    members?: Array<{
+      tag?: string;
+      name?: string;
+      role?: string;
+      trophies?: number;
+      icon?: { id?: number };
+    }>;
+  };
+
+  const cdn = buildCdnUrls(env.BRAWLIFY_CDN_BASE);
+  const badgeId = raw.badgeId ?? 8000000;
+  const members = (raw.members ?? []).slice().sort((a, b) => (b.trophies ?? 0) - (a.trophies ?? 0));
+
+  const payload: ClubDetailsPayload = {
+    tag: raw.tag ?? `#${sanitizedClubTag}`,
+    name: raw.name ?? "Club",
+    description: raw.description ?? "",
+    badgeId,
+    badgeUrl: cdn.clubBadge(badgeId),
+    trophies: raw.trophies ?? 0,
+    requiredTrophies: raw.requiredTrophies ?? 0,
+    type: raw.type ?? "open",
+    memberCount: members.length,
+    maxMembers: 30,
+    topMembers: members.slice(0, 8).map((m) => ({
+      tag: m.tag ?? "",
+      name: m.name ?? "",
+      role: m.role ?? "member",
+      trophies: m.trophies ?? 0,
+      iconUrl: cdn.profileIcon(m.icon?.id ?? 28000000),
+    })),
+    fetchedAt: new Date().toISOString(),
+  };
+
+  ctx.waitUntil(
+    cache.put(
+      cacheReq,
+      new Response(JSON.stringify(payload), {
+        headers: {
+          "Content-Type": "application/json; charset=utf-8",
+          "Cache-Control": "public, max-age=300",
+        },
+      })
+    )
+  );
+  ctx.waitUntil(
+    env.STARRIQ_KV.put(kvKey, JSON.stringify(payload), { expirationTtl: 300 }).catch(() => {})
+  );
+  return payload;
+}
+

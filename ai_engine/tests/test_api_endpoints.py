@@ -8,7 +8,7 @@ client = TestClient(app)
 def _payload() -> dict:
     return {
         "player": {
-            "tag": "#2PP8Q9L",
+            "tag": "#TEST0001",
             "name": "Hossein",
             "trophies": 82334,
             "highestTrophies": 84110,
@@ -54,7 +54,7 @@ def _payload() -> dict:
                 "result": "victory",
                 "trophyChange": 8,
                 "durationSeconds": 135,
-                "starPlayerTag": "#2PP8Q9L",
+                "starPlayerTag": "#TEST0001",
                 "userBrawlerId": 16000014,
                 "userBrawlerName": "Bo",
                 "enemyBrawlers": [

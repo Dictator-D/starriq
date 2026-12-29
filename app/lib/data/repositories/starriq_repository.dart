@@ -1,10 +1,13 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/rust/starriq_engine_bridge.dart';
 import '../models/starriq_models.dart';
+import 'cosmetics_store.dart';
 import 'demo_fixtures.dart';
 import 'history_store.dart';
+import 'map_analysis_cache.dart';
 import 'progression_data.dart';
 
 class AiChatReplyBundle {
@@ -24,6 +27,42 @@ class AiChatReplyBundle {
   final List<ToolEventModel> toolEvents;
   final List<BrawlerInlineRefModel> brawlerRefs;
   final List<ChatWidgetModel> widgets;
+  final List<Map<String, dynamic>> clientActions;
+}
+
+class BattleLogBundle {
+  const BattleLogBundle({required this.entries, this.forensics});
+  final List<BattleLogEntryModel> entries;
+  final BattleLogForensicsModel? forensics;
+}
+
+sealed class AiStreamEvent {
+  const AiStreamEvent();
+}
+
+class AiStreamThinking extends AiStreamEvent {
+  const AiStreamThinking(this.step);
+  final String step;
+}
+
+class AiStreamToken extends AiStreamEvent {
+  const AiStreamToken(this.text);
+  final String text;
+}
+
+class AiStreamWidgets extends AiStreamEvent {
+  const AiStreamWidgets(this.widgets);
+  final List<ChatWidgetModel> widgets;
+}
+
+class AiStreamDone extends AiStreamEvent {
+  const AiStreamDone({
+    required this.engine,
+    required this.thinkingSteps,
+    required this.clientActions,
+  });
+  final String engine;
+  final List<String> thinkingSteps;
   final List<Map<String, dynamic>> clientActions;
 }
 
@@ -136,7 +175,7 @@ class StarrIqRepository {
     final uri = Uri.parse('$apiBaseUrl/api/v1/player/$tag');
     final res = await http.get(uri, headers: {
       'Accept': 'application/json',
-      'X-StarrIQ-Client': 'flutter-android/1.2.0',
+      'X-StarrIQ-Client': 'flutter-android/1.3.0',
     }).timeout(const Duration(seconds: 15));
 
     if (res.statusCode != 200) {
@@ -148,17 +187,118 @@ class StarrIqRepository {
     return player;
   }
 
-  Future<List<BattleLogEntryModel>> fetchBattleLog(String rawTag) async {
-    if (!hasConfiguredWorker) return const [];
+  Future<ClubDetailsModel?> fetchClub(String rawClubTag) async {
+    final tag = sanitizeTag(rawClubTag);
+    if (!hasConfiguredWorker || tag.isEmpty) return null;
+    try {
+      final res = await http.get(
+        Uri.parse('$apiBaseUrl/api/v1/club/$tag'),
+        headers: {'Accept': 'application/json', 'X-StarrIQ-Client': 'flutter-android/1.3.0'},
+      ).timeout(const Duration(seconds: 12));
+      if (res.statusCode == 200) {
+        return ClubDetailsModel.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  Future<BattleLogBundle> fetchBattleLogWithForensics(String rawTag, {int tzOffsetMinutes = 210}) async {
+    if (!hasConfiguredWorker) return const BattleLogBundle(entries: []);
     final tag = sanitizeTag(rawTag);
+    try {
+      final res = await http
+          .get(Uri.parse('$apiBaseUrl/api/v1/player/$tag/battlelog?tzOffset=$tzOffsetMinutes'))
+          .timeout(const Duration(seconds: 12));
+      if (res.statusCode != 200) return const BattleLogBundle(entries: []);
+      final decoded = jsonDecode(res.body) as Map<String, dynamic>;
+      final entries = ((decoded['items'] as List?) ?? const [])
+          .map((e) => BattleLogEntryModel.fromJson(Map<String, dynamic>.from(e as Map)))
+          .toList();
+      final forensics = decoded['forensics'] is Map
+          ? BattleLogForensicsModel.fromJson(Map<String, dynamic>.from(decoded['forensics'] as Map))
+          : null;
+      return BattleLogBundle(entries: entries, forensics: forensics);
+    } catch (_) {
+      return const BattleLogBundle(entries: []);
+    }
+  }
+
+  Future<List<BattleLogEntryModel>> fetchBattleLog(String rawTag) async {
+    final b = await fetchBattleLogWithForensics(rawTag);
+    return b.entries;
+  }
+
+  Future<SmartMapAnalysisModel?> analyzeMap({
+    required String playerTag,
+    required ActiveEventModel event,
+    List<String> dislikedBrawlers = const [],
+  }) async {
+    if (!hasConfiguredWorker) return null;
+    try {
+      final res = await http
+          .post(
+            Uri.parse('$apiBaseUrl/api/v1/maps/analyze'),
+            headers: {'Content-Type': 'application/json'},
+            body: jsonEncode({
+              'playerTag': sanitizeTag(playerTag),
+              'mapId': event.effectiveMapId,
+              'mapName': event.mapName,
+              'modeName': event.modeName,
+              'dislikedBrawlers': dislikedBrawlers,
+            }),
+          )
+          .timeout(const Duration(seconds: 14));
+      if (res.statusCode == 200) {
+        return SmartMapAnalysisModel.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  Future<ShopOfferVerdict?> evaluateShopOfferRemote({
+    required double priceGems,
+    required Map<String, int> items,
+  }) async {
+    if (!hasConfiguredWorker) return null;
+    try {
+      final res = await http
+          .post(
+            Uri.parse('$apiBaseUrl/api/v1/shop/evaluate'),
+            headers: {'Content-Type': 'application/json'},
+            body: jsonEncode({'priceGems': priceGems, 'items': items}),
+          )
+          .timeout(const Duration(seconds: 10));
+      if (res.statusCode == 200) {
+        final j = jsonDecode(res.body) as Map<String, dynamic>;
+        return ShopOfferVerdict(
+          totalGemValue: (j['totalGemValue'] as num?)?.toDouble() ?? 0,
+          effectivePriceGems: (j['effectivePriceGems'] as num?)?.toDouble() ?? priceGems,
+          valueMultiplier: (j['valueMultiplier'] as num?)?.toDouble() ?? 0,
+          verdictCode: (j['verdictCode'] as String?) ?? 'TRAP_SKIP',
+          verdictFa: (j['verdictFa'] as String?) ?? '',
+          verdictEn: (j['verdictEn'] as String?) ?? '',
+          itemsSummary: ((j['itemsSummary'] as List?) ?? const []).map((e) => e.toString()).toList(),
+        );
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  Future<LinkInspectionResultModel> inspectLink(String url) async {
+    if (!hasConfiguredWorker) {
+      throw Exception('WORKER_URL_MISSING');
+    }
     final res = await http
-        .get(Uri.parse('$apiBaseUrl/api/v1/player/$tag/battlelog'))
-        .timeout(const Duration(seconds: 10));
-    if (res.statusCode != 200) return const [];
-    final decoded = jsonDecode(res.body) as Map<String, dynamic>;
-    return ((decoded['items'] as List?) ?? const [])
-        .map((e) => BattleLogEntryModel.fromJson(Map<String, dynamic>.from(e as Map)))
-        .toList();
+        .post(
+          Uri.parse('$apiBaseUrl/api/v1/security/inspect-link'),
+          headers: {'Content-Type': 'application/json'},
+          body: jsonEncode({'url': url}),
+        )
+        .timeout(const Duration(seconds: 16));
+    if (res.statusCode != 200) {
+      throw Exception('LINK_INSPECT_${res.statusCode}');
+    }
+    return LinkInspectionResultModel.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
   }
 
   Future<SeasonModel> fetchSeason() async {
@@ -248,20 +388,6 @@ class StarrIqRepository {
           imageUrl: 'https://cdn.brawlify.com/brawlers/borderless/16000065.png',
           publishedAt: '2026-12-24T09:00:00Z',
         ),
-        NewsArticleModel(
-          id: 's57-early-access',
-          title: 'New Brawlers: Thunder Frogs, Rey & Ruby Boxes',
-          titleFa: 'براولرهای جدید: Thunder Frogs، Rey و Ruby',
-          summary: 'Legendary Artillery Thunder Frogs and Mythic duo Rey & Ruby enter the arena via Early Access event boxes.',
-          summaryFa: 'براولر افسانه‌ای Thunder Frogs و زوج میتیک Rey و Ruby با باکس‌های زودهنگام وارد بازی شدند.',
-          category: 'early_access',
-          badgeFa: 'زودهنگام',
-          badgeEn: 'Early Access',
-          sourceName: 'Starr Road Watch',
-          url: 'https://supercell.com/brawlstars/en/blog/',
-          imageUrl: 'https://cdn.brawlify.com/boxes/regular/4.png',
-          publishedAt: '2026-12-15T12:00:00Z',
-        ),
       ];
 
   Future<VisionSyncModel> scanResourcesWithVision({
@@ -295,9 +421,7 @@ class StarrIqRepository {
     required List<BattleLogEntryModel> battleLog,
     required ResourcesModel resources,
   }) async {
-    if (!hasConfiguredWorker || player.isDemo) {
-      return null;
-    }
+    if (!hasConfiguredWorker || player.isDemo) return null;
     try {
       final res = await http
           .post(
@@ -343,7 +467,7 @@ class StarrIqRepository {
     return null;
   }
 
-  Future<AiChatReplyBundle> sendAiMessage({
+  Map<String, dynamic> _buildChatPayload({
     required String message,
     required String locale,
     required PlayerProfileModel player,
@@ -351,18 +475,16 @@ class StarrIqRepository {
     required SeasonModel season,
     required RealHistoryStats historyStats,
     required ResourcesModel resources,
+    required CosmeticsVaultModel cosmetics,
     required PersonalMemoryModel memory,
     required List<ChatMessageModel> history,
+    required int timezoneOffsetMinutes,
     BrawlerModel? focusedBrawler,
     String? imageBase64,
     String? imageMimeType,
-  }) async {
-    if (!hasConfiguredWorker) {
-      throw Exception('WORKER_URL_MISSING');
-    }
-
+  }) {
     final trWindow = ProgressionData.getWindowForTrophies(player.trophies);
-    final payload = {
+    return {
       'message': message,
       'locale': locale,
       'accountContext': {
@@ -373,40 +495,31 @@ class StarrIqRepository {
         'threeVsThreeVictories': player.threeVsThreeVictories,
         'soloVictories': player.soloVictories,
         'duoVictories': player.duoVictories,
+        if (player.club != null) 'clubTag': player.club!.tag,
         if (player.club != null) 'clubName': player.club!.name,
-        if (player.rankedCurrentTier.isNotEmpty)
-          'rankedCurrent': player.rankedCurrentTier,
+        if (player.rankedCurrentTier.isNotEmpty) 'rankedCurrent': player.rankedCurrentTier,
         if (player.rankedCurrentElo > 0) 'rankedElo': player.rankedCurrentElo,
-        if (player.rankedHighestTier.isNotEmpty)
-          'rankedHighest': player.rankedHighestTier,
+        if (player.rankedHighestTier.isNotEmpty) 'rankedHighest': player.rankedHighestTier,
         if (player.fameTier.isNotEmpty) 'fameTier': player.fameTier,
         if (player.famePoints > 0) 'famePoints': player.famePoints,
         if (player.prestigeCount > 0) 'prestigeCount': player.prestigeCount,
         'ownedBrawlers': player.ownedBrawlersCount,
-        'totalBrawlers': player.totalBrawlersInGame > 0
-            ? player.totalBrawlersInGame
-            : player.brawlers.length,
+        'totalBrawlers': player.totalBrawlersInGame > 0 ? player.totalBrawlersInGame : player.brawlers.length,
         'power11Count': player.power11Count,
         'hyperchargeCount': player.hyperchargeCount,
+        'timezoneOffsetMinutes': timezoneOffsetMinutes,
         if (resources.hasValues) 'resources': resources.toJson(),
+        if (cosmetics.hasAnyData) 'cosmetics': cosmetics.toJson(),
         if (memory.hasContent) 'personalMemory': memory.toJson(),
         'trophyRoadNext': {
           'target': trWindow.next.trophies,
-          'remaining': (trWindow.next.trophies - player.trophies).clamp(0, 200000),
-          'rewardLabel':
-              locale == 'fa' ? trWindow.next.rewardLabelFa : trWindow.next.rewardLabelEn,
+          'remaining': trWindow.remaining,
+          'rewardLabel': locale == 'fa' ? trWindow.next.rewardLabelFa : trWindow.next.rewardLabelEn,
         },
-        if (historyStats.totalStoredMatches > 0)
-          'battleLogSummary': historyStats.toSummaryJson(),
+        if (historyStats.totalStoredMatches > 0) 'battleLogSummary': historyStats.toSummaryJson(),
         'powerIndex': analysis.powerIndex.toJson(),
-        'topUpgradeCandidates': analysis.upgradePriorities
-            .take(6)
-            .map((u) => u.toJson())
-            .toList(),
-        'easyPushBrawlers': analysis.milestones.easyPushBrawlers
-            .take(6)
-            .map((e) => e.toJson())
-            .toList(),
+        'topUpgradeCandidates': analysis.upgradePriorities.take(6).map((u) => u.toJson()).toList(),
+        'easyPushBrawlers': analysis.milestones.easyPushBrawlers.take(6).map((e) => e.toJson()).toList(),
         'seasonEndsAtUtc': season.endsAtUtc.toUtc().toIso8601String(),
         if (focusedBrawler != null)
           'focusedBrawler': {
@@ -418,24 +531,11 @@ class StarrIqRepository {
             'rarityName': focusedBrawler.rarityName,
             'className': focusedBrawler.className,
             'hasHypercharge': focusedBrawler.hasHypercharge,
-            'ownedStarPowers': focusedBrawler.starPowers
-                .where((s) => s.owned)
-                .map((s) => s.name)
-                .toList(),
-            'missingStarPowers': focusedBrawler.starPowers
-                .where((s) => !s.owned)
-                .map((s) => s.name)
-                .toList(),
-            'ownedGadgets': focusedBrawler.gadgets
-                .where((g) => g.owned)
-                .map((g) => g.name)
-                .toList(),
-            'missingGadgets': focusedBrawler.gadgets
-                .where((g) => !g.owned)
-                .map((g) => g.name)
-                .toList(),
+            'ownedStarPowers': focusedBrawler.starPowers.where((s) => s.owned).map((s) => s.name).toList(),
+            'missingStarPowers': focusedBrawler.starPowers.where((s) => !s.owned).map((s) => s.name).toList(),
+            'ownedGadgets': focusedBrawler.gadgets.where((g) => g.owned).map((g) => g.name).toList(),
+            'missingGadgets': focusedBrawler.gadgets.where((g) => !g.owned).map((g) => g.name).toList(),
           },
-        // Full owned roster for exact proximity & goal math
         'brawlerRosterCompact': player.brawlers
             .map((b) => {
                   'id': b.id,
@@ -445,6 +545,7 @@ class StarrIqRepository {
                   'highest': b.highestTrophies,
                   'hc': b.hasHypercharge,
                   'streak': b.currentWinStreak,
+                  'prestigeLevel': b.prestigeLevel,
                 })
             .toList(),
       },
@@ -452,7 +553,7 @@ class StarrIqRepository {
           .where((m) => !m.isError)
           .toList()
           .reversed
-          .take(8)
+          .take(10)
           .toList()
           .reversed
           .map((m) => {'role': m.role, 'content': m.text})
@@ -460,6 +561,41 @@ class StarrIqRepository {
       if (imageBase64 != null) 'imageBase64': imageBase64,
       if (imageMimeType != null) 'imageMimeType': imageMimeType,
     };
+  }
+
+  Future<AiChatReplyBundle> sendAiMessage({
+    required String message,
+    required String locale,
+    required PlayerProfileModel player,
+    required FullAnalysisReport analysis,
+    required SeasonModel season,
+    required RealHistoryStats historyStats,
+    required ResourcesModel resources,
+    required CosmeticsVaultModel cosmetics,
+    required PersonalMemoryModel memory,
+    required List<ChatMessageModel> history,
+    int timezoneOffsetMinutes = 210,
+    BrawlerModel? focusedBrawler,
+    String? imageBase64,
+    String? imageMimeType,
+  }) async {
+    if (!hasConfiguredWorker) throw Exception('WORKER_URL_MISSING');
+    final payload = _buildChatPayload(
+      message: message,
+      locale: locale,
+      player: player,
+      analysis: analysis,
+      season: season,
+      historyStats: historyStats,
+      resources: resources,
+      cosmetics: cosmetics,
+      memory: memory,
+      history: history,
+      timezoneOffsetMinutes: timezoneOffsetMinutes,
+      focusedBrawler: focusedBrawler,
+      imageBase64: imageBase64,
+      imageMimeType: imageMimeType,
+    );
 
     final res = await http
         .post(
@@ -467,12 +603,9 @@ class StarrIqRepository {
           headers: {'Content-Type': 'application/json'},
           body: jsonEncode(payload),
         )
-        .timeout(const Duration(seconds: 40));
+        .timeout(const Duration(seconds: 42));
 
-    if (res.statusCode != 200) {
-      throw Exception('AI_CHAT_${res.statusCode}');
-    }
-
+    if (res.statusCode != 200) throw Exception('AI_CHAT_${res.statusCode}');
     final decoded = jsonDecode(res.body) as Map<String, dynamic>;
     final rawWidgets = (decoded['widgets'] as List?) ?? const [];
     final widgets = rawWidgets
@@ -482,9 +615,7 @@ class StarrIqRepository {
 
     return AiChatReplyBundle(
       reply: (decoded['reply'] as String?) ?? '',
-      thinkingSteps: ((decoded['thinkingSteps'] as List?) ?? const [])
-          .map((e) => e.toString())
-          .toList(),
+      thinkingSteps: ((decoded['thinkingSteps'] as List?) ?? const []).map((e) => e.toString()).toList(),
       engine: (decoded['engine'] as String?) ?? 'StarrIQ Tactical Core',
       toolEvents: ((decoded['toolEvents'] as List?) ?? const [])
           .map((e) => ToolEventModel.fromJson(Map<String, dynamic>.from(e as Map)))
@@ -497,5 +628,97 @@ class StarrIqRepository {
           .map((e) => Map<String, dynamic>.from(e as Map))
           .toList(),
     );
+  }
+
+  /// SSE streaming client for `/api/v1/ai/chat/stream` yielding live thinking, token, widget, and done events.
+  Stream<AiStreamEvent> sendAiMessageStream({
+    required String message,
+    required String locale,
+    required PlayerProfileModel player,
+    required FullAnalysisReport analysis,
+    required SeasonModel season,
+    required RealHistoryStats historyStats,
+    required ResourcesModel resources,
+    required CosmeticsVaultModel cosmetics,
+    required PersonalMemoryModel memory,
+    required List<ChatMessageModel> history,
+    int timezoneOffsetMinutes = 210,
+    BrawlerModel? focusedBrawler,
+    String? imageBase64,
+    String? imageMimeType,
+  }) async* {
+    if (!hasConfiguredWorker) throw Exception('WORKER_URL_MISSING');
+    final payload = _buildChatPayload(
+      message: message,
+      locale: locale,
+      player: player,
+      analysis: analysis,
+      season: season,
+      historyStats: historyStats,
+      resources: resources,
+      cosmetics: cosmetics,
+      memory: memory,
+      history: history,
+      timezoneOffsetMinutes: timezoneOffsetMinutes,
+      focusedBrawler: focusedBrawler,
+      imageBase64: imageBase64,
+      imageMimeType: imageMimeType,
+    );
+
+    final client = http.Client();
+    try {
+      final request = http.Request('POST', Uri.parse('$apiBaseUrl/api/v1/ai/chat/stream'));
+      request.headers['Content-Type'] = 'application/json';
+      request.headers['Accept'] = 'text/event-stream';
+      request.body = jsonEncode(payload);
+
+      final streamed = await client.send(request).timeout(const Duration(seconds: 45));
+      if (streamed.statusCode != 200) {
+        throw Exception('AI_STREAM_${streamed.statusCode}');
+      }
+
+      var currentEvent = '';
+      var buffer = '';
+      await for (final chunk in streamed.stream.transform(utf8.decoder)) {
+        buffer += chunk;
+        final lines = buffer.split('\n');
+        buffer = lines.removeLast();
+        for (final rawLine in lines) {
+          final line = rawLine.trimRight();
+          if (line.startsWith('event:')) {
+            currentEvent = line.substring(6).trim();
+          } else if (line.startsWith('data:')) {
+            final dataStr = line.substring(5).trim();
+            if (dataStr.isEmpty) continue;
+            try {
+              final data = jsonDecode(dataStr) as Map<String, dynamic>;
+              if (currentEvent == 'thinking') {
+                final step = (data['step'] as String?) ?? '';
+                if (step.isNotEmpty) yield AiStreamThinking(step);
+              } else if (currentEvent == 'token') {
+                final txt = (data['text'] as String?) ?? '';
+                if (txt.isNotEmpty) yield AiStreamToken(txt);
+              } else if (currentEvent == 'widgets') {
+                final list = ((data['widgets'] as List?) ?? const [])
+                    .map((e) => e is Map ? ChatWidgetModel.tryParse(Map<String, dynamic>.from(e)) : null)
+                    .whereType<ChatWidgetModel>()
+                    .toList();
+                if (list.isNotEmpty) yield AiStreamWidgets(list);
+              } else if (currentEvent == 'done') {
+                yield AiStreamDone(
+                  engine: (data['engine'] as String?) ?? 'StarrIQ Tactical Core',
+                  thinkingSteps: ((data['thinkingSteps'] as List?) ?? const []).map((e) => e.toString()).toList(),
+                  clientActions: ((data['clientActions'] as List?) ?? const [])
+                      .map((e) => Map<String, dynamic>.from(e as Map))
+                      .toList(),
+                );
+              }
+            } catch (_) {}
+          }
+        }
+      }
+    } finally {
+      client.close();
+    }
   }
 }

@@ -12,7 +12,7 @@ import 'package:starriq/main.dart';
 void main() {
   test('sanitizeTag normalizes letter O to 0 and validates Brawl Stars tags', () {
     expect(StarrIqRepository.sanitizeTag('#2pO8q9l'), '2P08Q9L');
-    expect(StarrIqRepository.isValidTag('#QVCY99CCJ'), isTrue);
+    expect(StarrIqRepository.isValidTag('#2PYLQ028'), isTrue);
     expect(StarrIqRepository.isValidTag('ab'), isFalse);
   });
 
@@ -37,7 +37,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     final store = HistoryStore();
     final player = PlayerProfileModel.fromJson({
-      'tag': '#QVCY99CCJ',
+      'tag': '#9TEST002',
       'name': 'TestPlayer',
       'trophies': 82569,
       'highestTrophies': 82571,

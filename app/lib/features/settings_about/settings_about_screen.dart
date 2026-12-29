@@ -1,10 +1,5 @@
-import 'dart:io';
-import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter_svg/flutter_svg.dart';
-import 'package:path_provider/path_provider.dart';
-import 'package:share_plus/share_plus.dart';
 import '../../core/l10n/generated/app_localizations.dart';
 import '../../core/motion/starr_motion.dart';
 import '../../core/state/app_state.dart';
@@ -12,6 +7,7 @@ import '../../core/theme/obsidian_theme.dart';
 import '../../core/widgets/obsidian_primitives.dart';
 import '../../data/models/starriq_models.dart';
 import '../dashboard/resources_sheet.dart';
+import '../export_studio/export_studio_screen.dart';
 
 /// Player-owned Profile & Settings screen (zero developer identity, balanced vertical density).
 class SettingsAboutScreen extends StatefulWidget {
@@ -25,45 +21,6 @@ class SettingsAboutScreen extends StatefulWidget {
 
 class _SettingsAboutScreenState extends State<SettingsAboutScreen> {
   final GlobalKey _shareCardKey = GlobalKey();
-  bool _sharing = false;
-
-  Future<void> _shareStatCard() async {
-    if (_sharing) return;
-    setState(() => _sharing = true);
-    try {
-      final boundary =
-          _shareCardKey.currentContext?.findRenderObject() as RenderRepaintBoundary?;
-      if (boundary == null) return;
-      final image = await boundary.toImage(pixelRatio: 2.5);
-      final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
-      if (bytes == null) return;
-      final dir = await getTemporaryDirectory();
-      final file = File('${dir.path}/starriq_stat_card.png');
-      await file.writeAsBytes(bytes.buffer.asUint8List());
-      await SharePlus.instance.share(
-        ShareParams(
-          files: [XFile(file.path)],
-          text: 'StarrIQ',
-        ),
-      );
-    } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            backgroundColor: ObsidianColors.surfaceLevel2,
-            content: Text(
-              widget.appState.isRtl
-                  ? 'آماده‌سازی کارت آمار انجام نشد.'
-                  : 'Could not export stat card.',
-              style: const TextStyle(color: ObsidianColors.textPrimary),
-            ),
-          ),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _sharing = false);
-    }
-  }
 
   void _openMemoryEditor() {
     showModalBottomSheet<void>(
@@ -218,7 +175,11 @@ class _SettingsAboutScreenState extends State<SettingsAboutScreen> {
               Expanded(
                 child: StarrPressable(
                   borderRadius: 12,
-                  onTap: _shareStatCard,
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => ExportStudioScreen(appState: state),
+                    ),
+                  ),
                   child: Container(
                     height: 44,
                     decoration: BoxDecoration(
@@ -357,11 +318,62 @@ class _SettingsAboutScreenState extends State<SettingsAboutScreen> {
                 ),
                 const Divider(color: ObsidianColors.borderSubtle, height: 1),
                 _PrefRow(
+                  icon: state.isLightMode ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
+                  title: l10n.themeSetting,
+                  trailing: Switch.adaptive(
+                    value: state.isLightMode,
+                    activeTrackColor: ObsidianColors.champagneGold,
+                    onChanged: state.setLightMode,
+                  ),
+                ),
+                const Divider(color: ObsidianColors.borderSubtle, height: 1),
+                _PrefRow(
+                  icon: Icons.record_voice_over_rounded,
+                  title: l10n.aiToneSetting,
+                  trailing: Wrap(
+                    spacing: 4,
+                    children: [
+                      for (final t in [
+                        ('bro', state.isRtl ? 'رفیقی' : 'Bro'),
+                        ('balanced', state.isRtl ? 'متعادل' : 'Balanced'),
+                        ('concise', state.isRtl ? 'کوتاه' : 'Short'),
+                      ])
+                        GestureDetector(
+                          onTap: () => state.savePersonalMemory(state.memory.copyWith(aiTone: t.$1)),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: state.memory.aiTone == t.$1
+                                  ? ObsidianColors.champagneGold.withValues(alpha: 0.18)
+                                  : ObsidianColors.surfaceInset,
+                              borderRadius: BorderRadius.circular(7),
+                              border: Border.all(
+                                color: state.memory.aiTone == t.$1
+                                    ? ObsidianColors.champagneGold
+                                    : ObsidianColors.borderInset,
+                              ),
+                            ),
+                            child: Text(
+                              t.$2,
+                              style: ObsidianTypography.microBadge(
+                                locale,
+                                color: state.memory.aiTone == t.$1
+                                    ? ObsidianColors.champagneGold
+                                    : ObsidianColors.textSecondary,
+                              ).copyWith(fontSize: 10),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                const Divider(color: ObsidianColors.borderSubtle, height: 1),
+                _PrefRow(
                   icon: Icons.vibration_rounded,
                   title: l10n.hapticsSetting,
                   trailing: Switch.adaptive(
                     value: state.hapticsEnabled,
-                    activeTrackColor: ObsidianColors.matteGold,
+                    activeTrackColor: ObsidianColors.champagneGold,
                     onChanged: state.setHapticsEnabled,
                   ),
                 ),
@@ -512,6 +524,7 @@ class _MemoryEditorSheetState extends State<_MemoryEditorSheet> {
   late final TextEditingController _goalCtrl;
   late final TextEditingController _modesCtrl;
   late final TextEditingController _favsCtrl;
+  late final TextEditingController _dislikedCtrl;
   late final TextEditingController _notesCtrl;
 
   @override
@@ -521,6 +534,7 @@ class _MemoryEditorSheetState extends State<_MemoryEditorSheet> {
     _goalCtrl = TextEditingController(text: m.pushGoal);
     _modesCtrl = TextEditingController(text: m.preferredModes.join(', '));
     _favsCtrl = TextEditingController(text: m.favoriteBrawlers.join(', '));
+    _dislikedCtrl = TextEditingController(text: m.dislikedBrawlers.join(', '));
     _notesCtrl = TextEditingController(text: m.notes);
   }
 
@@ -529,27 +543,22 @@ class _MemoryEditorSheetState extends State<_MemoryEditorSheet> {
     _goalCtrl.dispose();
     _modesCtrl.dispose();
     _favsCtrl.dispose();
+    _dislikedCtrl.dispose();
     _notesCtrl.dispose();
     super.dispose();
   }
 
   Future<void> _save() async {
-    final modes = _modesCtrl.text
-        .split(',')
-        .map((s) => s.trim())
-        .where((s) => s.isNotEmpty)
-        .toList();
-    final favs = _favsCtrl.text
-        .split(',')
-        .map((s) => s.trim())
-        .where((s) => s.isNotEmpty)
-        .toList();
+    List<String> split(TextEditingController c) =>
+        c.text.split(',').map((s) => s.trim()).where((s) => s.isNotEmpty).toList();
     await widget.appState.savePersonalMemory(
       PersonalMemoryModel(
         pushGoal: _goalCtrl.text.trim(),
-        preferredModes: modes,
-        favoriteBrawlers: favs,
+        preferredModes: split(_modesCtrl),
+        favoriteBrawlers: split(_favsCtrl),
+        dislikedBrawlers: split(_dislikedCtrl),
         notes: _notesCtrl.text.trim(),
+        aiTone: widget.appState.memory.aiTone,
       ),
     );
     if (mounted) Navigator.pop(context);
@@ -564,9 +573,9 @@ class _MemoryEditorSheetState extends State<_MemoryEditorSheet> {
       padding: EdgeInsets.only(bottom: inset),
       child: Container(
         decoration: const BoxDecoration(
-          color: ObsidianColors.surfaceLevel1,
+          color: ObsidianColors.surfaceElevated,
           borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-          border: Border(top: BorderSide(color: ObsidianColors.borderHighlight)),
+          border: Border(top: BorderSide(color: ObsidianColors.borderElevated)),
         ),
         padding: const EdgeInsets.fromLTRB(18, 12, 18, 22),
         child: SingleChildScrollView(
@@ -579,7 +588,7 @@ class _MemoryEditorSheetState extends State<_MemoryEditorSheet> {
                   width: 38,
                   height: 4,
                   decoration: BoxDecoration(
-                    color: ObsidianColors.borderHighlight,
+                    color: ObsidianColors.borderElevated,
                     borderRadius: BorderRadius.circular(99),
                   ),
                 ),
@@ -593,11 +602,13 @@ class _MemoryEditorSheetState extends State<_MemoryEditorSheet> {
               const SizedBox(height: 8),
               _MemField(label: l10n.memoryBrawlersLabel, controller: _favsCtrl),
               const SizedBox(height: 8),
+              _MemField(label: l10n.memoryDislikedLabel, controller: _dislikedCtrl),
+              const SizedBox(height: 8),
               _MemField(label: l10n.memoryNotesLabel, controller: _notesCtrl, maxLines: 3),
               const SizedBox(height: 14),
               PrimaryGradientButton(
                 label: l10n.memorySave,
-                backgroundColor: ObsidianColors.matteGold,
+                backgroundColor: ObsidianColors.champagneGold,
                 onTap: _save,
               ),
             ],

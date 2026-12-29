@@ -134,11 +134,11 @@ abstract class AppLocalizations {
   /// **'اتصال به اکانت'**
   String get connectAccount;
 
-  /// No description provided for @previewDemoMode.
+  /// No description provided for @pasteTag.
   ///
   /// In fa, this message translates to:
-  /// **'ورود آزمایشی با داده‌های نمونه'**
-  String get previewDemoMode;
+  /// **'چسباندن'**
+  String get pasteTag;
 
   /// No description provided for @syncStepProfile.
   ///
@@ -221,7 +221,7 @@ abstract class AppLocalizations {
   /// No description provided for @fameTitle.
   ///
   /// In fa, this message translates to:
-  /// **'فیم (Fame)'**
+  /// **'فیم'**
   String get fameTitle;
 
   /// No description provided for @prestigeTitle.
@@ -229,6 +229,12 @@ abstract class AppLocalizations {
   /// In fa, this message translates to:
   /// **'پرستیژ'**
   String get prestigeTitle;
+
+  /// No description provided for @recordsTitle.
+  ///
+  /// In fa, this message translates to:
+  /// **'رکوردها و پرستیژ'**
+  String get recordsTitle;
 
   /// No description provided for @victories3v3.
   ///
@@ -263,13 +269,13 @@ abstract class AppLocalizations {
   /// No description provided for @resourcesSheetTitle.
   ///
   /// In fa, this message translates to:
-  /// **'مدیریت منابع اکانت'**
+  /// **'مدیریت منابع و فروشگاه'**
   String get resourcesSheetTitle;
 
   /// No description provided for @resourcesSubtitle.
   ///
   /// In fa, this message translates to:
-  /// **'مقادیر واقعی سکه، جم، پاور پوینت و بلینگ را وارد یا با اسکرین‌شات ثبت کنید.'**
+  /// **'مقادیر واقعی سکه، جم، پاور پوینت و بلینگ را ثبت یا اسکرین‌شات را اسکن کنید.'**
   String get resourcesSubtitle;
 
   /// No description provided for @resourcesEmptyHint.
@@ -305,8 +311,14 @@ abstract class AppLocalizations {
   /// No description provided for @trophyRoadNext.
   ///
   /// In fa, this message translates to:
-  /// **'جایزه بعدی'**
+  /// **'هدف بعدی'**
   String get trophyRoadNext;
+
+  /// No description provided for @trophyRoadPrev.
+  ///
+  /// In fa, this message translates to:
+  /// **'مرحله قبل'**
+  String get trophyRoadPrev;
 
   /// No description provided for @trophyRoadLeft.
   ///
@@ -317,8 +329,14 @@ abstract class AppLocalizations {
   /// No description provided for @starrRoadTitle.
   ///
   /// In fa, this message translates to:
-  /// **'استار رود'**
+  /// **'براولر بلست'**
   String get starrRoadTitle;
+
+  /// No description provided for @brawlerBlastTitle.
+  ///
+  /// In fa, this message translates to:
+  /// **'براولر بلست'**
+  String get brawlerBlastTitle;
 
   /// No description provided for @mapsTitle.
   ///
@@ -329,7 +347,7 @@ abstract class AppLocalizations {
   /// No description provided for @nextUpgradeTitle.
   ///
   /// In fa, this message translates to:
-  /// **'اولویت بعدی آپگرید'**
+  /// **'اولویت هوشمند ارتقا'**
   String get nextUpgradeTitle;
 
   /// No description provided for @recentPerformanceTitle.
@@ -349,6 +367,30 @@ abstract class AppLocalizations {
   /// In fa, this message translates to:
   /// **'تحلیل با StarrIQ'**
   String get analyzeWithCoach;
+
+  /// No description provided for @statsHubTitle.
+  ///
+  /// In fa, this message translates to:
+  /// **'آمار و نمودارها'**
+  String get statsHubTitle;
+
+  /// No description provided for @statsHubAction.
+  ///
+  /// In fa, this message translates to:
+  /// **'مشاهده آمار و نمودارها'**
+  String get statsHubAction;
+
+  /// No description provided for @exportStudioTitle.
+  ///
+  /// In fa, this message translates to:
+  /// **'استودیو گزارش و اشتراک'**
+  String get exportStudioTitle;
+
+  /// No description provided for @scamShieldTitle.
+  ///
+  /// In fa, this message translates to:
+  /// **'سپر لینک و QR'**
+  String get scamShieldTitle;
 
   /// No description provided for @chartTrophyTrend.
   ///
@@ -373,6 +415,12 @@ abstract class AppLocalizations {
   /// In fa, this message translates to:
   /// **'نزدیک‌ترین‌ها به ۱,۰۰۰'**
   String get chartPrestigeProx;
+
+  /// No description provided for @chartBalanceShift.
+  ///
+  /// In fa, this message translates to:
+  /// **'تغییرات بالانس سیزن'**
+  String get chartBalanceShift;
 
   /// No description provided for @searchBrawlersHint.
   ///
@@ -539,13 +587,13 @@ abstract class AppLocalizations {
   /// No description provided for @coachWelcome.
   ///
   /// In fa, this message translates to:
-  /// **'سلام! آمار زنده اکانت، فاصله براولرها تا هدف، مپ‌های فعال و حافظه شخصی‌ات را در اختیار دارم. هر سوال تاکتیکی داری بپرس تا با کارت‌ها و دکمه‌های تعاملی جواب بدهم.'**
+  /// **'سلام رفیق! آمار زنده اکانت، بتل‌لاگ، مپ‌های فعال و منابع ثبت‌شده‌ات جلو رومه. هر چی تو سرته بپرس!'**
   String get coachWelcome;
 
   /// No description provided for @coachInputPlaceholder.
   ///
   /// In fa, this message translates to:
-  /// **'سوال تاکتیکی یا درخواست خود را بنویسید...'**
+  /// **'چی تو سرته؟ بپرس...'**
   String get coachInputPlaceholder;
 
   /// No description provided for @coachQuickToggle.
@@ -575,19 +623,19 @@ abstract class AppLocalizations {
   /// No description provided for @chipPrestigePath.
   ///
   /// In fa, this message translates to:
-  /// **'کدوم براولر سریع‌تر به پرستیژ ۱ می‌رسه؟'**
+  /// **'کدوم براولر سریع‌تر پرستیژ می‌گیره؟'**
   String get chipPrestigePath;
 
   /// No description provided for @chipBattleLog.
   ///
   /// In fa, this message translates to:
-  /// **'تحلیل بتل‌لاگ واقعی من'**
+  /// **'بتل‌لاگمو رو بزن و تحلیل کن'**
   String get chipBattleLog;
 
   /// No description provided for @chipActiveMaps.
   ///
   /// In fa, this message translates to:
-  /// **'بهترین تیم برای مپ‌های الان'**
+  /// **'بهترین تیم مپ‌های الان'**
   String get chipActiveMaps;
 
   /// No description provided for @chipNextMax.
@@ -605,7 +653,7 @@ abstract class AppLocalizations {
   /// No description provided for @shareStatCard.
   ///
   /// In fa, this message translates to:
-  /// **'ساخت کارت آمار قابل اشتراک'**
+  /// **'استودیو گزارش و اشتراک'**
   String get shareStatCard;
 
   /// No description provided for @memoryTitle.
@@ -617,7 +665,7 @@ abstract class AppLocalizations {
   /// No description provided for @memorySubtitle.
   ///
   /// In fa, this message translates to:
-  /// **'اهداف پوش، مودهای محبوب و یادداشت‌های تاکتیکی شما همیشه در تحلیل‌ها لحاظ می‌شوند.'**
+  /// **'اهداف پوش، مودهای محبوب، براولرهای نامحبوب و لحن مربی.'**
   String get memorySubtitle;
 
   /// No description provided for @memoryGoalLabel.
@@ -637,6 +685,12 @@ abstract class AppLocalizations {
   /// In fa, this message translates to:
   /// **'براولرهای محبوب (با ویرگول)'**
   String get memoryBrawlersLabel;
+
+  /// No description provided for @memoryDislikedLabel.
+  ///
+  /// In fa, this message translates to:
+  /// **'براولرهایی که دوست نداری (با ویرگول)'**
+  String get memoryDislikedLabel;
 
   /// No description provided for @memoryNotesLabel.
   ///
@@ -661,6 +715,18 @@ abstract class AppLocalizations {
   /// In fa, this message translates to:
   /// **'زبان برنامه'**
   String get languageSetting;
+
+  /// No description provided for @themeSetting.
+  ///
+  /// In fa, this message translates to:
+  /// **'پوسته روشن (Porcelain)'**
+  String get themeSetting;
+
+  /// No description provided for @aiToneSetting.
+  ///
+  /// In fa, this message translates to:
+  /// **'لحن مربی'**
+  String get aiToneSetting;
 
   /// No description provided for @hapticsSetting.
   ///
@@ -689,7 +755,7 @@ abstract class AppLocalizations {
   /// No description provided for @versionLabel.
   ///
   /// In fa, this message translates to:
-  /// **'نسخه 1.2.0'**
+  /// **'نسخه 1.3.0'**
   String get versionLabel;
 
   /// No description provided for @coins.
@@ -757,6 +823,12 @@ abstract class AppLocalizations {
   /// In fa, this message translates to:
   /// **'بستن'**
   String get close;
+
+  /// No description provided for @confirm.
+  ///
+  /// In fa, this message translates to:
+  /// **'تأیید'**
+  String get confirm;
 }
 
 class _AppLocalizationsDelegate

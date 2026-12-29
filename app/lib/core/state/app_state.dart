@@ -5,8 +5,10 @@ import '../../core/rust/starriq_engine_bridge.dart';
 import '../../core/services/asset_preloader_service.dart';
 import '../../data/models/starriq_models.dart';
 import '../../data/repositories/chat_store.dart';
+import '../../data/repositories/cosmetics_store.dart';
 import '../../data/repositories/demo_fixtures.dart';
 import '../../data/repositories/history_store.dart';
+import '../../data/repositories/map_analysis_cache.dart';
 import '../../data/repositories/starriq_repository.dart';
 import '../../features/ai_coach/inline_token_parser.dart';
 
@@ -15,25 +17,36 @@ class StarrAppState extends ChangeNotifier {
     required this.repository,
     HistoryStore? historyStore,
     ChatStore? chatStore,
+    CosmeticsStore? cosmeticsStore,
+    MapAnalysisCache? mapAnalysisCache,
   })  : historyStore = historyStore ?? HistoryStore(),
-        chatStore = chatStore ?? ChatStore();
+        chatStore = chatStore ?? ChatStore(),
+        cosmeticsStore = cosmeticsStore ?? CosmeticsStore(),
+        mapAnalysisCache = mapAnalysisCache ?? MapAnalysisCache();
 
   final StarrIqRepository repository;
   final HistoryStore historyStore;
   final ChatStore chatStore;
+  final CosmeticsStore cosmeticsStore;
+  final MapAnalysisCache mapAnalysisCache;
 
   Locale _locale = const Locale('fa');
+  bool _isLightMode = false;
   bool _initialized = false;
   bool _isConnected = false;
   bool _isSyncing = false;
   bool _hapticsEnabled = true;
   double _displayRefreshRate = 60.0;
   int _activeTab = 0; // 0: Dashboard, 1: Hub, 2: Coach, 3: News, 4: Profile
-  int _hubSubTab = 0; // 0: Brawlers, 1: Maps, 2: Starr Road
+  int _hubSubTab = 0; // 0: Brawlers, 1: Maps, 2: Brawler Blast
   int _syncStepIndex = 0;
 
   PlayerProfileModel? _player;
+  ClubDetailsModel? _clubDetails;
+  BattleLogForensicsModel? _forensics;
   ResourcesModel _resources = ResourcesModel.empty;
+  CosmeticsVaultModel _cosmetics = CosmeticsVaultModel.empty;
+  ExportPreferencesModel _exportPrefs = ExportPreferencesModel.defaults;
   PersonalMemoryModel _memory = PersonalMemoryModel.empty;
   FullAnalysisReport? _analysis;
   DeepIntelligenceModel? _deepIntelligence;
@@ -49,15 +62,18 @@ class StarrAppState extends ChangeNotifier {
   String? _pendingAiPrompt;
   int? _pendingBrawlerInspectId;
   int? _pendingMapInspectId;
-  String? _pendingDashboardSheet; // 'trophy_road' | 'fame' | 'resources'
+  String? _pendingDashboardSheet; // 'trophy_road' | 'fame' | 'resources' | 'club'
+  String? _pendingPushRoute; // 'stats' | 'export_studio' | 'scam_shield'
 
   bool _isAiTyping = false;
+  List<String> _liveThinkingSteps = const [];
   List<ChatThreadModel> _threads = [];
   String? _activeThreadId;
   final List<ChatMessageModel> _messages = [];
 
   Locale get locale => _locale;
   bool get isRtl => _locale.languageCode == 'fa';
+  bool get isLightMode => _isLightMode;
   bool get initialized => _initialized;
   bool get isConnected => _isConnected && _player != null;
   bool get isSyncing => _isSyncing;
@@ -68,7 +84,11 @@ class StarrAppState extends ChangeNotifier {
   int get syncStepIndex => _syncStepIndex;
 
   PlayerProfileModel? get player => _player;
+  ClubDetailsModel? get clubDetails => _clubDetails;
+  BattleLogForensicsModel? get forensics => _forensics;
   ResourcesModel get resources => _resources;
+  CosmeticsVaultModel get cosmetics => _cosmetics;
+  ExportPreferencesModel get exportPrefs => _exportPrefs;
   PersonalMemoryModel get memory => _memory;
   FullAnalysisReport? get analysis => _analysis;
   DeepIntelligenceModel? get deepIntelligence => _deepIntelligence;
@@ -85,22 +105,27 @@ class StarrAppState extends ChangeNotifier {
   int? get pendingMapInspectId => _pendingMapInspectId;
   String? get pendingDashboardSheet => _pendingDashboardSheet;
   bool get isAiTyping => _isAiTyping;
+  List<String> get liveThinkingSteps => _liveThinkingSteps;
   List<ChatThreadModel> get threads => List.unmodifiable(_threads);
   String? get activeThreadId => _activeThreadId;
   List<ChatMessageModel> get messages => List.unmodifiable(_messages);
 
+  int get _tzOffsetMinutes => DateTime.now().timeZoneOffset.inMinutes;
+
   Future<void> bootstrap() async {
     final savedLocale = await repository.loadSavedLocale();
     _locale = Locale(savedLocale);
+    _isLightMode = await cosmeticsStore.loadLightMode();
     _hapticsEnabled = await repository.loadHapticsEnabled();
     StarrNativeBridge.instance.hapticsEnabled = _hapticsEnabled;
 
     if (_hapticsEnabled) {
-      _displayRefreshRate =
-          await StarrNativeBridge.instance.enableHighRefreshRate();
+      _displayRefreshRate = await StarrNativeBridge.instance.enableHighRefreshRate();
     }
 
     _resources = await repository.loadResources();
+    _cosmetics = await cosmeticsStore.loadCosmetics();
+    _exportPrefs = await cosmeticsStore.loadExportPrefs();
     _memory = await chatStore.loadMemory();
     _threads = await chatStore.loadThreads();
     if (_threads.isNotEmpty) {
@@ -111,26 +136,24 @@ class StarrAppState extends ChangeNotifier {
     }
 
     final cachedPlayer = await repository.loadCachedPlayer();
-    if (cachedPlayer != null) {
+    if (cachedPlayer != null && !cachedPlayer.isDemo) {
       _player = cachedPlayer;
       _recomputeAnalysis();
       _isConnected = true;
 
-      if (!cachedPlayer.isDemo) {
-        final stored = await historyStore.load(cachedPlayer.tag);
-        _trophySnapshots = stored.snapshots;
-        _recentBattles = stored.battles;
-        _historyStats = historyStore.computeStats(
-          snapshots: stored.snapshots,
-          battles: stored.battles,
-        );
-      }
+      final stored = await historyStore.load(cachedPlayer.tag);
+      _trophySnapshots = stored.snapshots;
+      _recentBattles = stored.battles;
+      _historyStats = historyStore.computeStats(
+        snapshots: stored.snapshots,
+        battles: stored.battles,
+      );
     }
 
     _initialized = true;
     notifyListeners();
 
-    if (_player != null && !_player!.isDemo && repository.hasConfiguredWorker) {
+    if (_player != null && repository.hasConfiguredWorker) {
       unawaited(_refreshLiveExtras());
     } else if (repository.hasConfiguredWorker) {
       unawaited(_loadPublicFeeds());
@@ -150,9 +173,7 @@ class StarrAppState extends ChangeNotifier {
     ]);
     _season = results[0] as SeasonModel;
     final events = results[1] as List<ActiveEventModel>;
-    if (events.isNotEmpty) {
-      _activeEvents = events;
-    }
+    if (events.isNotEmpty) _activeEvents = events;
     _news = results[2] as List<NewsArticleModel>;
     _isNewsLoading = false;
     notifyListeners();
@@ -177,31 +198,40 @@ class StarrAppState extends ChangeNotifier {
 
   Future<void> _refreshLiveExtras() async {
     final current = _player;
-    if (current == null || current.isDemo || !repository.hasConfiguredWorker) return;
+    if (current == null || !repository.hasConfiguredWorker) return;
 
     _isNewsLoading = true;
+    final clubTag = current.club?.tag ?? '';
     final results = await Future.wait([
       repository.fetchSeason(),
       repository.fetchActiveEvents(),
-      repository.fetchBattleLog(current.tag),
+      repository.fetchBattleLogWithForensics(
+        current.tag,
+        tzOffsetMinutes: _tzOffsetMinutes,
+      ),
       repository.fetchNews(),
+      if (clubTag.isNotEmpty) repository.fetchClub(clubTag) else Future.value(null),
     ]);
+
     _season = results[0] as SeasonModel;
     final events = results[1] as List<ActiveEventModel>;
-    if (events.isNotEmpty) {
-      _activeEvents = events;
-    }
-    final liveBattles = results[2] as List<BattleLogEntryModel>;
-    if (liveBattles.isNotEmpty || _recentBattles.isEmpty) {
+    if (events.isNotEmpty) _activeEvents = events;
+
+    final blogBundle = results[2] as BattleLogBundle;
+    _forensics = blogBundle.forensics;
+    if (blogBundle.entries.isNotEmpty || _recentBattles.isEmpty) {
       _historyStats = await historyStore.recordAndCompute(
         player: current,
-        incomingBattles: liveBattles,
+        incomingBattles: blogBundle.entries,
       );
       final stored = await historyStore.load(current.tag);
       _trophySnapshots = stored.snapshots;
       _recentBattles = stored.battles;
     }
+
     _news = results[3] as List<NewsArticleModel>;
+    final club = results[4] as ClubDetailsModel?;
+    if (club != null) _clubDetails = club;
     _isNewsLoading = false;
 
     unawaited(
@@ -237,13 +267,20 @@ class StarrAppState extends ChangeNotifier {
     await setLocale(Locale(_locale.languageCode == 'fa' ? 'en' : 'fa'));
   }
 
+  Future<void> setLightMode(bool enabled) async {
+    if (_isLightMode == enabled) return;
+    _isLightMode = enabled;
+    await cosmeticsStore.saveLightMode(enabled);
+    StarrNativeBridge.instance.triggerHaptic('light');
+    notifyListeners();
+  }
+
   Future<void> setHapticsEnabled(bool value) async {
     _hapticsEnabled = value;
     StarrNativeBridge.instance.hapticsEnabled = value;
     await repository.saveHapticsEnabled(value);
     if (value) {
-      _displayRefreshRate =
-          await StarrNativeBridge.instance.enableHighRefreshRate();
+      _displayRefreshRate = await StarrNativeBridge.instance.enableHighRefreshRate();
       StarrNativeBridge.instance.triggerHaptic('light');
     }
     notifyListeners();
@@ -257,6 +294,19 @@ class StarrAppState extends ChangeNotifier {
     await repository.saveResources(stamped);
     _recomputeAnalysis();
     StarrNativeBridge.instance.triggerHaptic('success');
+    notifyListeners();
+  }
+
+  Future<void> saveCosmetics(CosmeticsVaultModel updated) async {
+    _cosmetics = updated;
+    await cosmeticsStore.saveCosmetics(updated);
+    StarrNativeBridge.instance.triggerHaptic('success');
+    notifyListeners();
+  }
+
+  Future<void> saveExportPrefs(ExportPreferencesModel updated) async {
+    _exportPrefs = updated;
+    await cosmeticsStore.saveExportPrefs(updated);
     notifyListeners();
   }
 
@@ -286,6 +336,101 @@ class StarrAppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Atomically applies user-approved mutations proposed by the Coach.
+  Future<void> applyStateMutation(String messageId, StateMutationChatWidget card) async {
+    var nextRes = _resources;
+    var nextCos = _cosmetics;
+    var nextExp = _exportPrefs;
+    var nextMem = _memory;
+    var resDirty = false;
+    var cosDirty = false;
+    var expDirty = false;
+    var memDirty = false;
+
+    int asInt(dynamic v) => v is num ? v.toInt() : (int.tryParse('$v'.replaceAll(',', '')) ?? 0);
+    bool asBool(dynamic v) {
+      if (v is bool) return v;
+      final s = '$v'.toLowerCase().trim();
+      return s == 'true' || s == '1' || s == 'yes' || s == 'on';
+    }
+
+    for (final m in card.mutations) {
+      switch (m.domain) {
+        case 'resources':
+          resDirty = true;
+          if (m.key == 'coins') nextRes = nextRes.copyWith(coins: asInt(m.value));
+          if (m.key == 'gems') nextRes = nextRes.copyWith(gems: asInt(m.value));
+          if (m.key == 'powerPoints') nextRes = nextRes.copyWith(powerPoints: asInt(m.value));
+          if (m.key == 'bling') nextRes = nextRes.copyWith(bling: asInt(m.value));
+        case 'cosmetics':
+        case 'profile':
+          cosDirty = true;
+          if (m.key == 'accountCreationYear') nextCos = nextCos.copyWith(accountCreationYear: asInt(m.value));
+          if (m.key == 'rareSkins') nextCos = nextCos.copyWith(rareSkins: asInt(m.value));
+          if (m.key == 'superRareSkins') nextCos = nextCos.copyWith(superRareSkins: asInt(m.value));
+          if (m.key == 'epicSkins') nextCos = nextCos.copyWith(epicSkins: asInt(m.value));
+          if (m.key == 'mythicSkins') nextCos = nextCos.copyWith(mythicSkins: asInt(m.value));
+          if (m.key == 'legendarySkins') nextCos = nextCos.copyWith(legendarySkins: asInt(m.value));
+          if (m.key == 'hyperchargeSkins') nextCos = nextCos.copyWith(hyperchargeSkins: asInt(m.value));
+          if (m.key == 'sprays') nextCos = nextCos.copyWith(sprays: asInt(m.value));
+          if (m.key == 'pins') nextCos = nextCos.copyWith(pins: asInt(m.value));
+          if (m.key == 'profileIcons') nextCos = nextCos.copyWith(profileIcons: asInt(m.value));
+        case 'export_toggle':
+          expDirty = true;
+          if (m.key == 'showSkins') nextExp = nextExp.copyWith(showSkins: asBool(m.value));
+          if (m.key == 'showCosmetics') nextExp = nextExp.copyWith(showCosmetics: asBool(m.value));
+          if (m.key == 'showClub') nextExp = nextExp.copyWith(showClub: asBool(m.value));
+          if (m.key == 'showFame') nextExp = nextExp.copyWith(showFame: asBool(m.value));
+          if (m.key == 'showRanked') nextExp = nextExp.copyWith(showRanked: asBool(m.value));
+          if (m.key == 'showPrestige') nextExp = nextExp.copyWith(showPrestige: asBool(m.value));
+          if (m.key == 'showCreationYear') nextExp = nextExp.copyWith(showCreationYear: asBool(m.value));
+        case 'memory':
+          memDirty = true;
+          if (m.key == 'pushGoal') nextMem = nextMem.copyWith(pushGoal: '${m.value}');
+          if (m.key == 'aiTone') nextMem = nextMem.copyWith(aiTone: '${m.value}');
+          if (m.key == 'notes') nextMem = nextMem.copyWith(notes: '${m.value}');
+          if (m.key == 'dislikedBrawlers') {
+            final list = '${m.value}'.split(',').map((s) => s.trim()).where((s) => s.isNotEmpty).toList();
+            nextMem = nextMem.copyWith(dislikedBrawlers: list);
+          }
+        case 'settings':
+          if (m.key == 'lightMode' || m.key == 'isLightMode') await setLightMode(asBool(m.value));
+          if (m.key == 'hapticsEnabled') await setHapticsEnabled(asBool(m.value));
+          if (m.key == 'locale') await setLocale(Locale('${m.value}' == 'en' ? 'en' : 'fa'));
+      }
+    }
+
+    if (resDirty) await saveResources(nextRes);
+    if (cosDirty) await saveCosmetics(nextCos);
+    if (expDirty) await saveExportPrefs(nextExp);
+    if (memDirty) await savePersonalMemory(nextMem);
+
+    // Mark the card applied inside the thread message
+    final idx = _messages.indexWhere((m) => m.id == messageId);
+    if (idx != -1) {
+      final old = _messages[idx];
+      final updatedWidgets = old.widgets.map((w) {
+        if (w is StateMutationChatWidget && w.title == card.title) {
+          return StateMutationChatWidget(title: w.title, mutations: w.mutations, applied: true);
+        }
+        return w;
+      }).toList();
+      _messages[idx] = ChatMessageModel(
+        id: old.id,
+        role: old.role,
+        text: old.text,
+        createdAt: old.createdAt,
+        thinkingSteps: old.thinkingSteps,
+        toolEvents: old.toolEvents,
+        brawlerRefs: old.brawlerRefs,
+        widgets: updatedWidgets,
+        isError: old.isError,
+      );
+      await _persistActiveThread();
+    }
+    notifyListeners();
+  }
+
   void setTab(int index) {
     if (index < 0 || index > 4) return;
     _activeTab = index;
@@ -299,26 +444,30 @@ class StarrAppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Centralized 12-route deep navigation controller for inline Coach tokens & actions.
+  void requestPushRoute(String route) {
+    _pendingPushRoute = route;
+    notifyListeners();
+  }
+
+  String? consumePendingPushRoute() {
+    final r = _pendingPushRoute;
+    _pendingPushRoute = null;
+    return r;
+  }
+
   void navigateToRoute(String rawRoute) {
     final route = rawRoute.trim();
     if (route.startsWith('brawler_detail:')) {
-      final idStr = route.split(':').last;
-      final id = int.tryParse(idStr);
-      if (id != null) {
-        _pendingBrawlerInspectId = id;
-      }
+      final id = int.tryParse(route.split(':').last);
+      if (id != null) _pendingBrawlerInspectId = id;
       _hubSubTab = 0;
       _activeTab = 1;
       notifyListeners();
       return;
     }
     if (route.startsWith('map_detail:')) {
-      final idStr = route.split(':').last;
-      final id = int.tryParse(idStr);
-      if (id != null) {
-        _pendingMapInspectId = id;
-      }
+      final id = int.tryParse(route.split(':').last);
+      if (id != null) _pendingMapInspectId = id;
       _hubSubTab = 1;
       _activeTab = 1;
       notifyListeners();
@@ -328,6 +477,12 @@ class StarrAppState extends ChangeNotifier {
     switch (route) {
       case 'dashboard':
         _activeTab = 0;
+      case 'stats':
+        _pendingPushRoute = 'stats';
+      case 'export_studio':
+        _pendingPushRoute = 'export_studio';
+      case 'scam_shield':
+        _pendingPushRoute = 'scam_shield';
       case 'brawlers':
         _hubSubTab = 0;
         _activeTab = 1;
@@ -335,6 +490,7 @@ class StarrAppState extends ChangeNotifier {
         _hubSubTab = 1;
         _activeTab = 1;
       case 'starr_road':
+      case 'brawler_blast':
         _hubSubTab = 2;
         _activeTab = 1;
       case 'trophy_road':
@@ -345,6 +501,9 @@ class StarrAppState extends ChangeNotifier {
         _activeTab = 0;
       case 'resources':
         _pendingDashboardSheet = 'resources';
+        _activeTab = 0;
+      case 'club':
+        _pendingDashboardSheet = 'club';
         _activeTab = 0;
       case 'ai_coach':
         _activeTab = 2;
@@ -361,13 +520,8 @@ class StarrAppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  void clearPendingBrawlerInspect() {
-    _pendingBrawlerInspectId = null;
-  }
-
-  void clearPendingMapInspect() {
-    _pendingMapInspectId = null;
-  }
+  void clearPendingBrawlerInspect() => _pendingBrawlerInspectId = null;
+  void clearPendingMapInspect() => _pendingMapInspectId = null;
 
   String? consumePendingDashboardSheet() {
     final s = _pendingDashboardSheet;
@@ -484,9 +638,7 @@ class StarrAppState extends ChangeNotifier {
       if (!repository.hasConfiguredWorker) {
         _isSyncing = false;
         notifyListeners();
-        return isRtl
-            ? 'آدرس سرویس متصل نیست.'
-            : 'Live service endpoint is unavailable.';
+        return isRtl ? 'آدرس سرویس متصل نیست.' : 'Live service endpoint is unavailable.';
       }
 
       final fetched = await repository.fetchPlayer(sanitized);
@@ -496,10 +648,14 @@ class StarrAppState extends ChangeNotifier {
       _player = fetched;
       _recomputeAnalysis();
 
-      final liveBattles = await repository.fetchBattleLog(sanitized);
+      final blogBundle = await repository.fetchBattleLogWithForensics(
+        sanitized,
+        tzOffsetMinutes: _tzOffsetMinutes,
+      );
+      _forensics = blogBundle.forensics;
       _historyStats = await historyStore.recordAndCompute(
         player: fetched,
-        incomingBattles: liveBattles,
+        incomingBattles: blogBundle.entries,
       );
       final stored = await historyStore.load(fetched.tag);
       _trophySnapshots = stored.snapshots;
@@ -527,57 +683,17 @@ class StarrAppState extends ChangeNotifier {
     }
   }
 
-  Future<void> enterDemoMode() async {
-    _isSyncing = true;
-    _syncStepIndex = 0;
-    notifyListeners();
-
-    await Future<void>.delayed(const Duration(milliseconds: 220));
-    _player = DemoFixtures.samplePlayer();
-    _syncStepIndex = 1;
-    notifyListeners();
-
-    _recomputeAnalysis();
-    _historyStats = RealHistoryStats.empty;
-    _trophySnapshots = const [];
-    _recentBattles = const [];
-    _deepIntelligence = DemoFixtures.sampleDeepIntelligence();
-    _activeEvents = DemoFixtures.sampleEvents();
-    _news = await repository.fetchNews();
-    await repository.savePlayer(_player!);
-
-    _syncStepIndex = 2;
-    notifyListeners();
-    await Future<void>.delayed(const Duration(milliseconds: 160));
-
-    _isConnected = true;
-    _isSyncing = false;
-    _activeTab = 0;
-    StarrNativeBridge.instance.triggerHaptic('success');
-    notifyListeners();
-
-    unawaited(
-      AssetPreloaderService.preloadEcosystem(
-        player: _player,
-        events: _activeEvents,
-        season: _season,
-        news: _news,
-      ),
-    );
-  }
-
   Future<void> refreshAccount() async {
     if (_player == null || _isSyncing) return;
     _isSyncing = true;
     notifyListeners();
     try {
-      if (repository.hasConfiguredWorker && !_player!.isDemo) {
+      if (repository.hasConfiguredWorker) {
         final fetched = await repository.fetchPlayer(_player!.tag);
         _player = fetched;
         _recomputeAnalysis();
         await _refreshLiveExtras();
       } else {
-        await Future<void>.delayed(const Duration(milliseconds: 350));
         _recomputeAnalysis();
       }
       StarrNativeBridge.instance.triggerHaptic('success');
@@ -589,27 +705,26 @@ class StarrAppState extends ChangeNotifier {
     }
   }
 
-  void clearChat() {
-    startNewThread();
-  }
+  void clearChat() => startNewThread();
 
   void disconnectToOnboarding() {
     _isConnected = false;
     _activeTab = 0;
     _hubSubTab = 0;
+    _clubDetails = null;
+    _forensics = null;
     _messages.clear();
     _activeThreadId = null;
     notifyListeners();
   }
 
   Future<void> clearAllCache() async {
-    if (_player != null) {
-      await historyStore.clear(_player!.tag);
-    }
+    if (_player != null) await historyStore.clear(_player!.tag);
     await repository.clearCache();
     await AssetPreloaderService.clearCache();
     _recentBattles = const [];
     _trophySnapshots = const [];
+    _forensics = null;
     _historyStats = RealHistoryStats.empty;
     notifyListeners();
   }
@@ -625,54 +740,106 @@ class StarrAppState extends ChangeNotifier {
       id: 'u_${DateTime.now().microsecondsSinceEpoch}',
       role: 'user',
       text: text.trim().isEmpty
-          ? (isRtl
-              ? 'این اسکرین‌شات را بررسی کن.'
-              : 'Analyze this screenshot against my account.')
+          ? (isRtl ? 'این اسکرین‌شات را بررسی کن.' : 'Analyze this screenshot against my account.')
           : text.trim(),
       createdAt: DateTime.now(),
       imageBase64: attachment?.base64,
     );
     _messages.add(userMsg);
     _isAiTyping = true;
+    _liveThinkingSteps = const [];
     notifyListeners();
 
+    final assistantId = 'a_${DateTime.now().microsecondsSinceEpoch}';
+    var streamAdded = false;
+    var rawBuffer = '';
+    var thinkingSteps = <String>[];
+    var streamedWidgets = <ChatWidgetModel>[];
+
     try {
-      if (!repository.hasConfiguredWorker || _player!.isDemo) {
-        await Future<void>.delayed(const Duration(milliseconds: 450));
-        final top = _player!.brawlers.isNotEmpty ? _player!.brawlers.first : null;
-        final previewWidgets = <ChatWidgetModel>[
-          if (top != null)
-            BrawlerCardChatWidget(
-              brawlerId: top.id,
-              name: top.name,
-              portraitUrl: top.portraitUrl,
-              power: top.power,
-              trophies: top.trophies,
-              highestTrophies: top.highestTrophies,
-              priorityBadge: top.power < 11 ? 'P${top.power} -> 11' : 'MAX',
-              starPower: top.starPowers.isNotEmpty ? top.starPowers.first.name : '-',
-              gadget: top.gadgets.isNotEmpty ? top.gadgets.first.name : '-',
-              gears: top.gears.take(2).map((g) => g.name).toList(),
-              reason: isRtl
-                  ? 'نمونه نمایشی آفلاین. با اتصال پلیر آیدی خودت تحلیل زنده دریافت کن.'
-                  : 'Offline preview card. Connect your Player Tag for live analysis.',
-            ),
-        ];
-        _messages.add(
-          ChatMessageModel(
-            id: 'a_${DateTime.now().microsecondsSinceEpoch}',
-            role: 'assistant',
-            text: isRtl
-                ? 'این یک پیش‌نمایش است. برای تحلیل کامل، از [[action:settings|تنظیمات]] اکانت واقعی خودت را وصل کن.'
-                : 'Preview reply. Connect your real account in [[action:settings|Settings]] for live tactical coaching.',
-            createdAt: DateTime.now(),
-            thinkingSteps: isRtl
-                ? const ['بررسی داده‌های پیش‌نمایش...', 'چیدمان کارت نمونه...']
-                : const ['Scanning preview roster...', 'Building sample card...'],
-            widgets: previewWidgets,
-          ),
-        );
-      } else {
+      if (!repository.hasConfiguredWorker) {
+        throw Exception('WORKER_URL_MISSING');
+      }
+
+      // Primary path: live SSE streaming with bracket-buffering
+      await for (final ev in repository.sendAiMessageStream(
+        message: userMsg.text,
+        locale: _locale.languageCode,
+        player: _player!,
+        analysis: _analysis!,
+        season: _season,
+        historyStats: _historyStats,
+        resources: _resources,
+        cosmetics: _cosmetics,
+        memory: _memory,
+        history: _messages,
+        timezoneOffsetMinutes: _tzOffsetMinutes,
+        focusedBrawler: _focusedBrawlerForAi,
+        imageBase64: attachment?.base64,
+        imageMimeType: attachment?.mimeType,
+      )) {
+        switch (ev) {
+          case AiStreamThinking(:final step):
+            if (!thinkingSteps.contains(step)) {
+              thinkingSteps = [...thinkingSteps, step];
+              _liveThinkingSteps = thinkingSteps;
+              notifyListeners();
+            }
+          case AiStreamToken(:final text):
+            rawBuffer += text;
+            final visible = InlineTokenParser.trimIncompleteTokenForStream(rawBuffer);
+            final msg = ChatMessageModel(
+              id: assistantId,
+              role: 'assistant',
+              text: visible,
+              createdAt: DateTime.now(),
+              thinkingSteps: thinkingSteps,
+              widgets: streamedWidgets,
+            );
+            if (!streamAdded) {
+              _messages.add(msg);
+              streamAdded = true;
+            } else {
+              _messages[_messages.length - 1] = msg;
+            }
+            notifyListeners();
+          case AiStreamWidgets(:final widgets):
+            streamedWidgets = widgets;
+            if (streamAdded) {
+              _messages[_messages.length - 1] = ChatMessageModel(
+                id: assistantId,
+                role: 'assistant',
+                text: rawBuffer,
+                createdAt: DateTime.now(),
+                thinkingSteps: thinkingSteps,
+                widgets: streamedWidgets,
+              );
+              notifyListeners();
+            }
+          case AiStreamDone(:final thinkingSteps, :final clientActions):
+            final finalSteps = thinkingSteps.isNotEmpty ? thinkingSteps : _liveThinkingSteps;
+            final finalMsg = ChatMessageModel(
+              id: assistantId,
+              role: 'assistant',
+              text: rawBuffer.trim(),
+              createdAt: DateTime.now(),
+              thinkingSteps: finalSteps,
+              widgets: streamedWidgets,
+            );
+            if (!streamAdded && rawBuffer.trim().isNotEmpty) {
+              _messages.add(finalMsg);
+              streamAdded = true;
+            } else if (streamAdded) {
+              _messages[_messages.length - 1] = finalMsg;
+            }
+            for (final action in clientActions) {
+              if (action['type'] == 'refresh_player') unawaited(refreshAccount());
+            }
+        }
+      }
+
+      if (!streamAdded) {
+        // Fallback to non-streaming call if stream yielded zero tokens
         final reply = await repository.sendAiMessage(
           message: userMsg.text,
           locale: _locale.languageCode,
@@ -681,16 +848,17 @@ class StarrAppState extends ChangeNotifier {
           season: _season,
           historyStats: _historyStats,
           resources: _resources,
+          cosmetics: _cosmetics,
           memory: _memory,
           history: _messages,
+          timezoneOffsetMinutes: _tzOffsetMinutes,
           focusedBrawler: _focusedBrawlerForAi,
           imageBase64: attachment?.base64,
           imageMimeType: attachment?.mimeType,
         );
-
         _messages.add(
           ChatMessageModel(
-            id: 'a_${DateTime.now().microsecondsSinceEpoch}',
+            id: assistantId,
             role: 'assistant',
             text: reply.reply,
             createdAt: DateTime.now(),
@@ -700,32 +868,61 @@ class StarrAppState extends ChangeNotifier {
             widgets: reply.widgets,
           ),
         );
-
-        for (final action in reply.clientActions) {
-          final type = action['type'];
-          if (type == 'refresh_player') {
-            unawaited(refreshAccount());
-          }
-          // Inline [[action:route|label]] buttons let the user trigger navigation cleanly
-        }
       }
+
       await _persistActiveThread();
       StarrNativeBridge.instance.triggerHaptic('light');
     } catch (_) {
-      _messages.add(
-        ChatMessageModel(
-          id: 'e_${DateTime.now().microsecondsSinceEpoch}',
-          role: 'assistant',
-          text: isRtl
-              ? 'ارتباط با StarrIQ برقرار نشد. لطفاً دوباره تلاش کنید.'
-              : 'Could not reach StarrIQ right now. Please try again.',
-          createdAt: DateTime.now(),
-          isError: true,
-        ),
-      );
-      StarrNativeBridge.instance.triggerHaptic('error');
+      if (!streamAdded) {
+        // Graceful fallback to standard POST
+        try {
+          final reply = await repository.sendAiMessage(
+            message: userMsg.text,
+            locale: _locale.languageCode,
+            player: _player!,
+            analysis: _analysis!,
+            season: _season,
+            historyStats: _historyStats,
+            resources: _resources,
+            cosmetics: _cosmetics,
+            memory: _memory,
+            history: _messages,
+            timezoneOffsetMinutes: _tzOffsetMinutes,
+            focusedBrawler: _focusedBrawlerForAi,
+            imageBase64: attachment?.base64,
+            imageMimeType: attachment?.mimeType,
+          );
+          _messages.add(
+            ChatMessageModel(
+              id: assistantId,
+              role: 'assistant',
+              text: reply.reply,
+              createdAt: DateTime.now(),
+              thinkingSteps: reply.thinkingSteps,
+              toolEvents: reply.toolEvents,
+              brawlerRefs: reply.brawlerRefs,
+              widgets: reply.widgets,
+            ),
+          );
+          await _persistActiveThread();
+        } catch (_) {
+          _messages.add(
+            ChatMessageModel(
+              id: 'e_${DateTime.now().microsecondsSinceEpoch}',
+              role: 'assistant',
+              text: isRtl
+                  ? 'ارتباط با StarrIQ برقرار نشد. دوباره امتحان کن.'
+                  : 'Could not reach StarrIQ right now. Please try again.',
+              createdAt: DateTime.now(),
+              isError: true,
+            ),
+          );
+          StarrNativeBridge.instance.triggerHaptic('error');
+        }
+      }
     } finally {
       _isAiTyping = false;
+      _liveThinkingSteps = const [];
       notifyListeners();
     }
   }

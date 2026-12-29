@@ -5,13 +5,18 @@ import type { AiChatRequest, VisionSyncRequest, WaitUntilContext, WorkerBindings
 import { fetchBrawlersCatalog } from "./services/brawlify.js";
 import {
   fetchActiveEvents,
+  fetchClubDetails,
   fetchEnrichedPlayer,
   fetchPlayerBattleLog,
   sanitizePlayerTag,
 } from "./services/brawlstars.js";
+import { analyzeBattleLogForensics } from "./services/battlelog_forensics.js";
+import { evaluateShopOffer } from "./services/game_constants_2026.js";
+import { scoreMapForRoster } from "./services/map_scoring_engine.js";
+import { inspectLinkSafely } from "./services/security_inspector.js";
 import { getCurrentSeason } from "./services/season_data.js";
 import { getLiveNewsFeed } from "./services/news_service.js";
-import { runGeminiCoachChat, runVisionSync } from "./services/gemini_agent.js";
+import { runCoachChatStream, runGeminiCoachChat, runVisionSync } from "./services/gemini_agent.js";
 import { runDeepAnalyticsWithFallback } from "./services/python_bridge.js";
 
 const app = new Hono<{ Bindings: WorkerBindings }>();
@@ -54,9 +59,7 @@ async function checkRateLimit(
   const cache = caches.default;
   const hit = await cache.match(keyReq);
   const currentCount = hit ? Number(await hit.text()) || 0 : 0;
-  if (currentCount >= limitPerMin) {
-    return false;
-  }
+  if (currentCount >= limitPerMin) return false;
   ctx.waitUntil(
     cache.put(
       keyReq,
@@ -79,6 +82,7 @@ const AiChatBodySchema = z.object({
     threeVsThreeVictories: z.number().int().min(0),
     soloVictories: z.number().int().min(0),
     duoVictories: z.number().int().min(0),
+    clubTag: z.string().nullable().optional(),
     clubName: z.string().nullable().optional(),
     rankedCurrent: z.string().nullable().optional(),
     rankedElo: z.number().int().min(0).nullable().optional(),
@@ -90,6 +94,7 @@ const AiChatBodySchema = z.object({
     totalBrawlers: z.number().int().min(1),
     power11Count: z.number().int().min(0),
     hyperchargeCount: z.number().int().min(0),
+    timezoneOffsetMinutes: z.number().int().min(-720).max(840).optional(),
     resources: z
       .object({
         gems: z.number().int().min(0),
@@ -100,12 +105,29 @@ const AiChatBodySchema = z.object({
       })
       .nullable()
       .optional(),
+    cosmetics: z
+      .object({
+        rareSkins: z.number().int().min(0).optional(),
+        superRareSkins: z.number().int().min(0).optional(),
+        epicSkins: z.number().int().min(0).optional(),
+        mythicSkins: z.number().int().min(0).optional(),
+        legendarySkins: z.number().int().min(0).optional(),
+        hyperchargeSkins: z.number().int().min(0).optional(),
+        sprays: z.number().int().min(0).optional(),
+        pins: z.number().int().min(0).optional(),
+        profileIcons: z.number().int().min(0).optional(),
+        accountCreationYear: z.number().int().min(2017).max(2030).nullable().optional(),
+      })
+      .nullable()
+      .optional(),
     personalMemory: z
       .object({
         pushGoal: z.string().max(240).optional(),
         preferredModes: z.array(z.string().max(60)).max(10).optional(),
         favoriteBrawlers: z.array(z.string().max(60)).max(12).optional(),
+        dislikedBrawlers: z.array(z.string().max(60)).max(15).optional(),
         notes: z.string().max(600).optional(),
+        aiTone: z.enum(["bro", "balanced", "concise"]).optional(),
       })
       .nullable()
       .optional(),
@@ -117,86 +139,13 @@ const AiChatBodySchema = z.object({
       })
       .nullable()
       .optional(),
-    battleLogSummary: z
-      .object({
-        matchesAnalyzed: z.number().int().min(0),
-        recentResults: z.array(z.enum(["W", "L", "D"])),
-        winRate: z.number(),
-        currentStreak: z.number().int(),
-        tiltStatus: z.enum(["LOCKED_IN", "STABLE", "TILT_WARNING", "HIGH_TILT"]),
-        netTrophyDelta: z.number().int(),
-        nemesisName: z.string().nullable().optional(),
-        nemesisBrawlerId: z.number().int().nullable().optional(),
-        nemesisLosses: z.number().int().nullable().optional(),
-      })
-      .nullable()
-      .optional(),
-    powerIndex: z
-      .object({
-        overallScore: z.number(),
-        maxedDepth: z.number(),
-        trophyEfficiency: z.number(),
-        competitiveMastery: z.number(),
-        collectionCompleteness: z.number(),
-        grade: z.string(),
-      })
-      .optional(),
-    topUpgradeCandidates: z
-      .array(
-        z.object({
-          id: z.number(),
-          name: z.string(),
-          power: z.number(),
-          trophies: z.number(),
-          priorityScore: z.number(),
-          coinsNeeded: z.number(),
-          ppNeeded: z.number(),
-          reasonCode: z.string(),
-        })
-      )
-      .optional(),
-    easyPushBrawlers: z
-      .array(
-        z.object({
-          id: z.number(),
-          name: z.string(),
-          power: z.number(),
-          trophies: z.number(),
-          gainPotential: z.number(),
-        })
-      )
-      .optional(),
+    powerIndex: z.any().optional(),
+    topUpgradeCandidates: z.array(z.any()).optional(),
+    easyPushBrawlers: z.array(z.any()).optional(),
     seasonEndsAtUtc: z.string().optional(),
-    focusedBrawler: z
-      .object({
-        id: z.number(),
-        name: z.string(),
-        power: z.number(),
-        trophies: z.number(),
-        highestTrophies: z.number(),
-        rarityName: z.string(),
-        className: z.string(),
-        hasHypercharge: z.boolean(),
-        ownedStarPowers: z.array(z.string()),
-        missingStarPowers: z.array(z.string()),
-        ownedGadgets: z.array(z.string()),
-        missingGadgets: z.array(z.string()),
-      })
-      .optional(),
-    brawlerRosterCompact: z
-      .array(
-        z.object({
-          id: z.number(),
-          name: z.string(),
-          power: z.number(),
-          trophies: z.number(),
-          hc: z.boolean(),
-          highest: z.number().optional(),
-          streak: z.number().optional(),
-        })
-      )
-      .max(150)
-      .optional(),
+    battleLogSummary: z.any().optional(),
+    focusedBrawler: z.any().optional(),
+    brawlerRosterCompact: z.array(z.any()).max(150).optional(),
   }),
   history: z
     .array(
@@ -205,33 +154,32 @@ const AiChatBodySchema = z.object({
         content: z.string().max(4000),
       })
     )
-    .max(16)
+    .max(20)
     .optional(),
   imageBase64: z.string().max(6_500_000).optional(),
   imageMimeType: z.enum(["image/jpeg", "image/png", "image/webp"]).optional(),
 });
 
-const VisionSyncBodySchema = z.object({
-  imageBase64: z.string().min(20).max(6_500_000),
-  imageMimeType: z.enum(["image/jpeg", "image/png", "image/webp"]).default("image/jpeg"),
-  locale: z.enum(["fa", "en"]).default("fa"),
-});
-
 app.get("/", (c) =>
   c.json({
     service: "StarrIQ Tactical Gateway",
-    version: "1.2.0",
+    version: "1.3.0",
     engine: "StarrIQ Tactical Core",
     endpoints: [
       "/api/v1/health",
       "/api/v1/player/:tag",
       "/api/v1/player/:tag/battlelog",
+      "/api/v1/club/:clubTag",
       "/api/v1/brawlers",
       "/api/v1/events/active",
+      "/api/v1/maps/analyze",
       "/api/v1/season/current",
       "/api/v1/news",
+      "/api/v1/security/inspect-link",
+      "/api/v1/shop/evaluate",
       "/api/v1/analytics/deep",
       "/api/v1/ai/chat",
+      "/api/v1/ai/chat/stream",
       "/api/v1/ai/vision-sync",
     ],
   })
@@ -240,16 +188,122 @@ app.get("/", (c) =>
 app.get("/api/v1/health", (c) =>
   c.json({
     status: "ok",
-    version: "1.2.0",
+    version: "1.3.0",
     engine: "StarrIQ Tactical Core",
     timestamp: new Date().toISOString(),
     ready: {
       tacticalCore: Boolean(c.env.GEMINI_API_KEY?.trim()),
       gameApi: Boolean(c.env.BRAWL_STARS_API_TOKEN?.trim()),
       liveFeeds: true,
+      scamShield: true,
     },
   })
 );
+
+app.get("/api/v1/club/:clubTag", async (c) => {
+  const limit = Number(c.env.RATE_LIMIT_PER_MIN || "45");
+  if (!(await checkRateLimit(c.req.raw, limit, c.executionCtx))) {
+    return c.json({ error: "Rate limit exceeded." }, 429);
+  }
+  const tag = sanitizePlayerTag(c.req.param("clubTag"));
+  if (!tag) return c.json({ error: "Invalid club tag." }, 400);
+  try {
+    const club = await fetchClubDetails(tag, c.env, c.executionCtx);
+    return c.json(club);
+  } catch (error) {
+    const code = error instanceof Error ? error.message : "CLUB_ERROR";
+    if (code === "CLUB_NOT_FOUND") return c.json({ error: "Club not found." }, 404);
+    return c.json({ error: "Failed to fetch live club details.", code }, 502);
+  }
+});
+
+app.get("/api/v1/player/:tag/battlelog", async (c) => {
+  const limit = Number(c.env.RATE_LIMIT_PER_MIN || "45");
+  if (!(await checkRateLimit(c.req.raw, limit, c.executionCtx))) {
+    return c.json({ error: "Rate limit exceeded." }, 429);
+  }
+  const tag = sanitizePlayerTag(c.req.param("tag"));
+  if (!tag) return c.json({ error: "Invalid player tag." }, 400);
+  const tzOffset = Number(c.req.query("tzOffset") ?? "210");
+  try {
+    const items = await fetchPlayerBattleLog(tag, c.env, c.executionCtx);
+    const forensics = analyzeBattleLogForensics(
+      `#${tag}`,
+      items,
+      Number.isFinite(tzOffset) ? tzOffset : 210
+    );
+    return c.json({ tag: `#${tag}`, count: items.length, items, forensics });
+  } catch (error) {
+    const code = error instanceof Error ? error.message : "BATTLELOG_ERROR";
+    return c.json({ error: "Failed to fetch battle log.", code }, 502);
+  }
+});
+
+app.get("/api/v1/player/:tag", async (c) => {
+  const limit = Number(c.env.RATE_LIMIT_PER_MIN || "45");
+  if (!(await checkRateLimit(c.req.raw, limit, c.executionCtx))) {
+    return c.json({ error: "Rate limit exceeded." }, 429);
+  }
+  const tag = sanitizePlayerTag(c.req.param("tag"));
+  if (!tag) return c.json({ error: "Invalid player tag." }, 400);
+  try {
+    const profile = await fetchEnrichedPlayer(tag, c.env, c.executionCtx);
+    return c.json(profile);
+  } catch (error) {
+    const code = error instanceof Error ? error.message : "UNKNOWN_ERROR";
+    if (code === "PLAYER_NOT_FOUND") return c.json({ error: "Player tag not found." }, 404);
+    return c.json({ error: "Failed to fetch live player profile.", code }, 502);
+  }
+});
+
+app.post("/api/v1/security/inspect-link", async (c) => {
+  const raw = (await c.req.json().catch(() => null)) as { url?: string } | null;
+  if (!raw?.url || typeof raw.url !== "string" || raw.url.trim().length > 2048) {
+    return c.json({ error: "Missing or invalid url." }, 400);
+  }
+  const result = await inspectLinkSafely(raw.url);
+  return c.json(result);
+});
+
+app.post("/api/v1/maps/analyze", async (c) => {
+  const body = (await c.req.json().catch(() => null)) as {
+    playerTag?: string;
+    mapId?: number;
+    mapName?: string;
+    modeName?: string;
+    dislikedBrawlers?: string[];
+  } | null;
+  const tag = sanitizePlayerTag(body?.playerTag ?? "");
+  if (!tag) return c.json({ error: "Valid playerTag required." }, 400);
+  try {
+    const [player, events, battleLog] = await Promise.all([
+      fetchEnrichedPlayer(tag, c.env, c.executionCtx),
+      fetchActiveEvents(c.env, c.executionCtx),
+      fetchPlayerBattleLog(tag, c.env, c.executionCtx).catch(() => []),
+    ]);
+    const matched =
+      events.find((e) => (body?.mapId && (e.mapId === body.mapId || e.slotId === body.mapId))) ??
+      events.find((e) => body?.mapName && e.mapName.toLowerCase() === body.mapName.toLowerCase()) ??
+      events[0];
+    if (!matched) return c.json({ error: "No active event found." }, 404);
+    const analysis = scoreMapForRoster(matched, player.brawlers, battleLog, body?.dislikedBrawlers ?? []);
+    return c.json(analysis);
+  } catch (error) {
+    const code = error instanceof Error ? error.message : "MAP_ANALYZE_ERROR";
+    return c.json({ error: "Failed to analyze map.", code }, 502);
+  }
+});
+
+app.post("/api/v1/shop/evaluate", async (c) => {
+  const body = (await c.req.json().catch(() => null)) as {
+    priceGems?: number;
+    items?: Record<string, number>;
+  } | null;
+  if (!body || typeof body.priceGems !== "number" || body.priceGems <= 0) {
+    return c.json({ error: "Valid priceGems required." }, 400);
+  }
+  return c.json(evaluateShopOffer(body.items ?? {}, body.priceGems));
+});
 
 app.get("/api/v1/news", async (c) => {
   try {
@@ -262,144 +316,11 @@ app.get("/api/v1/news", async (c) => {
   }
 });
 
-app.get("/api/v1/player/:tag/battlelog", async (c) => {
-  const limit = Number(c.env.RATE_LIMIT_PER_MIN || "45");
-  if (!(await checkRateLimit(c.req.raw, limit, c.executionCtx))) {
-    return c.json({ error: "Rate limit exceeded." }, 429);
-  }
-  const tag = sanitizePlayerTag(c.req.param("tag"));
-  if (!tag) {
-    return c.json({ error: "Invalid Brawl Stars player tag." }, 400);
-  }
-  try {
-    const items = await fetchPlayerBattleLog(tag, c.env, c.executionCtx);
-    return c.json({ tag: `#${tag}`, count: items.length, items });
-  } catch (error) {
-    const code = error instanceof Error ? error.message : "BATTLELOG_ERROR";
-    if (code === "MISSING_BRAWL_STARS_API_TOKEN") {
-      return c.json({ error: "Game API credentials are not configured." }, 503);
-    }
-    return c.json({ error: "Failed to fetch battle log.", code }, 502);
-  }
-});
-
-const DeepAnalyticsBodySchema = z.object({
-  player: z.object({
-    tag: z.string(),
-    name: z.string(),
-    trophies: z.number().int().min(0),
-    highestTrophies: z.number().int().min(0).default(0),
-    threeVsThreeVictories: z.number().int().min(0).default(0),
-    soloVictories: z.number().int().min(0).default(0),
-    duoVictories: z.number().int().min(0).default(0),
-    rankedElo: z.number().int().min(0).default(0),
-    totalBrawlersInGame: z.number().int().min(1).default(110),
-    brawlers: z.array(
-      z.object({
-        id: z.number(),
-        name: z.string(),
-        power: z.number(),
-        rank: z.number().optional(),
-        trophies: z.number(),
-        highestTrophies: z.number().optional(),
-        hasHypercharge: z.boolean().optional(),
-        className: z.string().optional(),
-        metaWinRate: z.number().optional(),
-      })
-    ),
-  }),
-  battleLog: z
-    .array(
-      z.object({
-        battleTime: z.string().default(""),
-        mode: z.string(),
-        mapName: z.string().default("Unknown"),
-        battleType: z.string().default("ranked"),
-        result: z.enum(["victory", "defeat", "draw"]),
-        rank: z.number().nullable().optional(),
-        trophyChange: z.number().default(0),
-        durationSeconds: z.number().default(120),
-        starPlayerTag: z.string().nullable().optional(),
-        userBrawlerId: z.number().default(0),
-        userBrawlerName: z.string().default(""),
-        enemyBrawlers: z
-          .array(
-            z.object({
-              tag: z.string().default(""),
-              name: z.string().default(""),
-              brawlerId: z.number(),
-              brawlerName: z.string().default(""),
-              brawlerPower: z.number().default(11),
-              brawlerTrophies: z.number().default(0),
-            })
-          )
-          .default([]),
-        teammateBrawlers: z
-          .array(
-            z.object({
-              tag: z.string().default(""),
-              name: z.string().default(""),
-              brawlerId: z.number(),
-              brawlerName: z.string().default(""),
-              brawlerPower: z.number().default(11),
-              brawlerTrophies: z.number().default(0),
-            })
-          )
-          .default([]),
-      })
-    )
-    .default([]),
-  resources: z
-    .object({
-      gems: z.number().int().min(0).default(0),
-      coins: z.number().int().min(0).default(0),
-      powerPoints: z.number().int().min(0).default(0),
-      bling: z.number().int().min(0).default(0),
-    })
-    .default({ gems: 0, coins: 0, powerPoints: 0, bling: 0 }),
-  targetTrophies: z.number().int().min(100).optional(),
-});
-
-app.post("/api/v1/analytics/deep", async (c) => {
-  const rawBody = await c.req.json().catch(() => null);
-  const parsed = DeepAnalyticsBodySchema.safeParse(rawBody);
-  if (!parsed.success) {
-    return c.json({ error: "Invalid analytics payload.", issues: parsed.error.issues }, 400);
-  }
-  const intelligence = await runDeepAnalyticsWithFallback(parsed.data, c.env, c.executionCtx);
-  return c.json(intelligence);
-});
-
-app.get("/api/v1/player/:tag", async (c) => {
-  const limit = Number(c.env.RATE_LIMIT_PER_MIN || "45");
-  if (!(await checkRateLimit(c.req.raw, limit, c.executionCtx))) {
-    return c.json({ error: "Rate limit exceeded. Please try again in a minute." }, 429);
-  }
-  const tag = sanitizePlayerTag(c.req.param("tag"));
-  if (!tag) {
-    return c.json({ error: "Invalid Brawl Stars player tag." }, 400);
-  }
-  try {
-    const profile = await fetchEnrichedPlayer(tag, c.env, c.executionCtx);
-    return c.json(profile);
-  } catch (error) {
-    const code = error instanceof Error ? error.message : "UNKNOWN_ERROR";
-    if (code === "PLAYER_NOT_FOUND") {
-      return c.json({ error: "Player tag not found." }, 404);
-    }
-    if (code === "MISSING_BRAWL_STARS_API_TOKEN") {
-      return c.json({ error: "Game API credentials are not configured." }, 503);
-    }
-    return c.json({ error: "Failed to fetch live player profile.", code }, 502);
-  }
-});
-
 app.get("/api/v1/brawlers", async (c) => {
   try {
     const list = await fetchBrawlersCatalog(c.env, c.executionCtx);
     return c.json({ count: list.length, list });
-  } catch (error) {
-    console.error(JSON.stringify({ message: "brawlers_fetch_failed", error: String(error) }));
+  } catch {
     return c.json({ error: "Failed to fetch brawlers catalog." }, 502);
   }
 });
@@ -408,8 +329,7 @@ app.get("/api/v1/events/active", async (c) => {
   try {
     const events = await fetchActiveEvents(c.env, c.executionCtx);
     return c.json({ count: events.length, events });
-  } catch (error) {
-    console.error(JSON.stringify({ message: "events_fetch_failed", error: String(error) }));
+  } catch {
     return c.json({ error: "Failed to fetch active events." }, 502);
   }
 });
@@ -419,10 +339,17 @@ app.get("/api/v1/season/current", async (c) => {
   return c.json(season);
 });
 
+app.post("/api/v1/analytics/deep", async (c) => {
+  const rawBody = await c.req.json().catch(() => null);
+  if (!rawBody) return c.json({ error: "Invalid payload." }, 400);
+  const intelligence = await runDeepAnalyticsWithFallback(rawBody as never, c.env, c.executionCtx);
+  return c.json(intelligence);
+});
+
 app.post("/api/v1/ai/chat", async (c) => {
   const limit = Number(c.env.RATE_LIMIT_PER_MIN || "45");
   if (!(await checkRateLimit(c.req.raw, limit, c.executionCtx))) {
-    return c.json({ error: "Rate limit exceeded. Please wait before sending another prompt." }, 429);
+    return c.json({ error: "Rate limit exceeded." }, 429);
   }
   const rawBody = await c.req.json().catch(() => null);
   const parsed = AiChatBodySchema.safeParse(rawBody);
@@ -430,11 +357,7 @@ app.post("/api/v1/ai/chat", async (c) => {
     return c.json({ error: "Invalid chat payload.", issues: parsed.error.issues }, 400);
   }
   try {
-    const response = await runGeminiCoachChat(
-      parsed.data as AiChatRequest,
-      c.env,
-      c.executionCtx
-    );
+    const response = await runGeminiCoachChat(parsed.data as AiChatRequest, c.env, c.executionCtx);
     return c.json(response);
   } catch (error) {
     const code = error instanceof Error ? error.message : "CORE_ERROR";
@@ -446,31 +369,48 @@ app.post("/api/v1/ai/chat", async (c) => {
   }
 });
 
+app.post("/api/v1/ai/chat/stream", async (c) => {
+  const limit = Number(c.env.RATE_LIMIT_PER_MIN || "45");
+  if (!(await checkRateLimit(c.req.raw, limit, c.executionCtx))) {
+    return c.json({ error: "Rate limit exceeded." }, 429);
+  }
+  const rawBody = await c.req.json().catch(() => null);
+  const parsed = AiChatBodySchema.safeParse(rawBody);
+  if (!parsed.success) {
+    return c.json({ error: "Invalid chat payload.", issues: parsed.error.issues }, 400);
+  }
+  const stream = runCoachChatStream(parsed.data as AiChatRequest, c.env, c.executionCtx);
+  return new Response(stream, {
+    headers: {
+      "Content-Type": "text/event-stream; charset=utf-8",
+      "Cache-Control": "no-cache, no-transform",
+      Connection: "keep-alive",
+    },
+  });
+});
+
 app.post("/api/v1/ai/vision-sync", async (c) => {
   const limit = Number(c.env.RATE_LIMIT_PER_MIN || "45");
   if (!(await checkRateLimit(c.req.raw, limit, c.executionCtx))) {
     return c.json({ error: "Rate limit exceeded." }, 429);
   }
   const rawBody = await c.req.json().catch(() => null);
-  const parsed = VisionSyncBodySchema.safeParse(rawBody);
-  if (!parsed.success) {
-    return c.json({ error: "Invalid vision-sync payload.", issues: parsed.error.issues }, 400);
+  if (!rawBody || typeof (rawBody as VisionSyncRequest).imageBase64 !== "string") {
+    return c.json({ error: "Invalid vision-sync payload." }, 400);
   }
   try {
-    const result = await runVisionSync(parsed.data as VisionSyncRequest, c.env);
+    const result = await runVisionSync(rawBody as VisionSyncRequest, c.env);
     return c.json(result);
   } catch (error) {
     const code = error instanceof Error ? error.message : "VISION_ERROR";
     if (code === "MISSING_AI_KEY") {
       return c.json({ error: "StarrIQ Tactical Core credentials are not configured." }, 503);
     }
-    console.error(JSON.stringify({ message: "vision_sync_failed", error: code }));
     return c.json({ error: "Screenshot extraction failed." }, 502);
   }
 });
 
 app.notFound((c) => c.json({ error: "Route not found." }, 404));
-
 app.onError((err, c) => {
   console.error(JSON.stringify({ message: "unhandled_worker_error", error: err.message, path: c.req.path }));
   return c.json({ error: "Internal server error." }, 500);

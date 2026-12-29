@@ -8,8 +8,10 @@ import '../../core/state/app_state.dart';
 import '../../core/theme/obsidian_theme.dart';
 import '../../core/widgets/obsidian_primitives.dart';
 import '../../data/models/starriq_models.dart';
+import '../export_studio/export_studio_screen.dart';
 import 'ai_coach_widgets.dart';
 import 'inline_token_parser.dart';
+import 'voice_waveform_bar.dart';
 
 class AiCoachScreen extends StatefulWidget {
   const AiCoachScreen({super.key, required this.appState});
@@ -24,7 +26,7 @@ class _AiCoachScreenState extends State<AiCoachScreen> {
   final TextEditingController _inputCtrl = TextEditingController();
   final ScrollController _scrollCtrl = ScrollController();
   OptimizedScreenshotResult? _attachment;
-  bool _showPromptsTray = false;
+  bool _isListening = false;
 
   @override
   void initState() {
@@ -67,7 +69,7 @@ class _AiCoachScreenState extends State<AiCoachScreen> {
     _inputCtrl.clear();
     setState(() {
       _attachment = null;
-      _showPromptsTray = false;
+      _isListening = false;
     });
     FocusScope.of(context).unfocus();
     await widget.appState.sendChatMessage(text: txt, attachment: att);
@@ -106,11 +108,11 @@ class _AiCoachScreenState extends State<AiCoachScreen> {
     final composerBottomOffset =
         keyboardInset > 0 ? keyboardInset + 8 : safeBottom + 86;
 
+    // Max 3 prompts shown strictly on empty conversation (zero cluttered bar above composer)
     final prompts = <String>[
       l10n.chipPrestigePath,
       l10n.chipBattleLog,
       l10n.chipActiveMaps,
-      l10n.chipNextMax,
     ];
 
     return Stack(
@@ -286,6 +288,7 @@ class _AiCoachScreenState extends State<AiCoachScreen> {
                         isFa: state.isRtl,
                         ownedCount: player?.ownedBrawlersCount ?? 0,
                         power11Count: player?.power11Count ?? 0,
+                        liveSteps: state.liveThinkingSteps,
                       );
                     }
                     final msg = state.messages[msgIdx];
@@ -303,7 +306,7 @@ class _AiCoachScreenState extends State<AiCoachScreen> {
           ),
         ),
 
-        // Floating composer + wrapped Quick Prompts tray (never overflows!)
+        // Sleek Voice + Image + Input Composer (zero cluttered chip bar!)
         Positioned(
           left: 14,
           right: 14,
@@ -312,41 +315,7 @@ class _AiCoachScreenState extends State<AiCoachScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (_showPromptsTray)
-                Container(
-                  margin: const EdgeInsets.only(bottom: 8),
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: ObsidianColors.surfaceLevel1,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: ObsidianColors.borderHighlight),
-                  ),
-                  child: Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    children: prompts.map((p) {
-                      return StarrPressable(
-                        borderRadius: 10,
-                        onTap: () => _send(p),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-                          decoration: BoxDecoration(
-                            color: ObsidianColors.surfaceLevel2,
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: ObsidianColors.borderSubtle),
-                          ),
-                          child: Text(
-                            p,
-                            style: ObsidianTypography.microBadge(
-                              locale,
-                              color: ObsidianColors.textPrimary,
-                            ).copyWith(fontSize: 11.5),
-                          ),
-                        ),
-                      );
-                    }).toList(),
-                  ),
-                ),
+              if (_isListening) VoiceWaveformBanner(isRtl: state.isRtl),
               if (_attachment != null)
                 Align(
                   alignment: AlignmentDirectional.centerStart,
@@ -356,7 +325,7 @@ class _AiCoachScreenState extends State<AiCoachScreen> {
                     height: 60,
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: ObsidianColors.matteGold),
+                      border: Border.all(color: ObsidianColors.champagneGold),
                     ),
                     child: Stack(
                       fit: StackFit.expand,
@@ -377,7 +346,7 @@ class _AiCoachScreenState extends State<AiCoachScreen> {
                               width: 18,
                               height: 18,
                               decoration: const BoxDecoration(
-                                color: ObsidianColors.canvasPrimary,
+                                color: ObsidianColors.canvasDeep,
                                 shape: BoxShape.circle,
                               ),
                               child: const Icon(Icons.close, size: 12, color: Colors.white),
@@ -391,9 +360,9 @@ class _AiCoachScreenState extends State<AiCoachScreen> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
                 decoration: BoxDecoration(
-                  color: ObsidianColors.surfaceLevel1,
+                  color: ObsidianColors.surfaceElevated,
                   borderRadius: BorderRadius.circular(24),
-                  border: Border.all(color: ObsidianColors.borderHighlight),
+                  border: Border.all(color: ObsidianColors.borderElevated),
                   boxShadow: const [
                     BoxShadow(
                       color: Color(0x55000000),
@@ -404,26 +373,16 @@ class _AiCoachScreenState extends State<AiCoachScreen> {
                 ),
                 child: Row(
                   children: [
-                    StarrPressable(
-                      borderRadius: 99,
-                      onTap: () => setState(() => _showPromptsTray = !_showPromptsTray),
-                      child: Container(
-                        width: 36,
-                        height: 36,
-                        decoration: BoxDecoration(
-                          color: _showPromptsTray
-                              ? ObsidianColors.matteGold.withValues(alpha: 0.18)
-                              : ObsidianColors.surfaceLevel2,
-                          shape: BoxShape.circle,
-                        ),
-                        child: Icon(
-                          _showPromptsTray ? Icons.close_rounded : Icons.lightbulb_outline_rounded,
-                          size: 18,
-                          color: _showPromptsTray
-                              ? ObsidianColors.matteGold
-                              : ObsidianColors.textSecondary,
-                        ),
-                      ),
+                    VoiceInputButton(
+                      isRtl: state.isRtl,
+                      onListeningChanged: (val) => setState(() => _isListening = val),
+                      onTranscript: (words) {
+                        // MANDATORY PRE-SEND REVIEW: populate field only, NEVER auto-send!
+                        _inputCtrl.value = TextEditingValue(
+                          text: words,
+                          selection: TextSelection.collapsed(offset: words.length),
+                        );
+                      },
                     ),
                     const SizedBox(width: 4),
                     StarrPressable(
@@ -432,9 +391,10 @@ class _AiCoachScreenState extends State<AiCoachScreen> {
                       child: Container(
                         width: 36,
                         height: 36,
-                        decoration: const BoxDecoration(
-                          color: ObsidianColors.surfaceLevel2,
+                        decoration: BoxDecoration(
+                          color: ObsidianColors.surfaceInset,
                           shape: BoxShape.circle,
+                          border: Border.all(color: ObsidianColors.borderInset),
                         ),
                         child: const Icon(
                           Icons.image_outlined,
@@ -472,13 +432,13 @@ class _AiCoachScreenState extends State<AiCoachScreen> {
                         width: 40,
                         height: 40,
                         decoration: const BoxDecoration(
-                          color: ObsidianColors.matteGold,
+                          color: ObsidianColors.champagneGold,
                           shape: BoxShape.circle,
                         ),
                         child: const Icon(
                           Icons.arrow_upward_rounded,
                           size: 20,
-                          color: ObsidianColors.canvasPrimary,
+                          color: ObsidianColors.inkOnGold,
                         ),
                       ),
                     ),
@@ -557,11 +517,13 @@ class _LiveThinkingBanner extends StatefulWidget {
     required this.isFa,
     required this.ownedCount,
     required this.power11Count,
+    this.liveSteps = const [],
   });
 
   final bool isFa;
   final int ownedCount;
   final int power11Count;
+  final List<String> liveSteps;
 
   @override
   State<_LiveThinkingBanner> createState() => _LiveThinkingBannerState();
@@ -587,24 +549,27 @@ class _LiveThinkingBannerState extends State<_LiveThinkingBanner> {
   @override
   Widget build(BuildContext context) {
     final locale = Localizations.localeOf(context);
-    final labels = widget.isFa
+    final fallbackLabels = widget.isFa
         ? [
             'بررسی ${widget.ownedCount} براولر و فاصله واقعی تا هدف...',
             'تفکیک ${widget.power11Count} براولر پاور ۱۱ و تطبیق با مپ‌های فعال...',
-            'چیدمان استراتژی و دکمه‌های تعاملی StarrIQ...',
+            'چیدمان استراتژی و کارت‌های تعاملی StarrIQ...',
           ]
         : [
             'Scanning ${widget.ownedCount} brawlers and exact trophy gaps...',
             'Checking ${widget.power11Count} Power 11 picks against active maps...',
             'Building inline StarrIQ strategy cards...',
           ];
+    final activeText = widget.liveSteps.isNotEmpty
+        ? widget.liveSteps.last
+        : fallbackLabels[_step];
     return Container(
       margin: const EdgeInsets.only(top: 10),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: ObsidianColors.surfaceLevel1,
+        color: ObsidianColors.surfaceElevated,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: ObsidianColors.matteGold.withValues(alpha: 0.32)),
+        border: Border.all(color: ObsidianColors.champagneGold.withValues(alpha: 0.34)),
       ),
       child: Row(
         children: [
@@ -613,7 +578,7 @@ class _LiveThinkingBannerState extends State<_LiveThinkingBanner> {
             height: 14,
             child: CircularProgressIndicator(
               strokeWidth: 2,
-              color: ObsidianColors.matteGold,
+              color: ObsidianColors.champagneGold,
             ),
           ),
           const SizedBox(width: 10),
@@ -621,11 +586,11 @@ class _LiveThinkingBannerState extends State<_LiveThinkingBanner> {
             child: AnimatedSwitcher(
               duration: const Duration(milliseconds: 220),
               child: Text(
-                labels[_step],
-                key: ValueKey<int>(_step),
+                activeText,
+                key: ValueKey<String>(activeText),
                 style: ObsidianTypography.microBadge(
                   locale,
-                  color: ObsidianColors.matteGold,
+                  color: ObsidianColors.champagneGold,
                 ).copyWith(fontSize: 11.5),
               ),
             ),
@@ -824,13 +789,19 @@ class _AssistantBubbleState extends State<_AssistantBubble> {
               ),
             ],
 
-            // Compact structured cards (roadmap_card, brawler_card, compare, map_draft, battle_stats)
+            // Compact structured cards (all 11 v1.3.0 Generative UI cards)
             ...msg.widgets.map(
               (w) => GenerativeChatWidgetCard(
                 widgetModel: w,
                 isFa: state.isRtl,
                 onOpenBrawler: (id) => state.navigateToRoute('brawler_detail:$id'),
                 onOpenMap: (mapName) => state.openMapByName(mapName),
+                onApplyMutation: (card) => state.applyStateMutation(msg.id, card),
+                onOpenExportStudio: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => ExportStudioScreen(appState: state),
+                  ),
+                ),
               ),
             ),
           ],
@@ -865,6 +836,17 @@ class _InlineRichMessageBody extends StatelessWidget {
       switch (seg) {
         case TextSegment(:final text):
           spans.add(TextSpan(text: text, style: baseStyle));
+          break;
+        case BoldTextSegment(:final text):
+          spans.add(
+            TextSpan(
+              text: text,
+              style: baseStyle.copyWith(
+                fontWeight: FontWeight.w800,
+                color: ObsidianColors.champagneHighlight,
+              ),
+            ),
+          );
           break;
         case BrawlerToken(:final name, :final powerLabel, :final trophiesLabel):
           final found = roster.where(

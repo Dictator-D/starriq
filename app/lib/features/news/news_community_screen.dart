@@ -50,9 +50,51 @@ class _NewsCommunityScreenState extends State<NewsCommunityScreen> {
         _ => ObsidianColors.textSecondary,
       };
 
+  void _openImageLightbox(String url, String heroTag) {
+    if (url.isEmpty) return;
+    Navigator.of(context).push(
+      PageRouteBuilder<void>(
+        opaque: false,
+        barrierColor: Colors.black.withValues(alpha: 0.92),
+        pageBuilder: (ctx, _, _) => Scaffold(
+          backgroundColor: Colors.black.withValues(alpha: 0.92),
+          body: Stack(
+            children: [
+              Center(
+                child: InteractiveViewer(
+                  minScale: 0.8,
+                  maxScale: 4.0,
+                  child: Hero(
+                    tag: heroTag,
+                    child: StarrNetworkImage(
+                      url: url,
+                      width: MediaQuery.of(ctx).size.width * 0.92,
+                      height: MediaQuery.of(ctx).size.height * 0.65,
+                      fit: BoxFit.contain,
+                    ),
+                  ),
+                ),
+              ),
+              Positioned(
+                top: MediaQuery.of(ctx).padding.top + 12,
+                right: 16,
+                child: IconButton(
+                  style: IconButton.styleFrom(backgroundColor: Colors.white12),
+                  icon: const Icon(Icons.close_rounded, color: Colors.white),
+                  onPressed: () => Navigator.pop(ctx),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   void _openArticleSheet(NewsArticleModel article) {
     final state = widget.appState;
     final isRtl = state.isRtl;
+    final heroTag = 'news_img_${article.id}';
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -62,11 +104,11 @@ class _NewsCommunityScreenState extends State<NewsCommunityScreen> {
         final l10n = AppLocalizations.of(ctx);
         final color = _badgeColor(article.category);
         return Container(
-          constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.78),
+          constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.82),
           decoration: const BoxDecoration(
-            color: ObsidianColors.surfaceLevel1,
+            color: ObsidianColors.surfaceElevated,
             borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-            border: Border(top: BorderSide(color: ObsidianColors.borderHighlight)),
+            border: Border(top: BorderSide(color: ObsidianColors.borderElevated)),
           ),
           padding: const EdgeInsets.fromLTRB(18, 12, 18, 24),
           child: SingleChildScrollView(
@@ -78,48 +120,64 @@ class _NewsCommunityScreenState extends State<NewsCommunityScreen> {
                     width: 38,
                     height: 4,
                     decoration: BoxDecoration(
-                      color: ObsidianColors.borderHighlight,
+                      color: ObsidianColors.borderElevated,
                       borderRadius: BorderRadius.circular(99),
                     ),
                   ),
                 ),
                 const SizedBox(height: 14),
-                Row(
-                  children: [
-                    StarrNetworkImage(
-                      url: article.imageUrl,
-                      width: 52,
-                      height: 52,
-                      borderRadius: 12,
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                GestureDetector(
+                  onTap: () => _openImageLightbox(article.imageUrl, heroTag),
+                  child: Hero(
+                    tag: heroTag,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(14),
+                      child: Stack(
+                        alignment: Alignment.bottomRight,
                         children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                            decoration: BoxDecoration(
-                              color: color.withValues(alpha: 0.14),
-                              borderRadius: BorderRadius.circular(7),
-                              border: Border.all(color: color.withValues(alpha: 0.45)),
-                            ),
-                            child: Text(
-                              isRtl ? article.badgeFa : article.badgeEn,
-                              style: ObsidianTypography.microBadge(locale, color: color),
-                            ),
+                          StarrNetworkImage(
+                            url: article.imageUrl,
+                            width: double.infinity,
+                            height: 160,
+                            fit: BoxFit.cover,
                           ),
-                          const SizedBox(height: 5),
-                          LtrText(
-                            article.sourceName,
-                            style: ObsidianTypography.microBadge(locale, color: ObsidianColors.textMuted),
+                          Container(
+                            margin: const EdgeInsets.all(8),
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: Colors.black54,
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: const Icon(Icons.zoom_in_rounded, size: 16, color: Colors.white),
                           ),
                         ],
                       ),
                     ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: color.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(7),
+                        border: Border.all(color: color.withValues(alpha: 0.45)),
+                      ),
+                      child: Text(
+                        isRtl ? article.badgeFa : article.badgeEn,
+                        style: ObsidianTypography.microBadge(locale, color: color),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    LtrText(
+                      article.sourceName,
+                      style: ObsidianTypography.microBadge(locale, color: ObsidianColors.textMuted),
+                    ),
                   ],
                 ),
-                const SizedBox(height: 14),
+                const SizedBox(height: 10),
                 Text(
                   isRtl ? article.titleFa : article.title,
                   style: ObsidianTypography.titleLarge(locale).copyWith(fontSize: 18),
@@ -135,7 +193,7 @@ class _NewsCommunityScreenState extends State<NewsCommunityScreen> {
                 const SizedBox(height: 18),
                 PrimaryGradientButton(
                   label: l10n.newsImpactPrompt,
-                  backgroundColor: ObsidianColors.matteGold,
+                  backgroundColor: ObsidianColors.champagneGold,
                   onTap: () {
                     Navigator.pop(ctx);
                     state.openAiCoachWithPrompt(
@@ -297,11 +355,17 @@ class _NewsCommunityScreenState extends State<NewsCommunityScreen> {
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          StarrNetworkImage(
-                            url: item.imageUrl,
-                            width: 56,
-                            height: 56,
-                            borderRadius: 12,
+                          GestureDetector(
+                            onTap: () => _openImageLightbox(item.imageUrl, 'news_img_${item.id}'),
+                            child: Hero(
+                              tag: 'news_img_${item.id}',
+                              child: StarrNetworkImage(
+                                url: item.imageUrl,
+                                width: 56,
+                                height: 56,
+                                borderRadius: 12,
+                              ),
+                            ),
                           ),
                           const SizedBox(width: 11),
                           Expanded(

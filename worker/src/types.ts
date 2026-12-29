@@ -229,7 +229,22 @@ export interface PersonalMemoryContext {
   pushGoal?: string;
   preferredModes?: string[];
   favoriteBrawlers?: string[];
+  dislikedBrawlers?: string[];
   notes?: string;
+  aiTone?: "bro" | "balanced" | "concise";
+}
+
+export interface CosmeticsVaultContext {
+  rareSkins?: number;
+  superRareSkins?: number;
+  epicSkins?: number;
+  mythicSkins?: number;
+  legendarySkins?: number;
+  hyperchargeSkins?: number;
+  sprays?: number;
+  pins?: number;
+  profileIcons?: number;
+  accountCreationYear?: number | null;
 }
 
 export interface PowerIndexSnapshot {
@@ -272,6 +287,7 @@ export interface AccountContextSnapshot {
   threeVsThreeVictories: number;
   soloVictories: number;
   duoVictories: number;
+  clubTag?: string | null;
   clubName?: string | null;
   rankedCurrent?: string | null;
   rankedElo?: number | null;
@@ -284,7 +300,9 @@ export interface AccountContextSnapshot {
   power11Count: number;
   hyperchargeCount: number;
   resources?: TrackedResources | null;
+  cosmetics?: CosmeticsVaultContext | null;
   personalMemory?: PersonalMemoryContext | null;
+  timezoneOffsetMinutes?: number;
   trophyRoadNext?: { target: number; remaining: number; rewardLabel: string } | null;
   powerIndex?: PowerIndexSnapshot;
   topUpgradeCandidates?: UpgradeCandidateSnapshot[];
@@ -313,6 +331,7 @@ export interface AccountContextSnapshot {
     hc: boolean;
     highest?: number;
     streak?: number;
+    prestigeLevel?: number;
   }>;
 }
 
@@ -339,7 +358,7 @@ export interface ToolEventRecord {
 }
 
 export interface ClientAction {
-  type: "sync_resources" | "navigate" | "refresh_player";
+  type: "sync_resources" | "navigate" | "refresh_player" | "state_mutation";
   payload: Record<string, string | number | boolean | null>;
 }
 
@@ -427,12 +446,91 @@ export interface RoadmapWidgetPayload {
   steps: RoadmapStepPayload[];
 }
 
+export interface DraftWidgetPayload {
+  type: "draft_card";
+  mapName: string;
+  enemies: string[];
+  counters: Array<{
+    brawlerId: number;
+    name: string;
+    portraitUrl: string;
+    power: number;
+    hasHypercharge: boolean;
+    reason: string;
+  }>;
+  trapWarning: {
+    name: string;
+    reason: string;
+  };
+}
+
+export interface DailyGrindWidgetPayload {
+  type: "daily_grind_card";
+  primaryTarget: { name: string; brawlerId: number; portraitUrl: string; winsNeeded: number; note: string };
+  bestLiveMap: { mapName: string; modeName: string; reason: string };
+  avoidMode: { modeName: string; reason: string };
+}
+
+export interface DailyRecapWidgetPayload {
+  type: "daily_recap_card";
+  trophyDelta24h: number;
+  matches24h: number;
+  wins24h: number;
+  losses24h: number;
+  winRate24h: number;
+  starPlayerCount: number;
+  bestMap: string;
+  peakHourLabel: string;
+  verdict: string;
+}
+
+export interface ShopVerdictWidgetPayload {
+  type: "shop_verdict_card";
+  priceGems: number;
+  estimatedGemValue: number;
+  multiplier: number;
+  verdictCode: "GREAT_VALUE" | "FAIR_VALUE" | "TRAP_SKIP";
+  verdictLabel: string;
+  itemsSummary: string[];
+}
+
+export interface BattlelogRoastWidgetPayload {
+  type: "battlelog_roast_card";
+  winRate: number;
+  streak: number;
+  avgPowerDiff: number;
+  avgTrophyDiff: number;
+  starPlayerRate: number;
+  peakWindow: string;
+  bleedingMode: string;
+  roastLine: string;
+}
+
+export interface StateMutationItem {
+  domain: "resources" | "cosmetics" | "profile" | "export_toggle" | "memory" | "settings";
+  key: string;
+  value: string | number | boolean;
+  label: string;
+}
+
+export interface StateMutationWidgetPayload {
+  type: "state_mutation_card";
+  title: string;
+  mutations: StateMutationItem[];
+}
+
 export type ChatWidgetPayload =
   | BrawlerCardWidgetPayload
   | BrawlerCompareWidgetPayload
   | MapDraftWidgetPayload
   | BattleStatsWidgetPayload
-  | RoadmapWidgetPayload;
+  | RoadmapWidgetPayload
+  | DraftWidgetPayload
+  | DailyGrindWidgetPayload
+  | DailyRecapWidgetPayload
+  | ShopVerdictWidgetPayload
+  | BattlelogRoastWidgetPayload
+  | StateMutationWidgetPayload;
 
 export interface AiChatResponse {
   reply: string;
